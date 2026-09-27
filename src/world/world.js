@@ -3,9 +3,11 @@
   const { WORLD_H, WORLD_W, TILE, UPPER_CAVE_END, DWARF_END, DEEP_START } = Game.constants;
   const { BLOCK } = Game.blocks;
   const BIOME_LABELS = {
+    horror: 'Страшный',
     plains: 'Равнина',
     field: 'Поле',
     forest: 'Лес',
+    swamp: 'Болото', jungle: 'Джунгли', mixed_forest: 'Смешанный лес', conifer_forest: 'Хвойный лес',
     autumn_forest: 'Осенний лес',
     cherry_forest: 'Вишнёвый лес',
     forest_clearing: 'Лесная поляна',
@@ -43,7 +45,7 @@
     lake: 'Озеро',
     void: 'Пустота',
   };
-  const SINGLE_BIOME_EXCLUDED = new Set(['lake', 'void', 'end_great_tree', 'forest_clearing']);
+  const SINGLE_BIOME_EXCLUDED = new Set(['horror', 'lake', 'void', 'end_great_tree', 'forest_clearing']);
   const SINGLE_BIOME_CAVE_SET = new Set(['cave', 'dwarf_caves', 'deep', 'fire_caves', 'water_caves', 'air_caves']);
   const SINGLE_BIOME_FIRE_SET = new Set(['red_land', 'lava_lake', 'ash_fields', 'blazing_gardens']);
   const SINGLE_BIOME_WATER_SET = new Set(['water_surface', 'water_floor', 'golden_garden', 'coral_gardens', 'glow_kelp_fields']);
@@ -139,6 +141,7 @@
     if (tx < 0 || tx >= WORLD_W || ty < 0 || ty >= WORLD_H) return;
     const key = `${tx},${ty}`;
     if (layer != null && state.world[ty][tx] !== BLOCK.AIR && Game.layers.at(state, tx, ty) !== layer) return false;
+    if(state.world[ty][tx] !== id && state.carvedPumpkins) delete state.carvedPumpkins[`${tx},${ty}`];
     state.blockLayers ||= {};
     if (id === BLOCK.AIR) delete state.blockLayers[key];
     else if (layer != null) {

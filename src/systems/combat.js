@@ -128,6 +128,7 @@
   }
 
   function applyPlayerDamage(state, amount, options = {}) {
+    if (options.attacker && Game.christmas?.isWorld(state)) return 0;
     if (!Number.isFinite(amount) || amount <= 0) return 0;
     if ((state.player.respawnInvuln || 0) > 0) return 0;
     if (state.player.steamForm && !options.allowSteamDamage) return 0;
@@ -149,6 +150,7 @@
     }
     actual *= getRootHeartDamageFactor(state);
     state.player.health = Math.max(0, state.player.health - actual);
+    if (options.attacker && Game.wildlife) Game.wildlife.notifyPlayerHurt(state, options.attacker);
     if (flash > 0) state.attackFlash = Math.max(state.attackFlash || 0, flash);
     if (state.player.health <= 0) {
       if (infiniteInventory) {

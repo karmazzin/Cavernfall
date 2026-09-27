@@ -46,6 +46,8 @@
   }
 
   function getBlockDrop(blockId, state, tx, ty) {
+    const carved = state.carvedPumpkins?.[`${tx},${ty}`];
+    if (carved && Game.carving?.parseItemId(carved)) return { id: carved, count: 1 };
     const farmDrop = Game.farming.getDrop(state, tx, ty);
     if (farmDrop) return farmDrop;
     if (blockId === BLOCK.COAL_ORE) return { id: ITEM.COAL, count: 1 };
@@ -532,7 +534,7 @@
       return;
     }
 
-    if (state.crafting && state.crafting.open) {
+    if (state.carving?.open || (state.crafting && state.crafting.open)) {
       state.breaking = null;
       input.mouse.justPressed = false;
       return;
@@ -544,6 +546,7 @@
       return;
     }
 
+    Game.christmas?.scanProgress(state);
     const placementLayer = Game.layers.selected(state, input);
     const pointer = resolvePointerTarget(state, input, camera);
     const { tx, ty } = pointer;
@@ -556,11 +559,48 @@
     );
 
     if (!input.mouse.down || state.gameOver) {
+      state._berryHarvestLatch = false;
       state.breaking = null;
       input.mouse.justPressed = false;
       return;
     }
 
+    if (state._berryHarvestLatch && !input.mouse.justPressed) {state.breaking=null;return;}
+    state._berryHarvestLatch=false;
+    if (!rightClick && Game.christmas?.isWorld(state)) {
+      const target = Game.christmas.mobEntries(state).find(({mob}) => wx >= mob.x && wx <= mob.x+mob.w && wy >= mob.y && wy <= mob.y+mob.h);
+      if (target) {
+        // Preserve friendly feeding/trading interactions; stop all attack paths here.
+        const mob = target.mob;
+        if (input.mouse.justPressed && dist <= 110 && Game.layers.same(state.player, mob)) {
+          if (target.ref.listKey === 'animals' && selectedItemId(state) === ITEM.WHEAT) Game.animalsEntity.feedSheep(state, mob);
+          else if (target.ref.listKey === 'wildlife') Game.wildlife.interact(state, mob);
+          else if (target.ref.listKey === 'humans' && mob.role !== 'guard') Game.crafting.openHumanTrade(state, mob.id);
+        }
+        state.breaking = null; input.mouse.justPressed = false; return;
+      }
+    }
+    for (const mob of state.horrorMobs || []) {
+      if (mob.hp <= 0 || mob.kind === 'bat' || (state._interactionLayer || 1) !== (mob.layer || 1)) continue;
+      if (wx < mob.x || wx > mob.x + mob.w || wy < mob.y || wy > mob.y + mob.h || dist > 110) continue;
+      if (!rightClick && Game.horrorMobs.hit(state, mob, getAttackDamage(selectedToolId(state)))) useSelectedTool(state);
+      state.breaking = null; input.mouse.justPressed = false; return;
+    }
+    for (const animal of state.wildlife || []) {
+      if (animal.hp<=0 || (animal.kind==='spirit' && phaseInfo(state).phase!=='night')) continue;
+      if(wx<animal.x || wx>animal.x+animal.w || wy<animal.y || wy>animal.y+animal.h || dist>110)continue;
+      if(input.mouse.justPressed) {
+        const held=selectedItemId(state);
+        const feeding=animal.kind==='tiger'&&held===ITEM.RAW_MUTTON || animal.kind==='wolf'&&held===ITEM.TASTY_STICK || animal.kind==='firefly'&&held===ITEM.GLASS_JAR;
+        if(rightClick || feeding) {
+          if(Game.wildlife.interact(state,animal)) {
+            state.ui.noticeText=animal.kind==='firefly'?'Светлячок пойман':animal.tamed?(animal.sitting?'Ждёт здесь':'Идёт за тобой'):`Угощений: ${animal.fed}`;
+            state.ui.noticeTimer=3;
+          }
+        } else if(animal.kind!=='spirit') {Game.wildlife.hit(state,animal,getAttackDamage(selectedToolId(state)));useSelectedTool(state);}
+      }
+      state.breaking=null;input.mouse.justPressed=false;return;
+    }
     // Direct player attacks can target mobs on any foreground layer.
     if (state.fireBoss && wx >= state.fireBoss.x && wx <= state.fireBoss.x + state.fireBoss.w && wy >= state.fireBoss.y && wy <= state.fireBoss.y + state.fireBoss.h) {
       if (!rightClick && input.mouse.justPressed && Game.firePyramidSystem && Game.firePyramidSystem.hitFireBoss(state)) {
@@ -774,13 +814,24 @@
 
     const block = getBlock(state, tx, ty);
     const heldId = selectedItemId(state);
-    if (!rightClick && (heldId === ITEM.WHEAT_SEEDS || heldId === ITEM.CARROT_SEEDS || Game.blocks.SAPLINGS.has(heldId))) {
+    if (!rightClick && (heldId === ITEM.WHEAT_SEEDS || heldId === ITEM.CARROT_SEEDS || heldId === ITEM.PUMPKIN_SEEDS || Game.blocks.SAPLINGS.has(heldId))) {
       if (input.mouse.justPressed) Game.farming.tryPlant(state, tx, ty);
       state.breaking = null;
       input.mouse.justPressed = false;
       return;
     }
 
+    if(!rightClick && input.mouse.justPressed && heldId===ITEM.FIREFLY_JAR && Game.wildlife.releaseFirefly(state,tx,ty)) {
+      state.breaking=null;input.mouse.justPressed=false;return;
+    }
+    if(!rightClick && block===BLOCK.CARVING_BENCH && !input.keys.has('ShiftLeft') && !input.keys.has('ShiftRight')) {
+      if(input.mouse.justPressed)Game.carving.open(state,tx,ty);
+      state.breaking=null;input.mouse.justPressed=false;return;
+    }
+    if(!rightClick && block===BLOCK.BERRY_BUSH_RIPE) {
+      if(input.mouse.justPressed)Game.farming.harvestBerries(state,tx,ty);
+      state._berryHarvestLatch=true;state.breaking=null;input.mouse.justPressed=false;return;
+    }
     if (rightClick && input.mouse.justPressed) {
       const slot = state.player.hotbar[state.player.selectedSlot];
       if (slot && slot.id != null && slot.count > 0) {
@@ -836,11 +887,12 @@
           input.mouse.justPressed = false;
           return;
         }
-        const id = hasCreativePlacement(state) ? selectedItemId(state) : selectedPlaceableId(state);
+        const id = selectedPlaceableId(state) || (hasCreativePlacement(state) ? selectedItemId(state) : null);
         if (id && canPlaceBlock(state, tx, ty, id, placementLayer)) {
-          const used = hasCreativePlacement(state) ? id : consumeSelectedPlaceable(state);
+          const used = hasCreativePlacement(state) && id !== BLOCK.GIFT ? id : consumeSelectedPlaceable(state);
           if (used) {
             Game.layers.place(state, tx, ty, used, placementLayer);
+            if(Game.carving?.parseItemId(heldId)) (state.carvedPumpkins ||= {})[`${tx},${ty}`]=heldId;
             Game.layers.notify(state, placementLayer);
             if (used === BLOCK.FURNACE) ensureFurnaceAt(state, tx, ty);
           }
@@ -853,8 +905,11 @@
 
     if (isCreative(state)) {
       if (!input.mouse.justPressed) return;
-      const drop = getBlockDrop(block, state, tx, ty);
-      addToInventory(state, drop.id, drop.count);
+      if (block === BLOCK.GIFT) Game.christmas.openGift(state, tx*TILE, ty*TILE);
+      else {
+        const drop = getBlockDrop(block, state, tx, ty);
+        addToInventory(state, drop.id, drop.count);
+      }
       if (block === BLOCK.GOLDEN_FLOWER && state.activeDimension === 'water' && state.waterWorldMeta && state.waterWorldMeta.goldenGarden) {
         state.waterWorldMeta.goldenGarden.flowerTaken = true;
         notifyMedicineRecipe(state);
@@ -914,8 +969,11 @@
         input.mouse.justPressed = false;
         return;
       }
-      const drop = getBlockDrop(block, state, tx, ty);
-      addToInventory(state, drop.id, drop.count);
+      if (block === BLOCK.GIFT) Game.christmas.openGift(state, tx*TILE, ty*TILE);
+      else {
+        const drop = getBlockDrop(block, state, tx, ty);
+        addToInventory(state, drop.id, drop.count);
+      }
       if (block === BLOCK.GOLDEN_FLOWER && state.activeDimension === 'water' && state.waterWorldMeta && state.waterWorldMeta.goldenGarden) {
         state.waterWorldMeta.goldenGarden.flowerTaken = true;
         notifyMedicineRecipe(state);
@@ -947,6 +1005,7 @@
   }
 
   Game.interaction = {
+    getBlockDrop,
     screenToTile,
     resolvePointerTarget,
     canPlaceBlock,

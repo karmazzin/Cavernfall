@@ -103,7 +103,12 @@
     const slot = findConsumableSlot(state);
     if (!slot) return false;
     const restore = getFoodRestore(slot.id);
+    const returnsStick = slot.id === Game.items.ITEM.TASTY_STICK;
     removeFromSlot(slot, 1);
+    if (returnsStick && !addItem(state, Game.items.ITEM.STICK, 1)) {
+      state.foods.push({ x: state.player.x, y: state.player.y, w: 12, h: 12, vx: 0, vy: 0, t: 0,
+        itemId: Game.items.ITEM.STICK, amount: 1, durability: null, pickupDelay: 0.5 });
+    }
     state.player.satiety = clamp(state.player.satiety + restore, 0, 100);
     return true;
   }
@@ -147,7 +152,9 @@
   }
 
   function addItem(state, itemId, amount = 1, slots = getStorageSlots(state), durability = null) {
-    return isSlotEmpty(addItemStackToSlots(slots, createItemStack(itemId, amount, durability)));
+    const remainder = addItemStackToSlots(slots, createItemStack(itemId, amount, durability));
+    if (remainder.count < amount) Game.christmas?.observeItem(state, itemId);
+    return isSlotEmpty(remainder);
   }
 
   function addToInventory(state, itemId, amount = 1, durability = null) {

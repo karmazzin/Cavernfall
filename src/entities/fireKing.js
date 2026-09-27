@@ -73,6 +73,7 @@
 
     if (!king.awakened && dist < 260) king.awakened = true;
     if (!king.awakened) return;
+    if (Game.wildlife?.applyBossFright(state, king, dt)) return;
 
     king.attackCd = Math.max(0, (king.attackCd || 0) - dt);
     king.phaseTimer = Math.max(0, (king.phaseTimer || 0) - dt);
@@ -86,9 +87,6 @@
       spawnGuardNearKing(state, king, 12);
       king.summonStage = 2;
     }
-
-    const arenaLeft = (king.castleCenterX - 11) * TILE;
-    const arenaRight = (king.castleCenterX + 11) * TILE - king.w;
 
     if (king.phase === 'eruption') {
       king.vx = 0;
@@ -157,22 +155,13 @@
     king.stepUpHeight = TILE;
     moveEntity(state, king, dt);
     king.stepUpHeight = 0;
-    if (king.x < arenaLeft) {
-      king.x = arenaLeft;
-      king.vx = Math.max(0, king.vx);
-      king.dir = 1;
-    } else if (king.x > arenaRight) {
-      king.x = arenaRight;
-      king.vx = Math.min(0, king.vx);
-      king.dir = -1;
-    }
-
     const centerTx = Math.floor((king.x + king.w / 2) / TILE);
     const feetTy = Math.floor((king.y + king.h - 2) / TILE);
     const feetBlock = getBlock(state, centerTx, feetTy);
     if (feetBlock === BLOCK.LAVA) king.vy = Math.min(king.vy, 80);
 
     if (king.phase !== 'dash' && king.attackCd > 0) applyKingContactDamage(state, king, 4);
+    Game.wildlife?.confineToWorld(state, king);
     if (king.hp <= 0) {
       if (Game.achievementsSystem) Game.achievementsSystem.recordEvent(state, 'defeat_fire_king');
       state.foods.push({

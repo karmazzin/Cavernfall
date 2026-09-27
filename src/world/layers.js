@@ -2,7 +2,7 @@
   const Game = window.MC2D;
   const { WORLD_W, WORLD_H, TILE, DEEP_START } = Game.constants;
   const { BLOCK: B } = Game.blocks;
-  const arrays = ['animals', 'zombies', 'spiders', 'fireGuards', 'waterfolk', 'windfolk', 'humans', 'dwarves', 'foods'];
+  const arrays = ['wildlife', 'animals', 'zombies', 'spiders', 'fireGuards', 'waterfolk', 'windfolk', 'humans', 'dwarves', 'foods'];
   const singles = ['fireBoss', 'fireKing', 'friendlyFireKing', 'kraken', 'goldenFlowerGuardian', 'airGuardian', 'airThief', 'evilTrunk'];
   const layerOf = entity => entity?.layer || 1;
   const at = (state, x, y) => state.blockLayers?.[`${x},${y}`] || 1;
@@ -40,7 +40,7 @@
     const noCaves = ['flat', 'floating_islands'].includes(state.worldMeta.worldType);
     const terrain = new Set([B.GRASS, B.DIRT, B.STONE, B.SNOW, B.SAND, B.SANDSTONE,
       B.BASALT, B.RED_EARTH, B.AUTUMN_GRASS, B.MOSS, B.MUSHROOM_SOIL, B.ASH,
-      B.ASH_STONE, B.CORAL_STONE, B.DEEPSTONE, B.BLACKSTONE, B.CLOUD]);
+      B.PODZOL, B.MUD, B.ASH_STONE, B.CORAL_STONE, B.DEEPSTONE, B.BLACKSTONE, B.CLOUD]);
     const columns = [];
     for (let x = 0; x < WORLD_W; x++) {
       const surface = state.surfaceAt[x];
@@ -59,7 +59,7 @@
       const materials = drawSurface ? [0, 1, 5].map((depth, i) => {
         const id = state.world[Math.min(WORLD_H - 1, surface + depth)]?.[x];
         const rocky = biome === 'mountains' || biome === 'volcano';
-        const rockAtSurface = i < 2 && [B.STONE, B.DEEPSTONE, B.BLACKSTONE, B.BASALT, B.SANDSTONE, B.ASH_STONE, B.CORAL_STONE].includes(id);
+        const rockAtSurface = i < 2 && [B.STONE, B.DEEPSTONE, B.BLACKSTONE, B.BASALT, B.SANDSTONE, B.PODZOL, B.MUD, B.ASH_STONE, B.CORAL_STONE].includes(id);
         return terrain.has(id) && (rocky || !rockAtSurface) ? id : fallback[i];
       }) : fallback;
       // A visual column profile, not a grid of simulated blocks:

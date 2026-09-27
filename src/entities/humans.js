@@ -25,7 +25,7 @@
   };
 
   const MAX_HUMANS = 40;
-  const populationLimit = state => state.worldMeta?.worldType === 'infinite_village' ? 64 : MAX_HUMANS;
+  const populationLimit = state => state.worldMeta?.worldType === 'infinite_village' ? Math.ceil(64*Game.constants.WORLD_W/840) : MAX_HUMANS;
 
   // Nested lookups during a tick share its already-normalized settlement data.
   // Outside the tick (combat, trade, loading), validation remains independent.

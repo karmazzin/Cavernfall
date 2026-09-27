@@ -25,7 +25,7 @@
     if (!guardian) return;
     if (state.worldMeta && state.worldMeta.mode === 'mobile') return;
     if (isPlayerUndetectable && isPlayerUndetectable(state)) return;
-    const arena = guardian.arena;
+    if (Game.wildlife?.applyBossFright(state, guardian, dt)) return;
     const playerCx = state.player.x + state.player.w / 2;
     const playerCy = state.player.y + state.player.h / 2;
     const guardianCx = guardian.x + guardian.w / 2;
@@ -41,8 +41,6 @@
     guardian.vy = (dy / dist) * speed * 0.65 + Math.cos(orbit * 3.4) * 52;
     guardian.x += guardian.vx * dt;
     guardian.y += guardian.vy * dt;
-    guardian.x = clamp(guardian.x, arena.x0, arena.x1 - guardian.w);
-    guardian.y = clamp(guardian.y, arena.y0, arena.y1 - guardian.h);
     guardian.attackCooldown = Math.max(0, (guardian.attackCooldown || 0) - dt);
 
     const overlapX = Math.abs((guardian.x + guardian.w / 2) - playerCx) < (guardian.w + state.player.w) * 0.45;
@@ -52,6 +50,7 @@
       guardian.attackCooldown = 0.55;
     }
 
+    Game.wildlife?.confineToWorld(state, guardian);
     if (guardian.hp <= 0) {
       const entrance = state.airCaves && state.airCaves.entrance;
       if (entrance) {

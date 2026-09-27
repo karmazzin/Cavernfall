@@ -73,45 +73,7 @@
     ctx.fillText('Дыхание', x0, y - 8);
   }
 
-  function biomeLabel(biomeKey) {
-    if (biomeKey === 'autumn_forest') return 'Осенний лес';
-    if (biomeKey === 'cherry_forest') return 'Вишнёвый лес';
-    if (biomeKey === 'field') return 'Поле';
-    if (biomeKey === 'forest') return 'Лес';
-    if (biomeKey === 'forest_clearing') return 'Лесная поляна';
-    if (biomeKey === 'sequoia_forest') return 'Секвойный лес';
-    if (biomeKey === 'lake') return 'Озеро';
-    if (biomeKey === 'cave') return 'Пещера';
-    if (biomeKey === 'dwarf_caves') return 'Пещеры гномов';
-    if (biomeKey === 'deep') return 'Глубины';
-    if (biomeKey === 'fire_caves') return 'Огненные пещеры';
-    if (biomeKey === 'water_caves') return 'Водные пещеры';
-    if (biomeKey === 'air_caves') return 'Воздушные пещеры';
-    if (biomeKey === 'air_plains') return 'Воздушная равнина';
-    if (biomeKey === 'underground_plains') return 'Подземная равнина';
-    if (biomeKey === 'underground_lakes') return 'Подземные озёра';
-    if (biomeKey === 'lava_fissures') return 'Лавовые трещины';
-    if (biomeKey === 'crystal_vaults') return 'Кристальные своды';
-    if (biomeKey === 'great_roots') return 'Корни великих древ';
-    if (biomeKey === 'great_tree_garden') return 'Сад великих древ';
-    if (biomeKey === 'mushroom_halls') return 'Грибные залы';
-    if (biomeKey === 'end_great_tree') return 'Великое Древо';
-    if (biomeKey === 'water_surface') return 'Водная гладь';
-    if (biomeKey === 'water_floor') return 'Дно';
-    if (biomeKey === 'golden_garden') return 'Сад золотых цветков';
-    if (biomeKey === 'coral_gardens') return 'Коралловые сады';
-    if (biomeKey === 'glow_kelp_fields') return 'Поля светящихся водорослей';
-    if (biomeKey === 'void') return 'Пустота';
-    if (biomeKey === 'red_land') return 'Красные земли';
-    if (biomeKey === 'lava_lake') return 'Лавовое озеро';
-    if (biomeKey === 'ash_fields') return 'Пепельные поля';
-    if (biomeKey === 'blazing_gardens') return 'Пылающие сады';
-    if (biomeKey === 'mountains') return 'Горы';
-    if (biomeKey === 'snow_plains') return 'Снежная равнина';
-    if (biomeKey === 'desert') return 'Пустыня';
-    if (biomeKey === 'volcano') return 'Вулкан';
-    return 'Равнина';
-  }
+  const biomeLabel = biome => Game.world.biomeLabel(biome);
 
   function getTrackedCompassTarget(state, key) {
     if (key === 'fire_pyramid') {

@@ -32,8 +32,8 @@
     if (!trunk) return;
     if (state.worldMeta && state.worldMeta.mode === 'mobile') return;
     if (isPlayerUndetectable && isPlayerUndetectable(state)) return;
+    if (Game.wildlife?.applyBossFright(state, trunk, dt)) return;
     const player = state.player;
-    const arena = trunk.arena;
     const playerCx = player.x + player.w / 2;
     const playerCy = player.y + player.h / 2;
     const trunkCx = trunk.x + trunk.w / 2;
@@ -51,14 +51,11 @@
     trunk.vy = (dy / dist) * 94 * rage + dive;
     trunk.x += trunk.vx * dt;
     trunk.y += trunk.vy * dt;
-    if (arena) {
-      trunk.x = clamp(trunk.x, arena.x0, arena.x1 - trunk.w);
-      trunk.y = clamp(trunk.y, arena.y0, arena.y1 - trunk.h);
-    }
     if (aabb(trunk.x, trunk.y, trunk.w, trunk.h, player.x, player.y, player.w, player.h) && trunk.attackCooldown <= 0) {
       applyPlayerDamage(state, 7, { flash: 0.32 });
       trunk.attackCooldown = 0.42;
     }
+    Game.wildlife?.confineToWorld(state, trunk);
     if (trunk.hp <= 0) {
       if (state.endWorldMeta) state.endWorldMeta.bossDefeated = true;
       state.ui.noticeText = 'Злой ствол повержен. Путь к вершине открыт.';

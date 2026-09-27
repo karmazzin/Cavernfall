@@ -10,7 +10,7 @@
   const { isPlayerUndetectable } = Game.invisibilitySystem || {};
 
   const MAX_DWARVES = 24;
-  const populationLimit = state => state.worldMeta?.worldType === 'infinite_village' ? 120 : MAX_DWARVES;
+  const populationLimit = state => state.worldMeta?.worldType === 'infinite_village' ? Math.ceil(120 * Game.constants.WORLD_W / 840) : MAX_DWARVES;
   const DWARF_STATE = {
     IDLE: 'idle',
     ROAM: 'roam',
@@ -467,7 +467,7 @@
         moveDirectToward(dwarf, state.player, dt);
         if (aabb(dwarf.x, dwarf.y, dwarf.w, dwarf.h, state.player.x, state.player.y, state.player.w, state.player.h) && dwarf.attackCd <= 0) {
           dwarf.attackCd = 0.85;
-          applyPlayerDamage(state, 1, { flash: 0.18 });
+          applyPlayerDamage(state, 1, { attacker: dwarf, flash: 0.18 });
         }
       } else {
         const playerDist = ignorePlayer ? Infinity : Math.hypot((state.player.x - dwarf.x), (state.player.y - dwarf.y));

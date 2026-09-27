@@ -11,12 +11,15 @@
     ['MAPLE', B.MAPLE_WOOD, B.MAPLE_LEAF, 5, 2], ['ROWAN', B.ROWAN_WOOD, B.ROWAN_LEAF, 5, 2],
     ['ASPEN', B.ASPEN_WOOD, B.ASPEN_LEAF, 6, 2], ['BIRCH', B.BIRCH_WOOD, B.BIRCH_LEAF, 6, 2],
     ['CHERRY', B.CHERRY_WOOD, B.CHERRY_LEAF, 5, 3],
+    ['WILLOW', B.WILLOW_WOOD, B.WILLOW_LEAF, 7, 4],
+    ['MANGROVE', B.MANGROVE_WOOD, B.MANGROVE_LEAF, 7, 3],
+    ['JUNGLE', B.JUNGLE_WOOD, B.JUNGLE_LEAF, 15, 4],
   ].map(([name, wood, leaf, height, radius]) => ({ id: B[name + '_SAPLING'], name, wood, leaf, height, radius }));
   const treeBySapling = new Map(SPECIES.map(s => [s.id, s]));
   const key = (x,y) => `${x},${y}`;
   const soilRuntime = new WeakMap();
-  const isCrop = id => id === B.WHEAT_FARMLAND || id === B.CARROT_FARMLAND;
-  const isPlant = id => isCrop(id) || SAPLINGS.has(id);
+  const isCrop = id => id === B.WHEAT_FARMLAND || id === B.CARROT_FARMLAND || id === B.PUMPKIN_FARMLAND;
+  const isPlant = id => isCrop(id) || SAPLINGS.has(id) || id === B.BERRY_BUSH;
   const isGrass = id => id === B.GRASS || id === B.AUTUMN_GRASS;
   const isSoil = id => isGrass(id) || id === B.DIRT;
   const blocksGrassLight = id => id !== B.AIR && id !== B.PINK_FLOWERS && id !== B.CHERRY_LEAF;
@@ -70,14 +73,14 @@
     const slot = state.player.hotbar[state.player.selectedSlot];
     if (!slot || slot.count <= 0) return false;
     const id = slot.id, target = getBlock(state,x,y);
-    if (id === I.WHEAT_SEEDS || id === I.CARROT_SEEDS) {
+    if (id === I.WHEAT_SEEDS || id === I.CARROT_SEEDS || id === I.PUMPKIN_SEEDS) {
       // Accept clicking the grass itself or the air cell immediately above it.
       if (target === B.AIR) y++;
-      if (!isGrass(getBlock(state,x,y)) || getBlock(state,x,y-1) !== B.AIR) return false;
-      setBlock(state,x,y,id === I.WHEAT_SEEDS ? B.WHEAT_FARMLAND : B.CARROT_FARMLAND);
+      if (![B.GRASS,B.AUTUMN_GRASS,B.DIRT,B.PODZOL].includes(getBlock(state,x,y)) || getBlock(state,x,y-1) !== B.AIR) return false;
+      setBlock(state,x,y,id === I.PUMPKIN_SEEDS ? B.PUMPKIN_FARMLAND : id === I.WHEAT_SEEDS ? B.WHEAT_FARMLAND : B.CARROT_FARMLAND);
     } else if (SAPLINGS.has(id)) {
-      if (isSoil(target)) y--;
-      if (getBlock(state,x,y) !== B.AIR || ![B.DIRT,B.GRASS,B.AUTUMN_GRASS,B.MOSS].includes(getBlock(state,x,y+1))) return false;
+      if (isSoil(target) || [B.MOSS,B.PODZOL,B.MUD].includes(target)) y--;
+      if (getBlock(state,x,y) !== B.AIR || ![B.DIRT,B.GRASS,B.AUTUMN_GRASS,B.MOSS,B.PODZOL,B.MUD].includes(getBlock(state,x,y+1))) return false;
       setBlock(state,x,y,id);
     } else return false;
     if (!freeItems(state)) Game.inventory.removeFromSlot(slot,1);
@@ -87,7 +90,7 @@
 
   function growTree(state,x,y,id) {
     const s = treeBySapling.get(id);
-    if (!s || ![B.GRASS,B.DIRT,B.AUTUMN_GRASS,B.MOSS].includes(getBlock(state,x,y+1))) return false;
+    if (!s || ![B.GRASS,B.DIRT,B.AUTUMN_GRASS,B.MOSS,B.PODZOL,B.MUD].includes(getBlock(state,x,y+1))) return false;
     const cells = new Map();
     const put = (xx,yy,block) => cells.set(key(xx,yy), {x:xx,y:yy,block});
     const top = y+1-s.height;
@@ -106,6 +109,11 @@
         if (Math.abs(dx)+Math.abs(dy)<=s.radius+1) put(x+dx,top+dy,s.leaf);
       }
     }
+    if(s.name === 'WILLOW') for(const dx of [-4,-3,3,4]) for(let yy=top;yy<=y-1;yy++) put(x+dx,yy,s.leaf);
+    if(s.name === 'MANGROVE') for(const dir of [-1,1]) {
+      put(x+dir,y-1,s.wood); put(x+dir*2,y,s.wood);
+    }
+    if(s.name === 'JUNGLE') for(const dx of [-4,4]) for(let yy=top+1;yy<=y-2;yy++) put(x+dx,yy,B.VINE);
     for(let yy=top;yy<=y;yy++) {
       const r = s.name === 'SEQUOIA' ? 1 : 0;
       for(let dx=-r;dx<=r;dx++) put(x+dx,yy,s.wood);
@@ -144,10 +152,12 @@
   }
   function getDrop(state,x,y,roll=Math.random()) {
     const id=getBlock(state,x,y);
+    if(id===B.PUMPKIN) return {id:I.PUMPKIN_FRUIT,count:1};
+    if(id===B.BERRY_BUSH) return {id,count:1};
     if(isGrass(id)) return {id:B.DIRT,count:1};
     if(isCrop(id)) {
       const ripe=(state.farming?.plants?.[key(x,y)]?.elapsed || 0)>=DURATION;
-      return {id:ripe ? (id===B.WHEAT_FARMLAND ? I.WHEAT : I.CARROT) : B.DIRT,count:1};
+      return {id:ripe && id!==B.PUMPKIN_FARMLAND ? (id===B.WHEAT_FARMLAND ? I.WHEAT : I.CARROT) : B.DIRT,count:1};
     }
     if(SAPLINGS.has(id)) return {id,count:1};
     const species=leafSpecies(state,x,y,id);
@@ -187,12 +197,28 @@
       const [x,y]=k.split(',').map(Number);
       normalizeFieldGround(state,x,y);
       if(getBlock(state,x,y)!==p.id) { delete d.plants[k];continue; }
-      if(SAPLINGS.has(p.id) && ![B.DIRT,B.GRASS,B.AUTUMN_GRASS,B.MOSS].includes(getBlock(state,x,y+1))) {
+      if(SAPLINGS.has(p.id) && ![B.DIRT,B.GRASS,B.AUTUMN_GRASS,B.MOSS,B.PODZOL,B.MUD].includes(getBlock(state,x,y+1))) {
         Game.animalsEntity.spawnFood(state,x*TILE,y*TILE,p.id); setBlock(state,x,y,B.AIR);continue;
       }
+      if(p.id===B.BERRY_BUSH) {
+        p.elapsed+=dt*(hasNearbyBlock(state,x,y,B.SNOW) ? 1.5 : 1);
+        if(p.elapsed>=60-1e-9) setBlock(state,x,y,B.BERRY_BUSH_RIPE);
+        continue;
+      }
       p.elapsed=Math.min(DURATION,p.elapsed+dt*growthMultiplier(state,x,y));
+      if(p.elapsed>=DURATION && p.id===B.PUMPKIN_FARMLAND && getBlock(state,x,y-1)===B.AIR) {
+        setBlock(state,x,y-1,B.PUMPKIN);
+        setBlock(state,x,y,B.DIRT);
+      }
       if(p.elapsed>=DURATION && SAPLINGS.has(p.id)) growTree(state,x,y,p.id);
     }
+  }
+  function harvestBerries(state,x,y) {
+    if(getBlock(state,x,y)!==B.BERRY_BUSH_RIPE) return false;
+    const left=Game.inventory.addItemStackToSlots(Game.inventory.getStorageSlots(state),Game.inventory.createItemStack(I.BERRIES,2));
+    if(left.count>0) Game.animalsEntity.spawnFood(state,x*TILE,y*TILE,I.BERRIES,left.count);
+    setBlock(state,x,y,B.BERRY_BUSH);
+    return true;
   }
   function createField(state,x0,y,width=18,channelBlock=B.WATER) {
     if(x0<2 || x0+width>=WORLD_W-2 || y<3 || y>=WORLD_H-2) return false;
@@ -266,5 +292,5 @@
       createField(state,x,state.surfaceAt[x],width);
     }
   }
-  Game.farming={registerLeaves,invalidateSoil,SPECIES,isCrop,hasWater,onBlockChanged,tryPlant,stageAt,getDrop,update,createField,generateFields,generateFieldBiome,refreshFieldGround};
+  Game.farming={harvestBerries,growTree,registerLeaves,invalidateSoil,SPECIES,isCrop,hasWater,onBlockChanged,tryPlant,stageAt,getDrop,update,createField,generateFields,generateFieldBiome,refreshFieldGround};
 })();

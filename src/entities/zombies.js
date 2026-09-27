@@ -39,17 +39,10 @@
     return false;
   }
 
-  function spawnZombieNearPlayer(state) {
-    if (state.zombies.length >= MAX_ZOMBIES) return;
-
-    const dir = Math.random() < 0.5 ? -1 : 1;
-    const tx = clamp(Math.floor(state.player.x / TILE) + dir * Math.floor(rand(8, 15)), 2, WORLD_W - 3);
-    const sy = state.surfaceAt[tx] - 2;
-    if (isLitAt(state, tx, sy + 1)) return;
-
-    state.zombies.push({
+  function createZombie(tx, ty) {
+    const zombie = {
       x: tx * TILE,
-      y: sy * TILE,
+      y: ty * TILE,
       w: 12,
       h: 24,
       vx: 0,
@@ -60,12 +53,27 @@
       burnTimer: 0,
       jumpCd: 0,
       obstacleTimer: 0,
-    });
-    ensureMobState(state.zombies[state.zombies.length - 1]);
+    };
+    ensureMobState(zombie);
+    return zombie;
+  }
+
+  function spawnZombieNearPlayer(state) {
+    if (Game.horrorWaves?.active(state)) return Game.horrorWaves.spawnNear(state, 'zombie');
+    if (state.zombies.length >= (MAX_ZOMBIES * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1))) return;
+
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    const tx = clamp(Math.floor(state.player.x / TILE) + dir * Math.floor(rand(8, 15)), 2, WORLD_W - 3);
+    const sy = state.surfaceAt[tx] - 2;
+    if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) return;
+    if (isLitAt(state, tx, sy + 1)) return;
+
+    state.zombies.push(createZombie(tx, sy));
   }
 
   function spawnZombieInCave(state) {
-    if (state.zombies.length >= MAX_ZOMBIES) return;
+    if (Game.horrorWaves?.active(state)) return Game.horrorWaves.spawnNear(state, 'zombie');
+    if (state.zombies.length >= (MAX_ZOMBIES * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1))) return;
 
     const playerTx = Math.floor((state.player.x + state.player.w / 2) / TILE);
     const playerTy = Math.floor((state.player.y + state.player.h / 2) / TILE);
@@ -73,6 +81,7 @@
     for (let attempt = 0; attempt < 60; attempt += 1) {
       const tx = clamp(playerTx + Math.floor(rand(-22, 23)), 2, WORLD_W - 3);
       const feetTy = clamp(playerTy + Math.floor(rand(-14, 15)), 16, state.world.length - 3);
+      if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) continue;
       const headTy = feetTy - 1;
       const location = getLocationInfo(state, tx, headTy);
       if (!location.inCave && !isMineLike(state, tx, headTy)) continue;
@@ -102,7 +111,7 @@
   }
 
   function spawnZombieRaidNearDwarves(state) {
-    if (state.zombies.length >= MAX_ZOMBIES || !state.dwarfColony || !state.dwarfColony.settlements.length) return;
+    if (state.zombies.length >= (MAX_ZOMBIES * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1)) || !state.dwarfColony || !state.dwarfColony.settlements.length) return;
     const settlement = state.dwarfColony.settlements[Math.floor(rand(0, state.dwarfColony.settlements.length))];
     const hall = (state.dwarfColony.halls || []).find((entry) => entry.settlementId === settlement.id);
     if (!hall) return;
@@ -110,6 +119,7 @@
     for (let group = 0; group < 2; group += 1) {
       const tx = clamp(hall.x + dir * Math.floor(rand(hall.halfW + 8, hall.halfW + 14)) + group * dir, 2, WORLD_W - 3);
       const headTy = clamp(hall.y + hall.halfH - 2 + Math.floor(rand(-1, 2)), 16, state.world.length - 4);
+      if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) continue;
       if (isLitAt(state, tx, headTy + 1)) continue;
       if (getBlock(state, tx, headTy) !== BLOCK.AIR || getBlock(state, tx, headTy + 1) !== BLOCK.AIR) continue;
       if (!blockSolid(getBlock(state, tx, headTy + 2))) continue;
@@ -128,16 +138,17 @@
         obstacleTimer: 0,
       });
       ensureMobState(state.zombies[state.zombies.length - 1]);
-      if (state.zombies.length >= MAX_ZOMBIES) return;
+      if (state.zombies.length >= (MAX_ZOMBIES * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1))) return;
     }
   }
 
   function spawnZombieRaidNearHumans(state) {
-    if (state.zombies.length >= MAX_ZOMBIES || !state.humanSettlements || !state.humanSettlements.villages.length) return;
+    if (state.zombies.length >= (MAX_ZOMBIES * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1)) || !state.humanSettlements || !state.humanSettlements.villages.length) return;
     const village = state.humanSettlements.villages[Math.floor(rand(0, state.humanSettlements.villages.length))];
     const dir = Math.random() < 0.5 ? -1 : 1;
     const tx = clamp((dir < 0 ? village.bounds.x0 : village.bounds.x1) + dir * Math.floor(rand(4, 8)), 2, WORLD_W - 3);
     const sy = state.surfaceAt[tx] - 2;
+    if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) return;
     if (isLitAt(state, tx, sy + 1)) return;
     state.zombies.push({
       x: tx * TILE, y: sy * TILE, w: 12, h: 24, vx: 0, vy: 0, onGround: false,
@@ -150,11 +161,11 @@
     const creative = ignoresPlayer(state);
     const phase = phaseInfo(state).phase;
     const sunlight = phase === 'day' || phase === 'sunrise';
-    const allowSpawns = state.activeDimension !== 'fire';
+    const allowSpawns = state.activeDimension !== 'fire' && (!Game.horror || Game.horror.canSpawn(state));
 
     if (allowSpawns && phase === 'night') {
       state.zombieSpawnTick += dt;
-      if (state.zombieSpawnTick >= 4) {
+      if (state.zombieSpawnTick >= (Game.horrorWaves?.active(state) ? .9 : Game.horror?.isWorld(state) ? 1.8 : 4)) {
         state.zombieSpawnTick = 0;
         spawnZombieNearPlayer(state);
       }
@@ -164,7 +175,7 @@
 
     if (allowSpawns) {
       state.zombieCaveSpawnTick += dt;
-      if (state.zombieCaveSpawnTick >= 4.5) {
+      if (state.zombieCaveSpawnTick >= (Game.horrorWaves?.active(state) ? 2.25 : 4.5)) {
         state.zombieCaveSpawnTick = 0;
         spawnZombieInCave(state);
         if (Math.random() < 0.38) spawnZombieRaidNearDwarves(state);
@@ -274,7 +285,7 @@
           const missingGround = !blockSolid(groundAhead);
           if (blocked && !missingGround && zombie.onGround) zombie.obstacleTimer += dt;
           else zombie.obstacleTimer = 0;
-          if (zombie.onGround && zombie.jumpCd <= 0 && zombie.obstacleTimer > 0.16) {
+          if (!zombie.horrorDigging && zombie.onGround && zombie.jumpCd <= 0 && zombie.obstacleTimer > 0.16) {
             zombie.vy = -340;
             zombie.jumpCd = 0.85;
             zombie.obstacleTimer = 0;
@@ -283,11 +294,12 @@
           zombie.obstacleTimer = 0;
         }
         zombie.vy += GRAVITY * dt;
-        if (targetIsPlayer && !creative && state.player.y + 16 < zombie.y && zombie.onGround && zombie.jumpCd <= 0 && Math.abs(dx) < 48) {
+        if (!zombie.horrorDigging && targetIsPlayer && !creative && state.player.y + 16 < zombie.y && zombie.onGround && zombie.jumpCd <= 0 && Math.abs(dx) < 48) {
           zombie.vy = -380;
           zombie.jumpCd = 1.1;
         }
       }
+      if (zombie.horrorDigging) { zombie.vx = 0; zombie.vy = Math.max(0, zombie.vy); }
       moveEntity(state, zombie, dt);
       if (!zombie.ashGuardian) applyMobEnvironmentDamage(state, zombie, dt, wasOnGround, preMoveVy);
       else if (!wasOnGround && zombie.onGround && !zombie.inWater && preMoveVy > 760) {
@@ -298,7 +310,7 @@
       zombie.attackCd -= dt;
       if (targetIsPlayer && !creative && canHitPlayer(state, zombie) && zombie.attackCd <= 0) {
         zombie.attackCd = zombie.ashGuardian ? 0.95 : 0.7;
-        applyPlayerDamage(state, zombie.ashGuardian ? 1.7 : 1, { flash: 0.25, elementalKind: zombie.ashGuardian ? 'fire' : null });
+        applyPlayerDamage(state, zombie.ashGuardian ? 1.7 : 1, { attacker: zombie, flash: 0.25, elementalKind: zombie.ashGuardian ? 'fire' : null });
       } else if (!targetIsPlayer && target && aabb(zombie.x, zombie.y, zombie.w, zombie.h, target.x, target.y, target.w, target.h) && zombie.attackCd <= 0) {
         zombie.attackCd = 0.8;
         target.hp -= 1;
@@ -310,5 +322,5 @@
     }
   }
 
-  Game.zombiesEntity = { spawnZombieNearPlayer, spawnZombieInCave, updateZombies, defeatZombie };
+  Game.zombiesEntity = { createZombie, spawnZombieNearPlayer, spawnZombieInCave, updateZombies, defeatZombie };
 })();

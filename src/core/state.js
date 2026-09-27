@@ -15,6 +15,13 @@
     'climateAt',
     'surfaceAt',
     'animals',
+    'wildlife',
+    'carvedPumpkins',
+    'horror',
+    'christmas',
+    'christmasMobs',
+    'horrorMobs',
+    'horrorShots',
     'zombies',
     'spiders',
     'fireGuards',
@@ -111,6 +118,7 @@
         name: worldMeta && worldMeta.name ? worldMeta.name : 'Новый мир',
         seed: worldMeta && worldMeta.seed ? worldMeta.seed : '',
         landscape3d: !!worldMeta?.landscape3d,
+        horrorDeaths: Math.max(0, Math.min(5, Math.floor(Number(worldMeta?.horrorDeaths) || 0))),
         mode: worldMeta && worldMeta.mode ? worldMeta.mode : 'survival',
         worldType: worldMeta && worldMeta.worldType ? worldMeta.worldType : 'normal',
         singleBiome: worldMeta && worldMeta.singleBiome ? worldMeta.singleBiome : 'forest',
@@ -126,6 +134,14 @@
       climateAt: Array(WORLD_W).fill('temperate'),
       surfaceAt: Array(WORLD_W).fill(SURFACE_BASE),
       animals: [],
+      wildlife: null,
+      carvedPumpkins: {},
+      christmas: null,
+      christmasMobs: [],
+      christmasProgress: 0,
+      horror: null,
+      horrorMobs: [],
+      horrorShots: [],
       zombies: [],
       spiders: [],
       fireGuards: [],
@@ -302,6 +318,8 @@
   function applyDimensionState(state, bundle) {
     if (!bundle) return;
     for (const key of DIMENSION_KEYS) state[key] = bundle[key];
+    state.wildlife = Array.isArray(bundle.wildlife) ? bundle.wildlife : null;
+    state.carvedPumpkins = bundle.carvedPumpkins && typeof bundle.carvedPumpkins === 'object' ? bundle.carvedPumpkins : {};
     if (Game.generation) {
       Game.generation.retrofitVillageBackWalls(state);
       Game.generation.retrofitVillageWorkyards(state);

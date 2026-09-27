@@ -23,6 +23,7 @@
 
   function updatePlayer(state, input, dt) {
     const { player } = state;
+    player.cactusDamageCooldown = Math.max(0, (player.cactusDamageCooldown || 0) - dt);
     player.respawnInvuln = Math.max(0, (player.respawnInvuln || 0) - dt);
     if (player.sleeping) {
       player.vx = 0;
@@ -39,7 +40,7 @@
       return;
     }
     if (player.facing !== -1 && player.facing !== 1) player.facing = 1;
-    const controlsLocked = (state.crafting && state.crafting.open) || (state.pause && state.pause.open);
+    const controlsLocked = state.carving?.open || (state.crafting && state.crafting.open) || (state.pause && state.pause.open);
     const touchMode = !!(state.ui && state.ui.controlMode === 'touch');
     const left = !controlsLocked && input.keys.has('KeyA');
     const right = !controlsLocked && input.keys.has('KeyD');
@@ -55,14 +56,15 @@
     const blockCenter = getBlock(state, centerTx, centerTy);
     const blockHead = getBlock(state, centerTx, headTy);
     const blockFeet = getBlock(state, centerTx, feetTy);
+    const onMud = getBlock(state, Math.floor((player.x+player.w/2)/TILE), Math.floor((player.y+player.h+1)/TILE)) === BLOCK.MUD;
     const inCobweb = blockCenter === BLOCK.COBWEB || blockHead === BLOCK.COBWEB || blockFeet === BLOCK.COBWEB;
-    const onLadder = blockCenter === BLOCK.LADDER || blockHead === BLOCK.LADDER || blockFeet === BLOCK.LADDER;
+    const onLadder = [blockCenter,blockHead,blockFeet].some(id => id === BLOCK.LADDER || id === BLOCK.VINE);
     const creative = isCreative(state);
     const spectator = isSpectator(state);
     const creativeFlight = creative && (touchMode || player.creativeFlight);
     const steamFlight = !!player.steamForm;
     const sprintMultiplier = sprintKey ? SPRINT_FACTOR : WALK_FACTOR;
-    const moveSpeed = PLAYER_SPEED * sprintMultiplier;
+    const moveSpeed = PLAYER_SPEED * sprintMultiplier * (onMud ? 0.6 : 1);
     const flightSpeed = SWIM_SPEED * sprintMultiplier;
 
     player.inWater =
@@ -171,6 +173,29 @@
     const footTy = Math.floor((player.y + player.h) / TILE);
     const under = getBlock(state, footTx, footTy);
     const inBody = getBlock(state, footTx, Math.floor((player.y + player.h / 2) / TILE));
+
+    if (['survival', 'hardcore', 'infinite_inventory'].includes(state.worldMeta.mode) &&
+        (player.layer || 1) === 1 && player.cactusDamageCooldown <= 0) {
+      // Physics leaves a 0.01px gap against solid blocks; include that contact gap.
+      const margin = 0.02;
+      const leftTx = Math.floor((player.x - margin) / TILE);
+      const rightTx = Math.floor((player.x + player.w + margin) / TILE);
+      const topTy = Math.floor((player.y - margin) / TILE);
+      const bottomTy = Math.floor((player.y + player.h + margin) / TILE);
+      let touchingCactus = false;
+      for (let ty = topTy; ty <= bottomTy && !touchingCactus; ty += 1) {
+        for (let tx = leftTx; tx <= rightTx; tx += 1) {
+          if (getBlock(state, tx, ty, 1) === BLOCK.CACTUS) {
+            touchingCactus = true;
+            break;
+          }
+        }
+      }
+      if (touchingCactus) {
+        applyPlayerDamage(state, 1, { ignoreArmor: true, allowInvisibleDamage: true });
+        player.cactusDamageCooldown = 1;
+      }
+    }
 
     const lavaImmune = hasFullFriendshipArmor(state) || hasFriendshipAmuletAura(state, true);
     if (!creative && !spectator && !player.steamForm && (under === BLOCK.LAVA || inBody === BLOCK.LAVA) && !lavaImmune) {

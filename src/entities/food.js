@@ -41,7 +41,7 @@
           if (Game.achievementsSystem) Game.achievementsSystem.updateAchievements(state, 999);
           state.foods.splice(i, 1);
         }
-      } else if (food.t > 30) {
+      } else if (food.t > 30 && !food.christmasReward) {
         state.foods.splice(i, 1);
       }
     }

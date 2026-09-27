@@ -275,7 +275,7 @@
     const lightX = state.player.x - camera.x + state.player.w / 2;
     const lightY = state.player.y - camera.y + state.player.h / 2;
     const heldItem = state.player.hotbar[state.player.selectedSlot];
-    const holdingTorch = heldItem && heldItem.id === BLOCK.TORCH;
+    const holdingTorch = heldItem && (heldItem.id === BLOCK.TORCH || heldItem.id === Game.items.ITEM.FIREFLY_JAR || Game.carving?.parseItemId(heldItem.id)?.lit);
     const baseRadius = location.inCave ? 205 : 255;
     const baseStrength = location.inCave ? 0.78 : 0.62;
     const nearRadius = location.inCave ? 58 : 68;
@@ -295,6 +295,14 @@
     if (holdingTorch || touchMode) applyLight(maskCtx, lightX, lightY, 28, baseRadius, baseStrength);
     else applyLightCone(maskCtx, lightX, lightY, lookAngle, coneSpread, 30, baseRadius, baseStrength);
     if (heldTorchRadius > 0) applyLight(maskCtx, lightX, lightY, 38, heldTorchRadius, heldTorchStrength);
+    for(const e of state.wildlife || []) {
+      if(e.hp>0 && (e.kind==='firefly'||e.kind==='spirit'&&phaseInfo(state).phase==='night')) applyLight(maskCtx,e.x-camera.x,e.y-camera.y,3,e.kind==='spirit'?35:23,.65);
+    }
+    for(const [key,id] of Object.entries(state.carvedPumpkins||{})) {
+      if(!Game.carving?.parseItemId(id)?.lit)continue;
+      const [x,y]=key.split(',').map(Number);
+      if(Math.abs(x*TILE-camera.x)<canvas.width/VIEW_ZOOM+TILE && Math.abs(y*TILE-camera.y)<canvas.height/VIEW_ZOOM+TILE) applyLight(maskCtx,x*TILE-camera.x+8,y*TILE-camera.y+8,15,100,.9);
+    }
     for (const light of worldLights) {
       applyLight(maskCtx, light.x, light.y, light.inner, light.radius, light.strength || 1);
     }
@@ -838,6 +846,7 @@
 
     Game.backgroundRenderer.draw(ctx, state.backdrop, renderCamera, startX, startY, endX, endY);
 
+    const christmasTerrain = Game.christmas?.isWorld(state);
     for (let y = startY; y <= endY; y += 1) {
       for (let x = startX; x <= endX; x += 1) {
         const id = getVisibleBlockId(state, x, y, getBlock(state, x, y));
@@ -845,6 +854,7 @@
         const sx = x * TILE - renderCamera.x;
         const sy = y * TILE - renderCamera.y;
         const secondLayer = Game.layers.at(state, x, y) === 2;
+        if (christmasTerrain && Game.christmasRenderer.drawTerrainBlock(ctx, id, sx, sy, secondLayer)) continue;
         if (secondLayer && drawSecondLayerBlock(ctx, id, sx, sy)) continue;
         ctx.save();
         if (secondLayer) ctx.filter = 'brightness(0.65)';
@@ -861,6 +871,7 @@
           drawDoor(ctx, sx, sy, !!(door && door.open), !!(door && door.upper));
         } else {
           drawBlock(ctx, id, sx, sy, time, state.farming?.plants?.[`${x},${y}`]?.elapsed || 0);
+          if(state.carvedPumpkins?.[`${x},${y}`]) Game.carving?.drawFace(ctx,state.carvedPumpkins[`${x},${y}`],sx,sy,TILE);
         }
         ctx.restore();
       }
@@ -941,7 +952,12 @@
     if (state.evilTrunk) drawEvilTrunk(ctx, state.evilTrunk, renderCamera, time);
     if (state.evilTrunk) drawBossHealthBar(ctx, state.evilTrunk, renderCamera);
 
+    Game.christmasRenderer?.draw(ctx,state,renderCamera,time);
+    Game.horrorRenderer?.cracks(ctx,state,renderCamera);
+    Game.horrorRenderer?.draw(ctx,state,renderCamera);
+    Game.wildlife?.draw(ctx,state,renderCamera);
     drawPlayer(ctx, state, renderCamera, time);
+    Game.horrorRenderer?.mist(ctx,state,renderCamera,canvas.width / VIEW_ZOOM,canvas.height / VIEW_ZOOM);
 
     if (state.firePyramid && state.firePyramid.ritual && state.firePyramid.ritual.active) {
       const beamX = state.firePyramid.lavaX * TILE - renderCamera.x + TILE / 2;
@@ -988,6 +1004,7 @@
     }
 
     drawWeatherOverlay(ctx, canvas, weather, time);
+    Game.horrorRenderer?.storm(ctx,canvas,state,renderCamera);
     drawSpeechBubbles(ctx, canvas, state, renderCamera);
 
     drawUI(ctx, canvas, state, phase);
@@ -997,16 +1014,17 @@
     drawEndingScene(ctx, canvas, state);
 
     if (state.gameOver && state.hardcoreDeath) {
-      const layout = getHardcoreDeathLayout(canvas);
+      const layout = getHardcoreDeathLayout(canvas, state);
       ctx.fillStyle = 'rgba(0,0,0,0.78)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (Game.horror?.defeated(state)) Game.entityRenderer.drawZombie(ctx, { x: canvas.width / 2 - 6, y: layout.panel.y + 14, vx: 0 }, {x:0,y:0}, 0);
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center';
       const touchMode = !!(state.ui && state.ui.controlMode === 'touch');
       ctx.font = `bold ${touchMode ? 28 : 38}px Arial`;
-      ctx.fillText('Ты больше не можешь продолжать игру', canvas.width / 2, layout.panel.y + 64);
+      ctx.fillText(Game.horror?.defeated(state) ? 'Ты превратился в зомби. Конец игры.' : 'Ты больше не можешь продолжать игру', canvas.width / 2, layout.panel.y + 64, canvas.width - 24);
       ctx.font = `${touchMode ? 16 : 20}px Arial`;
-      ctx.fillText('Этот хардкорный мир нужно удалить или остаться в безвыходном спектаторе.', canvas.width / 2, layout.panel.y + 104);
+      ctx.fillText(Game.horror?.defeated(state) ? 'Пять смертей. Страшный мир проигран.' : 'Этот хардкорный мир нужно удалить или остаться в безвыходном спектаторе.', canvas.width / 2, layout.panel.y + 104, canvas.width - 24);
       for (const button of layout.buttons) {
         ctx.fillStyle = 'rgba(255,255,255,0.08)';
         ctx.fillRect(button.x, button.y, button.w, button.h);
@@ -1031,7 +1049,7 @@
     }
   }
 
-  function getHardcoreDeathLayout(canvas) {
+  function getHardcoreDeathLayout(canvas, state) {
     const mobile = canvas.width < 900;
     const panelW = Math.min(canvas.width - 24, mobile ? 360 : 560);
     const panelH = mobile ? 250 : 270;
@@ -1042,7 +1060,7 @@
       panel: { x, y, w: panelW, h: panelH },
       buttons: [
         { id: 'hardcore_delete', label: 'Удалить мир', x: x + 24, y: y + panelH - 98, w: panelW - 48, h: buttonH },
-        { id: 'hardcore_spectator', label: 'Перейти в режим спектатора', x: x + 24, y: y + panelH - 44, w: panelW - 48, h: buttonH },
+        { id: Game.horror?.defeated(state) ? 'horror_menu' : 'hardcore_spectator', label: Game.horror?.defeated(state) ? 'В главное меню' : 'Перейти в режим спектатора', x: x + 24, y: y + panelH - 44, w: panelW - 48, h: buttonH },
       ],
     };
   }

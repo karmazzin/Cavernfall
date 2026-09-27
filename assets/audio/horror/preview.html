@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Звуки страшного режима</title>
+<style>body{font:18px system-ui;max-width:600px;margin:40px auto;padding:0 20px;background:#15191b;color:#e4e9df}section{margin:24px 0}audio{width:100%}h1{font-size:28px}p{color:#b8c2b6}</style>
+<h1>Звуки страшного режима</h1><p>Записи для игры. Нажми ▶ у нужного моба.</p>
+<section>Ведьма — злой смех<audio controls preload="none" src="witch.wav"></audio></section>
+<section>Зомби — низкое рычание<audio controls preload="none" src="zombie.wav"></audio></section>
+<section>Скелет — костяной перестук<audio controls preload="none" src="skeleton.wav"></audio></section>
+<section>Паук — шорох<audio controls preload="none" src="spider.wav"></audio></section>
+<script>document.querySelectorAll('audio').forEach(a=>a.addEventListener('play',()=>document.querySelectorAll('audio').forEach(b=>{if(a!==b)b.pause()})));</script>
+</html>

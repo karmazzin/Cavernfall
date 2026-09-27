@@ -244,10 +244,7 @@
   }
 
   function seedStarterInventory() {
-    addToInventory(state, BLOCK.DIRT, 20);
-    addToInventory(state, BLOCK.STONE, 10);
-    addToInventory(state, BLOCK.WOOD, 10);
-    addToInventory(state, BLOCK.PLANK, 12);
+    Game.horror.seedInventory(state);
   }
 
   function buildNewWorldState(meta) {
@@ -255,7 +252,7 @@
     replaceState(nextState);
     withSeed(meta.seed, () => generateWorld(state));
     ensureDimensions(state);
-    spawnAnimals(state);
+    if (!Game.horror.isWorld(state) && !Game.christmas.isWorld(state)) spawnAnimals(state);
     state.player.spawnPoint = {
       dimension: 'overworld',
       x: state.player.x,
@@ -266,6 +263,9 @@
   }
 
   function startNewWorld(options) {
+    if (options.worldType === 'horror' && !Game.horror.isAvailable()) { app.screen = 'menu'; return; }
+    if (options.worldType === 'christmas' && !Game.christmas.isAvailable()) { app.screen = 'menu'; menu.render(app); return; }
+    options = Game.christmas.prepareOptions(Game.horror.prepareOptions(options));
     const seed = options.seed && options.seed.trim() ? options.seed.trim() : makeSeed();
     const meta = createWorldMeta({
       name: options.name && options.name.trim() ? options.name.trim() : 'Новый мир',
@@ -302,7 +302,7 @@
   }
 
   function resetCurrentWorld() {
-    if (!state.worldMeta) return;
+    if (!state.worldMeta || Game.horror.defeated(state)) return;
     buildNewWorldState({ ...state.worldMeta, updatedAt: Date.now() });
     app.currentWorldId = state.worldMeta.id;
     app.screen = 'playing';
@@ -312,6 +312,7 @@
   }
 
   function exitToMainMenu() {
+    Game.carving?.close(state);
     if (state.pause.savingExit) return;
     const finish = saved => {
       state.pause.savingExit = false;
@@ -359,8 +360,13 @@
   }
 
   function applyWorldMode(mode) {
-    if (!state.worldMeta) return;
+    if (!state.worldMeta || Game.horror.defeated(state)) return;
     const currentMode = state.worldMeta.mode || 'survival';
+    if (Game.horror.isWorld(state) && !['survival', 'hardcore'].includes(mode)) {
+      state.pause.statusText = 'В страшном режиме доступны только выживание и хардкор.';
+      state.pause.showModePicker = false;
+      return;
+    }
     if (mode === 'mobile' && !isTouchClient()) {
       state.pause.statusText = 'Мобильный режим доступен только на touch-устройствах.';
       state.pause.showModePicker = false;
@@ -413,6 +419,7 @@
   }
 
   function togglePause() {
+    if(state.carving?.open){Game.carving.close(state);return;}
     if (app.screen !== 'playing' || state.gameOver) return;
     if (state.pause.open) closePause();
     else openPause();
@@ -527,6 +534,7 @@
     if (document.visibilityState === 'hidden') saveCurrentWorld();
   });
   window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.audio.stopHorrorMusic(); Game.audio.stopHorrorAmbience(); } });
   resize();
   ensureCraftingState(state);
 
@@ -553,7 +561,16 @@
       menu.render(app);
     },
     onAction(action, worldId) {
+      if (action === 'open-christmas' && Game.christmas.isAvailable()) {
+        app.newWorld = Game.christmas.prepareOptions({ ...app.newWorld, worldType: 'christmas' });
+        app.screen = 'new-world';
+      }
+      if (action === 'open-horror' && Game.horror.isAvailable()) {
+        app.newWorld = Game.horror.prepareOptions({ ...app.newWorld, worldType: 'horror' });
+        app.screen = 'new-world';
+      }
       if (action === 'open-new') {
+        if (['horror', 'christmas'].includes(app.newWorld.worldType)) app.newWorld.worldType = 'normal';
         app.screen = 'new-world';
         if (isTouchClient()) app.newWorld.mode = app.newWorld.mode === 'spectator' ? 'spectator' : 'mobile';
       }
@@ -691,20 +708,29 @@
   function onPlayerDeath() {
     if (state.gameOver) return;
     if (isCreativeMode() || isSpectatorMode() || isInfiniteInventoryMode()) return;
-    if (isHardcoreMode()) {
+    const horror = Game.horror.isWorld(state);
+    if (horror) state.worldMeta.horrorDeaths = Math.min(5, Game.horror.deathCount(state) + 1);
+    if (Game.horror.defeated(state) || isHardcoreMode()) {
       state.gameOver = true;
-      state.hardcoreDeath = { at: Date.now() };
+      state.hardcoreDeath = { at: Date.now(), reason: Game.horror.defeated(state) ? 'horror' : 'hardcore' };
+      if (horror) saveCurrentWorld(false, true);
       return;
     }
     respawnPlayer();
+    if (horror) {
+      state.ui.noticeText = `Смерть ${Game.horror.deathCount(state)}/5. Ты превращаешься в зомби…`;
+      state.ui.noticeTimer = 5;
+      saveCurrentWorld(false, true);
+    }
   }
 
   function handleHardcoreDeathPointer(inputRef, canvasRef) {
     if (!state.gameOver || !state.hardcoreDeath || !inputRef.mouse.justPressed) return false;
-    const layout = getHardcoreDeathLayout(canvasRef);
+    const layout = getHardcoreDeathLayout(canvasRef, state);
     const { x, y } = inputRef.mouse;
     for (const button of layout.buttons) {
       if (!contains(button, x, y)) continue;
+      if (button.id === 'horror_menu') exitToMainMenu();
       if (button.id === 'hardcore_delete') {
         if (state.worldMeta && state.worldMeta.id) deleteWorld(state.worldMeta.id);
         refreshWorldList();
@@ -739,6 +765,10 @@
 
   function update(dt) {
     syncBodyUiState();
+    Game.audio.updateHorrorMusic(app.screen === 'playing' && Game.horror.isWorld(state)
+      && !state.pause.open && !state.gameOver && !state.carving?.open && !document.hidden, dt);
+    Game.audio.updateHorrorAmbience(app.screen === 'playing' && Game.horror.isWorld(state) && state.activeDimension === 'overworld'
+      && !state.pause.open && !state.gameOver && !state.carving?.open && !document.hidden, state, dt);
 
     state.ui.fpsFrames += 1;
     state.ui.fpsAccum += dt;
@@ -758,7 +788,7 @@
     }
 
     if (app.screen !== 'playing') return;
-    if (state.pause.open || state.gameOver) return;
+    if (state.pause.open || state.gameOver || state.carving?.open) return;
 
     if (state.endingScene && state.endingScene.active) {
       if (updateEndQuest) updateEndQuest(state, dt);
@@ -773,7 +803,17 @@
     if (state.attackFlash > 0) state.attackFlash -= dt;
 
     Game.layers.withLayer(state, 1, () => updatePlayer(state, input, dt));
+    if (Game.christmas.isWorld(state)) {
+      Game.christmas.updateMobs(state, dt);
+      Game.layers.simulate(state, () => updateFood(state, dt));
+    } else {
+    Game.horrorWaves.update(state, dt);
+    Game.horrorSiege.update(state, dt);
+    Game.horrorStorm.update(state, dt);
+    Game.horrorMobs.update(state, dt);
+    Game.wildlife?.initialize(state);
     Game.layers.simulate(state, () => {
+    Game.wildlife?.update(state, dt);
     updateAnimals(state, dt);
     updateZombies(state, dt);
     updateSpiders(state, dt);
@@ -791,7 +831,8 @@
     updateDwarves(state, dt);
     updateFood(state, dt);
     });
-    updateFirePyramid(state, dt);
+    }
+    if (!Game.christmas.isWorld(state)) updateFirePyramid(state, dt);
     if (updateWaterWell) updateWaterWell(state, dt);
     if (updateSteamQuest) updateSteamQuest(state, dt);
     if (updateInvisibility) updateInvisibility(state, dt);
@@ -1014,6 +1055,8 @@
         requestAnimationFrame(loop);
         return;
       }
+    } else if (state.carving?.open) {
+      input.mouse.justPressed=false;
     } else if (state.crafting.open) {
       handleCraftingPointer(state, input, canvas);
       syncBodyUiState();

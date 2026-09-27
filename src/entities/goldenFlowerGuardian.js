@@ -17,7 +17,7 @@
     if (!guardian) return;
     if (state.worldMeta && state.worldMeta.mode === 'mobile') return;
     if (isPlayerUndetectable && isPlayerUndetectable(state)) return;
-    const arena = guardian.arena;
+    if (Game.wildlife?.applyBossFright(state, guardian, dt)) return;
     const playerCx = state.player.x + state.player.w / 2;
     const playerCy = state.player.y + state.player.h / 2;
     const guardianCx = guardian.x + guardian.w / 2;
@@ -30,8 +30,6 @@
     guardian.phaseTimer = Math.max(0, (guardian.phaseTimer || 0) - dt);
     guardian.dir = dx < 0 ? -1 : 1;
 
-    if (state.player.x < arena.x0) state.player.x = arena.x0;
-    if (state.player.x + state.player.w > arena.x1) state.player.x = arena.x1 - state.player.w;
 
     if (guardian.phase === 'rush') {
       guardian.x += guardian.vx * dt;
@@ -82,9 +80,8 @@
       }
     }
 
-    guardian.x = clamp(guardian.x, arena.x0, arena.x1 - guardian.w);
-    guardian.y = clamp(guardian.y, arena.y0, arena.y1 - guardian.h);
 
+    Game.wildlife?.confineToWorld(state, guardian);
     if (guardian.hp <= 0) {
       if (state.waterWorldMeta && state.waterWorldMeta.goldenGarden) state.waterWorldMeta.goldenGarden.guardianDefeated = true;
       state.ui.noticeText = 'Страж золотых цветов повержен.';

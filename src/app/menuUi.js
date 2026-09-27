@@ -23,6 +23,8 @@
 
   function worldTypeLabel(type) {
     if (type === 'infinite_village') return 'Бесконечная деревня';
+    if (type === 'christmas') return 'Рождественский режим';
+    if (type === 'horror') return 'Страшный режим';
     if (type === 'flat') return 'Плоский';
     if (type === 'seasons') return 'Времена года';
     if (type === 'single_biome') return 'Один биом';
@@ -49,6 +51,8 @@
         <div class="menu-subtitle">Подземное выживание, шахты, озёра, вулканы</div>
         <div class="menu-actions">
           <button class="menu-btn menu-btn-primary" data-menu-action="open-new">Создать Новый Мир</button>
+          ${Game.christmas?.isAvailable() ? '<button class="menu-btn menu-btn-christmas" data-menu-action="open-christmas">Рождественский режим</button>' : ''}
+          ${Game.horror.isAvailable() ? '<button class="menu-btn menu-btn-horror" data-menu-action="open-horror">Играть в страшном режиме</button>' : ''}
           <button class="menu-btn" data-menu-action="open-load">Загрузить Сохраненные Миры</button>
           ${mobileClient ? '' : '<button class="menu-btn" data-menu-action="open-assistant">Спросить у чат-бота</button>'}
           <a class="menu-btn menu-link-btn" href="https://karmazzin.github.io/cub-dep/">Cub dep</a>
@@ -59,10 +63,12 @@
 
   function renderNewWorld(app) {
     const model = app.newWorld;
+    const horror = model.worldType === 'horror';
+    const christmas = model.worldType === 'christmas';
     const mobileClient = matchMedia('(pointer: coarse)').matches || Math.max(navigator.maxTouchPoints || 0, navigator.msMaxTouchPoints || 0) > 0 || window.innerWidth <= 1024;
     return `
       <div class="menu-card menu-form-card">
-        <div class="menu-panel-title">Создание Мира</div>
+        <div class="menu-panel-title">${christmas ? 'Рождественский режим' : horror ? 'Страшный режим' : 'Создание Мира'}</div>
         <label class="menu-field">
           <span>Название мира</span>
           <input type="text" data-menu-input="name" maxlength="40" value="${escapeHtml(model.name)}" placeholder="Новый мир" />
@@ -74,7 +80,10 @@
         <div class="menu-field">
           <span>Режим</span>
           <div class="menu-mode-row">
-            ${mobileClient
+            ${horror ? `
+                <button class="menu-mode-btn ${model.mode === 'survival' ? 'is-active' : ''}" data-menu-mode="survival">Выживание</button>
+                <button class="menu-mode-btn ${model.mode === 'hardcore' ? 'is-active' : ''}" data-menu-mode="hardcore">Хардкор</button>
+              ` : mobileClient
               ? `
                 <button class="menu-mode-btn ${model.mode === 'mobile' ? 'is-active' : ''}" data-menu-mode="mobile">Мобильный режим</button>
                 <button class="menu-mode-btn ${model.mode === 'spectator' ? 'is-active' : ''}" data-menu-mode="spectator">Спектатор</button>
@@ -88,7 +97,7 @@
               `}
           </div>
         </div>
-        <div class="menu-field">
+        ${horror || christmas ? '' : `<div class="menu-field">
           <span>Тип мира</span>
           <div class="menu-mode-row">
             <button class="menu-mode-btn ${model.worldType === 'normal' ? 'is-active' : ''}" data-menu-world-type="normal">Обычный</button>
@@ -98,6 +107,7 @@
             <button class="menu-mode-btn ${model.worldType === 'single_biome' ? 'is-active' : ''}" data-menu-world-type="single_biome">Один биом</button>
           </div>
         </div>
+        `}
         ${['single_biome', 'infinite_village'].includes(model.worldType) ? `
           <div class="menu-field">
             <span>Биом</span>
@@ -106,8 +116,12 @@
             </div>
           </div>
         ` : ''}
-        <label class="menu-field"><span><input type="checkbox" data-menu-input="landscape3d" ${model.landscape3d ? 'checked' : ''}> 3D-ландшафт</span><small>Дополнительные фоновые холмы из блоков местного биома.</small></label>
-        <div class="menu-hint">${model.mode === 'spectator'
+        ${horror ? '' : `<label class="menu-field"><span><input type="checkbox" data-menu-input="landscape3d" ${model.landscape3d ? 'checked' : ''}> 3D-ландшафт</span><small>Дополнительные фоновые холмы из блоков местного биома.</small></label>`}
+        <div class="menu-hint">${christmas
+          ? 'Зимний праздник: дружелюбные мобы, Дед Мороз, олени и снеговики. Подарки под ёлками и один подарок каждому за игровой день от Деда Мороза. Сохранённый мир доступен круглый год.'
+          : horror
+          ? 'Вечная ночь в страшном болоте. Пустой инвентарь, заброшенная хижина и резной верстак. Скелеты и ведьмы охотятся в темноте. Хардкор — одна жизнь. Сохранённый мир доступен круглый год.'
+          : model.mode === 'spectator'
               ? 'В режиме спектатора игрок проходит сквозь блоки, не получает урон, не видит HUD и не может ни с чем взаимодействовать.'
           : model.mode === 'mobile'
             ? 'Мобильный режим доступен только на touch-устройствах. В нём нет инвентаря, нельзя добывать и строить, а hostile-мобы игнорируют игрока как в творческом.'

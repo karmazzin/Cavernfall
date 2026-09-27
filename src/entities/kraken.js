@@ -18,7 +18,7 @@
     if (!kraken) return;
     if (state.worldMeta && state.worldMeta.mode === 'mobile') return;
     if (isPlayerUndetectable && isPlayerUndetectable(state)) return;
-    const arena = kraken.arena;
+    if (Game.wildlife?.applyBossFright(state, kraken, dt)) return;
     const playerCx = state.player.x + state.player.w / 2;
     const playerCy = state.player.y + state.player.h / 2;
     const krakenCx = kraken.x + kraken.w / 2;
@@ -97,9 +97,8 @@
       }
     }
 
-    kraken.x = clamp(kraken.x, arena.x0, arena.x1 - kraken.w);
-    kraken.y = clamp(kraken.y, arena.y0, arena.y1 - kraken.h);
 
+    Game.wildlife?.confineToWorld(state, kraken);
     if (kraken.hp <= 0) {
       addToInventory(state, Game.blocks.BLOCK.WATER_CRYSTAL, 1);
       if (state.waterCaves) state.waterCaves.krakenDefeated = true;

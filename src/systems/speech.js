@@ -503,6 +503,7 @@
     speech.ambientMuteTimer = Math.max(0, speech.ambientMuteTimer - dt);
     updateBubbles(state, dt);
     if (isSpeechBlocked(state)) return;
+    if (Game.christmas?.isWorld(state)) { Game.christmas.updateSpeech(state, dt); return; }
     updatePhaseSpeech(state);
     updatePendingReplies(state, dt);
     speech.ambientScanTimer -= dt;

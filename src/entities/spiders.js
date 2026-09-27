@@ -52,13 +52,15 @@
   }
 
   function spawnSpiderOnSurface(state) {
-    if (state.spiders.length >= MAX_SPIDERS) return;
+    if (Game.horrorWaves?.active(state)) return Game.horrorWaves.spawnNear(state, 'spider');
+    if (state.spiders.length >= (MAX_SPIDERS * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1))) return;
     const playerTx = Math.floor(state.player.x / TILE);
 
     for (let attempt = 0; attempt < 40; attempt += 1) {
       const dir = Math.random() < 0.5 ? -1 : 1;
       const tx = clamp(playerTx + dir * Math.floor(rand(8, 18)), 4, WORLD_W - 5);
       const ty = state.surfaceAt[tx] - 1;
+      if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) continue;
       if (getBlock(state, tx, ty) !== BLOCK.AIR) continue;
       if (getLocationInfo(state, tx, ty).inCave) continue;
       if (isLitAt(state, tx, ty + 1)) continue;
@@ -68,13 +70,15 @@
   }
 
   function spawnSpiderInCave(state) {
-    if (state.spiders.length >= MAX_SPIDERS) return;
+    if (Game.horrorWaves?.active(state)) return Game.horrorWaves.spawnNear(state, 'spider');
+    if (state.spiders.length >= (MAX_SPIDERS * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1))) return;
     const playerTx = Math.floor((state.player.x + state.player.w / 2) / TILE);
     const playerTy = Math.floor((state.player.y + state.player.h / 2) / TILE);
 
     for (let attempt = 0; attempt < 60; attempt += 1) {
       const tx = clamp(playerTx + Math.floor(rand(-22, 23)), 2, WORLD_W - 3);
       const ty = clamp(playerTy + Math.floor(rand(-14, 15)), 12, state.world.length - 4);
+      if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) continue;
       if (!getLocationInfo(state, tx, ty).inCave && !isMineLike(state, tx, ty)) continue;
       if (isLitAt(state, tx, ty)) continue;
       if (getBlock(state, tx, ty) !== BLOCK.AIR) continue;
@@ -86,7 +90,7 @@
   }
 
   function spawnSpiderRaidNearDwarves(state) {
-    if (state.spiders.length >= MAX_SPIDERS || !state.dwarfColony || !state.dwarfColony.settlements.length) return;
+    if (state.spiders.length >= (MAX_SPIDERS * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1)) || !state.dwarfColony || !state.dwarfColony.settlements.length) return;
     const settlement = state.dwarfColony.settlements[Math.floor(rand(0, state.dwarfColony.settlements.length))];
     const hall = (state.dwarfColony.halls || []).find((entry) => entry.settlementId === settlement.id);
     if (!hall) return;
@@ -94,20 +98,22 @@
     for (let group = 0; group < 2; group += 1) {
       const tx = clamp(hall.x + dir * Math.floor(rand(hall.halfW + 7, hall.halfW + 13)) + group * dir, 2, WORLD_W - 3);
       const ty = clamp(hall.y + hall.halfH - 1 + Math.floor(rand(-1, 2)), 12, state.world.length - 4);
+      if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) continue;
       if (isLitAt(state, tx, ty)) continue;
       if (getBlock(state, tx, ty) !== BLOCK.AIR) continue;
       if (!blockSolid(getBlock(state, tx, ty + 1))) continue;
       state.spiders.push(createSpider(tx, ty));
-      if (state.spiders.length >= MAX_SPIDERS) return;
+      if (state.spiders.length >= (MAX_SPIDERS * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1))) return;
     }
   }
 
   function spawnSpiderRaidNearHumans(state) {
-    if (state.spiders.length >= MAX_SPIDERS || !state.humanSettlements || !state.humanSettlements.villages.length) return;
+    if (state.spiders.length >= (MAX_SPIDERS * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1)) || !state.humanSettlements || !state.humanSettlements.villages.length) return;
     const village = state.humanSettlements.villages[Math.floor(rand(0, state.humanSettlements.villages.length))];
     const dir = Math.random() < 0.5 ? -1 : 1;
     const tx = clamp((dir < 0 ? village.bounds.x0 : village.bounds.x1) + dir * Math.floor(rand(4, 8)), 2, WORLD_W - 3);
     const ty = state.surfaceAt[tx] - 1;
+    if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) return;
     if (isLitAt(state, tx, ty)) return;
     if (getBlock(state, tx, ty) !== BLOCK.AIR) return;
     if (!blockSolid(getBlock(state, tx, ty + 1))) return;
@@ -117,10 +123,10 @@
   function updateSpiders(state, dt) {
     const creative = ignoresPlayer(state);
     const phase = phaseInfo(state).phase;
-    const allowSpawns = state.activeDimension !== 'fire';
+    const allowSpawns = state.activeDimension !== 'fire' && (!Game.horror || Game.horror.canSpawn(state));
     if (allowSpawns && phase === 'night') {
       state.spiderSpawnTick += dt;
-      if (state.spiderSpawnTick >= 5) {
+      if (state.spiderSpawnTick >= (Game.horrorWaves?.active(state) ? .9 : Game.horror?.isWorld(state) ? 1.8 : 5)) {
         state.spiderSpawnTick = 0;
         spawnSpiderOnSurface(state);
       }
@@ -130,7 +136,7 @@
 
     if (allowSpawns) {
       state.spiderCaveSpawnTick += dt;
-      if (state.spiderCaveSpawnTick >= 5.2) {
+      if (state.spiderCaveSpawnTick >= (Game.horrorWaves?.active(state) ? 2.6 : 5.2)) {
         state.spiderCaveSpawnTick = 0;
         spawnSpiderInCave(state);
         if (Math.random() < 0.34) spawnSpiderRaidNearDwarves(state);
@@ -207,18 +213,19 @@
         if (blockSolid(aheadBlock) && blockSolid(groundAhead) && spider.onGround) spider.obstacleTimer += dt;
         else spider.obstacleTimer = 0;
         spider.vy += GRAVITY * dt;
-        if (spider.onGround && spider.jumpCd <= 0 && spider.obstacleTimer > 0.12) {
+        if (!spider.horrorDigging && spider.onGround && spider.jumpCd <= 0 && spider.obstacleTimer > 0.12) {
           spider.vy = -250;
           spider.jumpCd = distance < 170 ? 0.55 : 0.95;
           spider.obstacleTimer = 0;
         }
       }
+      if (spider.horrorDigging) { spider.vx = 0; spider.vy = Math.max(0, spider.vy); }
       moveEntity(state, spider, dt);
       applyMobEnvironmentDamage(state, spider, dt, wasOnGround, preMoveVy);
 
       if (targetIsPlayer && !creative && canHitPlayer(state, spider) && spider.attackCd <= 0) {
         spider.attackCd = 0.9;
-        applyPlayerDamage(state, 1, { flash: 0.18 });
+        applyPlayerDamage(state, 1, { attacker: spider, flash: 0.18 });
       } else if (!targetIsPlayer && target && aabb(spider.x, spider.y, spider.w, spider.h, target.x, target.y, target.w, target.h) && spider.attackCd <= 0) {
         spider.attackCd = 0.95;
         target.hp -= 1;

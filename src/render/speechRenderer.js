@@ -4,6 +4,7 @@
 
   function resolveSpeaker(state, ref) {
     if (!ref) return null;
+    if (ref.singleKey) return state[ref.singleKey];
     const list = state[ref.listKey];
     if (!Array.isArray(list)) return null;
     return list.find((entry) => entry && entry.id === ref.id) || (Number.isFinite(ref.index) ? list[ref.index] : null);

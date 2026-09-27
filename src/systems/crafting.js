@@ -525,7 +525,12 @@
       const id = /^\d+$/.test(input) ? Number(input) : input;
       return { name: Game.items.getItemDefinition(result.id).label, pattern: [[id]], result, smelting: true };
     });
-    return [...Game.craftingRecipes.RECIPES, ...smelting];
+    const lantern = Game.carving ? [{
+      name: 'Тыква-фонарь (любой рисунок)',
+      pattern: [[Game.carving.createItemId(Game.carving.presets.smile), Game.blocks.BLOCK.TORCH]],
+      result: { id: Game.carving.createItemId(Game.carving.presets.smile, true), count: 1 },
+    }] : [];
+    return [...Game.craftingRecipes.RECIPES, ...lantern, ...smelting];
   }
 
   function getRecipePagination(layout, totalEntries) {

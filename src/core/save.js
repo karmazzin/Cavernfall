@@ -76,6 +76,7 @@
   }
 
   function snapshotState(state) {
+    Game.christmas?.scanProgress(state);
     const snapshot = {
       worldMeta: state.worldMeta,
       world: state.world,
@@ -126,6 +127,7 @@
       hardcoreDeath: state.hardcoreDeath,
       endingScene: state.endingScene,
       cycleTime: state.cycleTime,
+      christmasProgress: state.christmasProgress,
       satietyTick: state.satietyTick,
       starvationTick: state.starvationTick,
       regenTick: state.regenTick,
@@ -153,8 +155,17 @@
   }
 
   function encodeSnapshot(snapshot) {
-    return JSON.stringify(snapshot, (key, value) => {
-      if (key === 'background') return undefined;
+    const raw = JSON.stringify(snapshot, (key, value) => {
+      if (key === 'background' || key === 'backdrop') return undefined;
+      if (['biomeAt', 'climateAt', 'surfaceAt'].includes(key) && Array.isArray(value)) {
+        const runs = [];
+        for (let i = 0; i < value.length;) {
+          let end = i + 1;
+          while (end < value.length && value[end] === value[i]) end++;
+          runs.push(value[i], end - i); i = end;
+        }
+        return { columnRle: runs };
+      }
       if (key === 'world' && Array.isArray(value)) {
         return { gridRle: value.map(row => {
           const runs = [];
@@ -168,11 +179,69 @@
       }
       return value;
     });
+    // Repeated records (empty inventory slots, settlement nodes, seasonal cells)
+    // share field names instead of writing the same object keys thousands of times.
+    const schemas = [], schemaIds = new Map(), strings = [], stringIds = new Map(), counts = new Map();
+    const source = JSON.parse(raw);
+    function countStrings(value) {
+      if (typeof value === 'string' && value.length > 12) counts.set(value, (counts.get(value) || 0) + 1);
+      else if (value && typeof value === 'object') for (const item of Object.values(value)) countStrings(item);
+    }
+    countStrings(source);
+    for (const [value, count] of counts) if (count > 2) { stringIds.set(value, strings.length); strings.push(value); }
+    const recordIds = new Map(), records = [];
+    function pack(value, allowReference = true) {
+      if (typeof value === 'string' && stringIds.has(value)) return { s: stringIds.get(value) };
+      if (Array.isArray(value)) return value.map(item => pack(item));
+      if (!value || typeof value !== 'object') return value;
+      const keys = Object.keys(value);
+      // Tiny repeated records include thousands of empty slots and seasonal cells.
+      if (allowReference && keys.length >= 2 && keys.length <= 8) {
+        const signature = JSON.stringify(value);
+        if (signature.length >= 25 && signature.length <= 300) {
+          let index = recordIds.get(signature);
+          if (index === undefined) { index = records.length; recordIds.set(signature, index); records.push(null); records[index] = pack(value, false); }
+          return { r: index };
+        }
+      }
+      if (!keys.length) return {};
+      const signature = JSON.stringify(keys);
+      let schema = schemaIds.get(signature);
+      if (schema === undefined) { schema = schemas.length; schemaIds.set(signature, schema); schemas.push(keys); }
+      return { $: [schema, ...keys.map(key => pack(value[key]))] };
+    }
+    const packed = pack(source);
+    const compact = JSON.stringify({ objectSchemas: schemas, strings, records, snapshot: packed });
+    return compact.length < raw.length ? compact : raw;
   }
 
   function decodeSnapshot(raw) {
-    return JSON.parse(raw, (key, value) => {
+    const document = JSON.parse(raw);
+    function unpack(value) {
+      if (Array.isArray(value)) return value.map(unpack);
+      if (!value || typeof value !== 'object') return value;
+      if (Number.isInteger(value.r) && Object.keys(value).length === 1 && document.records) return unpack(document.records[value.r]);
+      if (Number.isInteger(value.s) && Object.keys(value).length === 1 && document.strings) return document.strings[value.s];
+      if (Array.isArray(value.$) && Object.keys(value).length === 1) {
+        const [schema, ...values] = value.$;
+        const keys = document.objectSchemas[schema];
+        if (!Array.isArray(keys) || keys.length !== values.length) throw new Error('Invalid saved object');
+        return Object.fromEntries(keys.map((key, index) => [key, unpack(values[index])]));
+      }
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, unpack(item)]));
+    }
+    const expanded = Array.isArray(document.objectSchemas) ? JSON.stringify(unpack(document.snapshot)) : raw;
+    return JSON.parse(expanded, (key, value) => {
       if (key === 'background') return undefined;
+      if (value && Array.isArray(value.columnRle)) {
+        const row = [];
+        for (let i = 0; i < value.columnRle.length; i += 2) {
+          const count = value.columnRle[i + 1];
+          if (!Number.isInteger(count) || count < 1 || row.length + count > Game.constants.WORLD_W) throw new Error('Invalid saved columns');
+          for (let n = 0; n < count; n++) row.push(value.columnRle[i]);
+        }
+        return row;
+      }
       if (value && Array.isArray(value.gridRle)) return value.gridRle.map(runs => {
         const row = [];
         for (let i = 0; i < runs.length; i += 2) {
@@ -183,6 +252,37 @@
       });
       return value;
     });
+  }
+
+  // Extend old saves only to the right; never regenerate the explored portion.
+  function expandSavedDimension(state, bundle, dimensionName) {
+    if (!bundle || !Array.isArray(bundle.world) || !bundle.world.length) return;
+    const { WORLD_W, SURFACE_BASE, DEEP_START } = Game.constants;
+    const B = Game.blocks.BLOCK;
+    const oldWidth = Math.max(...bundle.world.map(row => row.length));
+    if (oldWidth > WORLD_W) throw new Error('Saved world is wider than supported');
+    bundle.wildlife = Array.isArray(bundle.wildlife) ? bundle.wildlife : null;
+    bundle.carvedPumpkins = bundle.carvedPumpkins && typeof bundle.carvedPumpkins === 'object' ? bundle.carvedPumpkins : {};
+    const defaults = { biomeAt: 'plains', climateAt: 'temperate', surfaceAt: SURFACE_BASE };
+    for (const [key, fallback] of Object.entries(defaults)) {
+      if (!Array.isArray(bundle[key])) bundle[key] = [];
+      const last = bundle[key][oldWidth - 1] ?? fallback;
+      while (bundle[key].length < WORLD_W) bundle[key].push(last);
+    }
+    if (oldWidth === WORLD_W) return;
+    const biome = bundle.biomeAt[oldWidth];
+    const surface = bundle.surfaceAt[oldWidth];
+    const stone = dimensionName === 'fire' ? B.BASALT : dimensionName === 'water' ? B.CORAL_STONE : B.STONE;
+    for (let y = 0; y < bundle.world.length; y++) {
+      const row = bundle.world[y];
+      const id = biome === 'void' || y < surface ? B.AIR
+        : y === surface ? (biome === 'desert' ? B.SAND : biome === 'snow_plains' ? B.SNOW : dimensionName === 'overworld' ? B.GRASS : stone)
+        : y < surface + 5 ? (biome === 'desert' ? B.SAND : dimensionName === 'overworld' ? B.DIRT : stone)
+        : dimensionName === 'overworld' && y >= DEEP_START ? B.DEEPSTONE : stone;
+      while (row.length < WORLD_W) row.push(id);
+    }
+    Game.natureBiomes?.expandBundle?.(state, bundle, oldWidth, dimensionName);
+    bundle.backdrop = null;
   }
 
   function worldStorageKey(id) {
@@ -313,6 +413,14 @@
       state.biomeAt = Array.isArray(data.biomeAt) ? data.biomeAt : state.biomeAt;
       state.climateAt = Array.isArray(data.climateAt) ? data.climateAt : state.climateAt;
       state.surfaceAt = Array.isArray(data.surfaceAt) ? data.surfaceAt : state.surfaceAt;
+      state.wildlife = Array.isArray(data.wildlife) ? data.wildlife : null;
+      state.carvedPumpkins = data.carvedPumpkins && typeof data.carvedPumpkins === 'object' ? data.carvedPumpkins : {};
+      state.christmas = data.christmas || null;
+      state.christmasMobs = Array.isArray(data.christmasMobs) ? data.christmasMobs : [];
+      state.christmasProgress = Math.max(0, Math.min(5, Number(data.christmasProgress) || 0));
+      state.horror = data.horror && typeof data.horror === 'object' ? data.horror : null;
+      state.horrorMobs = Array.isArray(data.horrorMobs) ? data.horrorMobs : [];
+      state.horrorShots = Array.isArray(data.horrorShots) ? data.horrorShots : [];
       state.animals = Array.isArray(data.animals) ? data.animals : state.animals;
       state.zombies = Array.isArray(data.zombies) ? data.zombies : state.zombies;
       state.spiders = Array.isArray(data.spiders) ? data.spiders : state.spiders;
@@ -505,6 +613,10 @@
       state.pause.showAssistant = false;
       state.pause.statusText = '';
       state.autosaveTick = 0;
+      expandSavedDimension(state, state, state.activeDimension);
+      for (const [name, bundle] of Object.entries(state.dimensions)) {
+        expandSavedDimension(state, bundle, name);
+      }
       ensureDimensions(state);
       if (!data.dimensions || !state.dimensions[state.activeDimension]) syncActiveDimension(state);
       else if (state.dimensions[state.activeDimension]) Game.state.applyDimensionState(state, state.dimensions[state.activeDimension]);

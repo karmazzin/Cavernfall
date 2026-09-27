@@ -72,7 +72,81 @@
     ctx.fillRect(x + 4, y + 4, 8, 8);
   }
 
+  function drawPumpkin(ctx, x, y, lit = false) {
+    ctx.fillStyle = '#855326'; ctx.fillRect(x+7,y,3,3);
+    ctx.fillStyle = '#60823b'; ctx.fillRect(x+8,y,2,2);
+    ctx.fillStyle = '#a4521e'; ctx.fillRect(x+1,y+4,14,10); ctx.fillRect(x+3,y+2,10,14);
+    ctx.fillStyle = lit ? '#f4ae3f' : '#e38a25'; ctx.fillRect(x+2,y+4,12,10); ctx.fillRect(x+4,y+3,8,12);
+    ctx.fillStyle = lit ? '#ffd16a' : '#f6ad39'; ctx.fillRect(x+4,y+4,2,9); ctx.fillRect(x+8,y+3,2,11);
+    ctx.fillStyle = '#bc631d'; ctx.fillRect(x+6,y+4,1,10); ctx.fillRect(x+11,y+5,1,8);
+  }
+
+  function drawNatureBlock(ctx, id, x, y) {
+    const wood = id === BLOCK.WILLOW_WOOD || id === BLOCK.MANGROVE_WOOD || id === BLOCK.JUNGLE_WOOD;
+    const leaf = id === BLOCK.WILLOW_LEAF || id === BLOCK.MANGROVE_LEAF || id === BLOCK.JUNGLE_LEAF;
+    if (wood) {
+      ctx.fillStyle = BLOCK_COLORS[id]; ctx.fillRect(x,y,TILE,TILE);
+      ctx.fillStyle = id === BLOCK.WILLOW_WOOD ? '#4c4831' : id === BLOCK.MANGROVE_WOOD ? '#5b302a' : '#725027';
+      ctx.fillRect(x+3,y,2,TILE); ctx.fillRect(x+11,y,1,TILE); ctx.fillRect(x+7,y+6,2,4);
+      ctx.fillStyle = id === BLOCK.WILLOW_WOOD ? '#a79968' : id === BLOCK.MANGROVE_WOOD ? '#b87557' : '#cba168';
+      ctx.fillRect(x+5,y,1,9); ctx.fillRect(x+12,y+5,2,11); ctx.fillRect(x+7,y+5,3,1);
+    } else if (leaf) {
+      ctx.fillStyle = BLOCK_COLORS[id]; ctx.fillRect(x,y,TILE,TILE);
+      const colors = id === BLOCK.WILLOW_LEAF ? ['#abc077','#526c3e','#8cab60'] : id === BLOCK.MANGROVE_LEAF ? ['#73915a','#2c503a','#568451'] : ['#63b05c','#175a37','#37984d'];
+      for(let i=0;i<10;i++) {
+        ctx.fillStyle=colors[i%3];
+        ctx.fillRect(x+(i*7+1)%14,y+(i*5+1)%12,id===BLOCK.JUNGLE_LEAF?3:2,id===BLOCK.WILLOW_LEAF?4:2);
+      }
+    } else if (id === BLOCK.PODZOL || id === BLOCK.MUD) {
+      const podzol=id===BLOCK.PODZOL;
+      ctx.fillStyle=BLOCK_COLORS[id];ctx.fillRect(x,y,TILE,TILE);
+      ctx.fillStyle=podzol?'#4a382b':'#373c31';ctx.fillRect(x,y,TILE,3);
+      for(let i=0;i<7;i++)ctx.fillRect(x+(i*7)%13,y+(i*5+4)%15,3,1);
+      ctx.fillStyle=podzol?'#ba8c4e':'#777553';
+      for(let i=0;i<6;i++)ctx.fillRect(x+(i*5+1)%14,y+(i*3+1)%7,podzol?1:3,podzol?3:1);
+      if(!podzol){ctx.fillStyle='#64796b';ctx.fillRect(x+3,y+9,5,1);ctx.fillRect(x+10,y+5,4,1);}
+    } else if (id === BLOCK.REED) {
+      for(let i=0;i<3;i++) {
+        const xx=x+3+i*5,top=y+2+i%2*3;
+        ctx.fillStyle='#66803c';ctx.fillRect(xx,top,1,y+16-top);ctx.fillRect(xx-2,top+7,2,1);ctx.fillRect(xx+1,top+5,2,1);
+        ctx.fillStyle='#765033';ctx.fillRect(xx-1,top,3,5);ctx.fillStyle='#b39252';ctx.fillRect(xx,top,1,3);
+      }
+    } else if (id === BLOCK.LILY) {
+      ctx.fillStyle='#39734b';ctx.fillRect(x+1,y+12,14,3);ctx.fillRect(x+3,y+11,10,5);
+      ctx.fillStyle='#7db763';ctx.fillRect(x+3,y+12,9,2);ctx.fillStyle='#a3cd79';ctx.fillRect(x+7,y+13,1,2);
+      ctx.fillStyle='#f2c6dc';ctx.fillRect(x+5,y+9,5,2);ctx.fillStyle='#ffe7a3';ctx.fillRect(x+7,y+8,1,3);
+    } else if (id === BLOCK.VINE) {
+      ctx.fillStyle='#366b38';ctx.fillRect(x+7,y,1,16);ctx.fillRect(x+8,y+5,1,8);
+      for(let i=0;i<4;i++){ctx.fillStyle=i%2?'#599747':'#82ac50';ctx.fillRect(x+(i%2?8:4),y+i*4+1,4,2);ctx.fillRect(x+(i%2?10:4),y+i*4+3,2,1);}
+    } else if (id === BLOCK.FERN) {
+      ctx.fillStyle='#316936';ctx.fillRect(x+7,y+3,1,13);
+      for(let i=0;i<4;i++) {
+        ctx.fillStyle=i%2?'#70a551':'#49914c';const width=2+i;
+        ctx.fillRect(x+7-width,y+4+i*3,width,2);ctx.fillRect(x+8,y+3+i*3,width,2);
+      }
+    } else if (id === BLOCK.BERRY_BUSH || id === BLOCK.BERRY_BUSH_RIPE) {
+      ctx.fillStyle='#655036';ctx.fillRect(x+7,y+10,2,6);
+      ctx.fillStyle='#35673d';ctx.fillRect(x+2,y+7,12,7);ctx.fillRect(x+4,y+4,8,10);
+      ctx.fillStyle='#629d51';ctx.fillRect(x+4,y+5,4,3);ctx.fillRect(x+9,y+8,4,3);
+      ctx.fillStyle='#8eb46a';ctx.fillRect(x+4,y+6,2,1);ctx.fillRect(x+10,y+9,2,1);
+      if(id===BLOCK.BERRY_BUSH_RIPE)for(const [xx,yy] of [[4,10],[8,6],[11,12]]) {
+        ctx.fillStyle='#a92748';ctx.fillRect(x+xx,y+yy,3,3);ctx.fillStyle='#e87682';ctx.fillRect(x+xx,y+yy,1,1);
+      }
+    } else if (id === BLOCK.PUMPKIN || id === BLOCK.CARVED_PUMPKIN || id === BLOCK.JACK_O_LANTERN) {
+      drawPumpkin(ctx,x,y,id===BLOCK.JACK_O_LANTERN);
+    } else if (id === BLOCK.CARVING_BENCH) {
+      ctx.fillStyle='#513922';ctx.fillRect(x+2,y+6,3,10);ctx.fillRect(x+11,y+6,3,10);
+      ctx.fillStyle='#9d6f43';ctx.fillRect(x,y+4,16,4);ctx.fillStyle='#ce9a5a';ctx.fillRect(x,y+4,16,1);
+      ctx.fillStyle='#72462c';ctx.fillRect(x+4,y+10,8,2);
+      ctx.fillStyle='#aebeb9';ctx.fillRect(x+4,y+1,5,2);ctx.fillRect(x+6,y,3,1);
+      ctx.fillStyle='#704227';ctx.fillRect(x+2,y+2,3,2);ctx.fillRect(x+12,y+1,2,3);
+      ctx.fillStyle='#d8d2b3';ctx.fillRect(x+11,y,4,2);
+    } else return false;
+    return true;
+  }
+
   function drawBlock(ctx, id, x, y, time = 0, growth = 0) {
+    if (Game.christmasRenderer?.drawBlock(ctx, id, x, y, time)) return;
     if (id === BLOCK.SCARECROW_HEAD) {
       ctx.fillStyle = '#c99b51'; ctx.fillRect(x+3,y+4,10,11);
       ctx.fillStyle = '#e6c47c'; ctx.fillRect(x+4,y+5,8,7);
@@ -81,7 +155,8 @@
       ctx.fillStyle = '#86612f'; ctx.fillRect(x+1,y+3,14,3); ctx.fillRect(x+4,y,8,4);
       return;
     }
-    const stage = Math.min(3, Math.floor(growth / 30));
+    if (drawNatureBlock(ctx, id, x, y)) return;
+    const stage = Math.max(0, Math.min(3, Math.floor(growth / 30)));
     if (Game.blocks.SAPLINGS.has(id)) {
       const species = Game.farming.SPECIES.find(s => s.id === id);
       const height = [6, 10, TILE, TILE * 2][stage];
@@ -107,10 +182,19 @@
       }
       return;
     }
-    if (id === BLOCK.WHEAT_FARMLAND || id === BLOCK.CARROT_FARMLAND) {
+    if (id === BLOCK.WHEAT_FARMLAND || id === BLOCK.CARROT_FARMLAND || id === BLOCK.PUMPKIN_FARMLAND) {
       ctx.fillStyle = '#785036'; ctx.fillRect(x,y,TILE,TILE);
       ctx.fillStyle = '#432f25';
       for (let row = 2; row < TILE; row += 4) ctx.fillRect(x + 1,y + row,TILE - 2,1);
+      if (id === BLOCK.PUMPKIN_FARMLAND) {
+        ctx.fillStyle='#5b8e3d';ctx.fillRect(x+3,y-2-stage,10,2);
+        ctx.fillRect(x+6,y-4-stage*2,2,5+stage*2);
+        ctx.fillStyle='#84ae50';ctx.fillRect(x+3,y-4-stage*2,4,2);ctx.fillRect(x+8,y-3-stage*2,4,2);
+        if(stage===1){ctx.fillStyle='#f2ca55';ctx.fillRect(x+10,y-5,3,3);}
+        if(stage===2){ctx.fillStyle='#cda247';ctx.fillRect(x+8,y-7,6,6);ctx.fillStyle='#9d8236';ctx.fillRect(x+10,y-7,1,6);}
+        if(stage===3)drawPumpkin(ctx,x,y-TILE);
+        return;
+      }
       const wheat = id === BLOCK.WHEAT_FARMLAND;
       const height = [3,6,10,14][stage];
       for (let i = 0; i < 3; i++) {
@@ -965,10 +1049,10 @@
     }
   }
 
-  // Only static, tile-sized materials belong here: doors, plants and animated
-  // blocks must keep their state-dependent drawing path. Cache size is bounded
+  // Only static, tile-sized materials belong here: doors, growing plants and
+  // animated blocks must keep their state-dependent drawing path. Cache size is bounded
   // by this material list, independent of world size and number of houses.
-  const secondLayerMaterials = new Set([BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.STONE]);
+  const secondLayerMaterials = new Set([BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.STONE, BLOCK.CACTUS]);
   const secondLayerSprites = new Map();
   function drawSecondLayerBlock(ctx, id, x, y) {
     if (!secondLayerMaterials.has(id)) return false;

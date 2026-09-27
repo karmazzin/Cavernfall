@@ -73,7 +73,7 @@ for(const options of [{confirm:true},{confirm:false},{confirm:true,failSave:true
     browser.addEventListener=(name,fn)=>{if(!listeners.has(name)) listeners.set(name,new Set());listeners.get(name).add(fn);};
     browser.removeEventListener=(name,fn)=>listeners.get(name)?.delete(fn);
     const canvas={width:1280,height:800,getContext:()=>({}),toDataURL:()=>null};
-    context.document={getElementById:id=>id==='game'?canvas:null,body:{classList:{toggle(){}}}};
+    context.document={getElementById:id=>id==='game'?canvas:null,addEventListener(){},body:{classList:{toggle(){}}}};
     context.performance={now:()=>0};
     let frame, state, app, controls;
     context.requestAnimationFrame=fn=>{frame=fn;};
@@ -108,7 +108,7 @@ function bootMainForSaveTest(options={}) {
   browser.innerWidth=1280;browser.innerHeight=800;
   browser.addEventListener=()=>{};browser.removeEventListener=()=>{};
   const canvas={width:1280,height:800,getContext:()=>({}),toDataURL:()=>null};
-  context.document={getElementById:id=>id==='game'?canvas:null,body:{classList:{toggle(){}}}};
+  context.document={getElementById:id=>id==='game'?canvas:null,addEventListener(){},body:{classList:{toggle(){}}}};
   context.performance={now:()=>0};
   let frame,state,app,controls;
   context.requestAnimationFrame=fn=>{frame=fn;};

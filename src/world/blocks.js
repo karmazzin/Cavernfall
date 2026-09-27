@@ -117,6 +117,36 @@
     BIRCH_SAPLING: 112,
     CHERRY_SAPLING: 113,
     SCARECROW_HEAD: 114,
+    WILLOW_WOOD: 115,
+    WILLOW_LEAF: 116,
+    WILLOW_SAPLING: 117,
+    MANGROVE_WOOD: 118,
+    MANGROVE_LEAF: 119,
+    MANGROVE_SAPLING: 120,
+    JUNGLE_WOOD: 121,
+    JUNGLE_LEAF: 122,
+    JUNGLE_SAPLING: 123,
+    PODZOL: 124,
+    MUD: 125,
+    REED: 126,
+    LILY: 127,
+    VINE: 128,
+    FERN: 129,
+    BERRY_BUSH: 130,
+    BERRY_BUSH_RIPE: 131,
+    PUMPKIN_FARMLAND: 132,
+    PUMPKIN: 133,
+    CARVING_BENCH: 134,
+    CARVED_PUMPKIN: 135,
+    JACK_O_LANTERN: 136,
+    GIFT: 137,
+    FESTIVE_LEAF: 138,
+    TREE_STAR: 139,
+    SNOWMAN_BODY: 140,
+    SNOWMAN_HEAD: 141,
+    ICE: 142,
+    HAY_BALE: 143,
+
 
 
   };
@@ -447,6 +477,35 @@
   BREAK_TIME[BLOCK.SCARECROW_HEAD] = 0.6;
   PLACEABLE.add(BLOCK.SCARECROW_HEAD);
   NEW_BLOCK_LABELS[BLOCK.SCARECROW_HEAD] = 'Голова чучела';
+
+  // New IDs are appended so existing saves retain their block meanings.
+  for (const [name, label, color] of [
+    ['WILLOW_WOOD','Ивовая древесина','#786646'], ['WILLOW_LEAF','Листва ивы','#779953'], ['WILLOW_SAPLING','Саженец ивы','#779953'],
+    ['MANGROVE_WOOD','Мангровая древесина','#884c3b'], ['MANGROVE_LEAF','Листва мангра','#43754e'], ['MANGROVE_SAPLING','Саженец мангра','#43754e'],
+    ['JUNGLE_WOOD','Тропическая древесина','#a47b45'], ['JUNGLE_LEAF','Тропическая листва','#278049'], ['JUNGLE_SAPLING','Тропический саженец','#278049'],
+    ['PODZOL','Подзол','#725039'], ['MUD','Болотная грязь','#514e3b'], ['REED','Камыш','#81974a'], ['LILY','Кувшинка','#6baf64'],
+    ['VINE','Лиана','#52974a'], ['FERN','Папоротник','#438b48'], ['BERRY_BUSH','Ягодный куст','#528347'], ['BERRY_BUSH_RIPE','Куст с ягодами','#b7394a'],
+    ['PUMPKIN_FARMLAND','Тыквенная пашня','#735034'], ['PUMPKIN','Тыква','#e28e2b'], ['CARVING_BENCH','Резной верстак','#986640'],
+    ['CARVED_PUMPKIN','Резная тыква','#e28e2b'], ['JACK_O_LANTERN','Тыквенный фонарь','#f2af43'],
+  ]) {
+    const id=BLOCK[name]; BLOCK_COLORS[id]=color; NEW_BLOCK_LABELS[id]=label;
+    BREAK_TIME[id]=name.includes('WOOD') ? 1.2 : name.includes('LEAF') ? 0.3 : 0.6;
+    if(name !== 'PUMPKIN_FARMLAND' && name !== 'BERRY_BUSH_RIPE') PLACEABLE.add(id);
+    if(name.endsWith('_WOOD')) SEASON_WOODS.add(id);
+    if(name.endsWith('_LEAF')) SEASON_LEAVES.add(id);
+    if(name.endsWith('_SAPLING')) SAPLINGS.add(id);
+  }
+  for(const name of ['REED','LILY','VINE','FERN','BERRY_BUSH','BERRY_BUSH_RIPE']) GROUND_COVER.add(BLOCK[name]);
+
+  for (const [id, label, color, time] of [
+    [BLOCK.GIFT, 'Подарок', '#c93652', .45],
+    [BLOCK.FESTIVE_LEAF, 'Нарядная еловая хвоя', '#285846', .3],
+    [BLOCK.TREE_STAR, 'Новогодняя звезда', '#ffdd68', .3],
+    [BLOCK.SNOWMAN_BODY, 'Снежный шар', '#e7f4ff', .5],
+    [BLOCK.SNOWMAN_HEAD, 'Голова снеговика', '#edf8ff', .5],
+    [BLOCK.ICE, 'Лёд', '#8ecedf', .7],
+    [BLOCK.HAY_BALE, 'Сено', '#c9ae59', .5],
+  ]) { BLOCK_COLORS[id]=color; NEW_BLOCK_LABELS[id]=label; BREAK_TIME[id]=time; PLACEABLE.add(id); }
 
   Game.blocks = { SAPLINGS, BLOCK, BLOCK_COLORS, BREAK_TIME, PLACEABLE, NEW_BLOCK_LABELS, SEASON_WOODS, SEASON_LEAVES, GROUND_COVER };
 })();

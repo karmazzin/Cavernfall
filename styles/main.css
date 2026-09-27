@@ -693,3 +693,16 @@ body.menu-open .touch-controls {
     height: 120px;
   }
 }
+.menu-btn-horror {
+  color: #ffd599;
+  border-color: #bc7138;
+  background: linear-gradient(135deg, #392132, #382c19);
+  box-shadow: inset 0 0 20px #110e1680;
+}
+.menu-btn-horror:hover {
+  background: linear-gradient(135deg, #56304a, #69451f);
+  border-color: #eead62;
+}
+
+.menu-btn-christmas { border-color: #afceaf; background: linear-gradient(120deg, #245d4d, #377969); color: #fff0c5; }
+.menu-btn-christmas:hover { background: linear-gradient(120deg, #30755f, #46917e); }

@@ -5,7 +5,23 @@
 
   const ITEM = {
     STICK: 'stick',
+    TASTY_STICK: 'tasty_stick',
+    BERRIES: 'berries',
+    PUMPKIN_FRUIT: 'pumpkin_fruit',
+    PUMPKIN_SEEDS: 'pumpkin_seeds',
+    GLASS: 'glass',
+    GLASS_JAR: 'glass_jar',
+    FIREFLY_JAR: 'firefly_jar',
+    RAW_BERRY_PIE: 'raw_berry_pie',
+    BERRY_PIE: 'berry_pie',
+    RAW_MEAT_PIE: 'raw_meat_pie',
+    MEAT_PIE: 'meat_pie',
+    RAW_PUMPKIN_PIE: 'raw_pumpkin_pie',
+    PUMPKIN_PIE: 'pumpkin_pie',
+    RAW_CARROT_PIE: 'raw_carrot_pie',
+    CARROT_PIE: 'carrot_pie',
     RAW_MUTTON: 'raw_mutton',
+    COOKED_MUTTON: 'cooked_mutton',
     COAL: 'coal',
     CHARCOAL: 'charcoal',
     RAW_IRON: 'raw_iron',
@@ -87,6 +103,11 @@
     STEAM_AXE: 'steam_axe',
     STEAM_SHOVEL: 'steam_shovel',
     STEAM_SWORD: 'steam_sword',
+    SPAWN_EGG_TIGER: 'spawn_egg_tiger',
+    SPAWN_EGG_WOLF: 'spawn_egg_wolf',
+    SPAWN_EGG_FOX: 'spawn_egg_fox',
+    SPAWN_EGG_SWAMP_SPIRIT: 'spawn_egg_swamp_spirit',
+    SPAWN_EGG_FIREFLY: 'spawn_egg_firefly',
     SPAWN_EGG_SHEEP: 'spawn_egg_sheep',
     SPAWN_EGG_ZOMBIE: 'spawn_egg_zombie',
     SPAWN_EGG_PIRATE_ZOMBIE: 'spawn_egg_pirate_zombie',
@@ -209,8 +230,29 @@
   };
 
   const ITEM_DEFS = {
+    [ITEM.SPAWN_EGG_TIGER]: { id: ITEM.SPAWN_EGG_TIGER, label: 'Яйцо призыва тигра', kind: 'spawn_egg', stackLimit: STACK_LIMIT, spawnEggColors: ['#d69239', '#322a25'] },
+    [ITEM.SPAWN_EGG_WOLF]: { id: ITEM.SPAWN_EGG_WOLF, label: 'Яйцо призыва волка', kind: 'spawn_egg', stackLimit: STACK_LIMIT, spawnEggColors: ['#9babb7', '#505b68'] },
+    [ITEM.SPAWN_EGG_FOX]: { id: ITEM.SPAWN_EGG_FOX, label: 'Яйцо призыва лисы', kind: 'spawn_egg', stackLimit: STACK_LIMIT, spawnEggColors: ['#d77b38', '#f4e5cc'] },
+    [ITEM.SPAWN_EGG_SWAMP_SPIRIT]: { id: ITEM.SPAWN_EGG_SWAMP_SPIRIT, label: 'Яйцо призыва болотного духа', kind: 'spawn_egg', stackLimit: STACK_LIMIT, spawnEggColors: ['#a1cdaa', '#467461'] },
+    [ITEM.SPAWN_EGG_FIREFLY]: { id: ITEM.SPAWN_EGG_FIREFLY, label: 'Яйцо призыва светлячка', kind: 'spawn_egg', stackLimit: STACK_LIMIT, spawnEggColors: ['#5b7056', '#eaff73'] },
+    [ITEM.TASTY_STICK]: { id: ITEM.TASTY_STICK, label: 'Вкусная палка', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 2 },
+    [ITEM.BERRIES]: { id: ITEM.BERRIES, label: 'Ягоды', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 8 },
+    [ITEM.PUMPKIN_FRUIT]: { id: ITEM.PUMPKIN_FRUIT, label: 'Тыква', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 10 },
+    [ITEM.PUMPKIN_SEEDS]: { id: ITEM.PUMPKIN_SEEDS, label: 'Тыквенные семена', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
+    [ITEM.GLASS]: { id: ITEM.GLASS, label: 'Стекло', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
+    [ITEM.GLASS_JAR]: { id: ITEM.GLASS_JAR, label: 'Стеклянная банка', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
+    [ITEM.FIREFLY_JAR]: { id: ITEM.FIREFLY_JAR, label: 'Банка со светлячком', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
+    [ITEM.RAW_BERRY_PIE]: { id: ITEM.RAW_BERRY_PIE, label: 'Ягодный пирог (сырой)', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
+    [ITEM.BERRY_PIE]: { id: ITEM.BERRY_PIE, label: 'Ягодный пирог', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 28 },
+    [ITEM.RAW_MEAT_PIE]: { id: ITEM.RAW_MEAT_PIE, label: 'Мясной пирог (сырой)', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
+    [ITEM.MEAT_PIE]: { id: ITEM.MEAT_PIE, label: 'Мясной пирог', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 40 },
+    [ITEM.RAW_PUMPKIN_PIE]: { id: ITEM.RAW_PUMPKIN_PIE, label: 'Тыквенный пирог (сырой)', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
+    [ITEM.PUMPKIN_PIE]: { id: ITEM.PUMPKIN_PIE, label: 'Тыквенный пирог', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 32 },
+    [ITEM.RAW_CARROT_PIE]: { id: ITEM.RAW_CARROT_PIE, label: 'Морковный пирог (сырой)', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
+    [ITEM.CARROT_PIE]: { id: ITEM.CARROT_PIE, label: 'Морковный пирог', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 30 },
     [ITEM.STICK]: { id: ITEM.STICK, label: 'Палка', kind: 'material', stackLimit: STACK_LIMIT },
     [ITEM.RAW_MUTTON]: { id: ITEM.RAW_MUTTON, label: 'Сырая баранина', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 20 },
+    [ITEM.COOKED_MUTTON]: { id: ITEM.COOKED_MUTTON, label: 'Жареная баранина', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 40 },
     [ITEM.COAL]: { id: ITEM.COAL, label: 'Уголь', kind: 'material', stackLimit: STACK_LIMIT },
     [ITEM.CHARCOAL]: { id: ITEM.CHARCOAL, label: 'Древесный уголь', kind: 'material', stackLimit: STACK_LIMIT },
     [ITEM.RAW_IRON]: { id: ITEM.RAW_IRON, label: 'Необработанное железо', kind: 'material', stackLimit: STACK_LIMIT },
@@ -685,6 +727,12 @@
         placeable: PLACEABLE.has(itemId),
         blockId: itemId,
       };
+    }
+    const carved = typeof itemId === 'string' && /^(carved_pumpkin|jack_o_lantern):[0-9a-f]{36}$/.test(itemId);
+    if (carved) {
+      const lit = itemId.startsWith('jack_o_lantern:');
+      return { id: itemId, label: lit ? 'Тыква-фонарь' : 'Вырезанная тыква', kind: 'block', stackLimit: STACK_LIMIT,
+        placeable: true, blockId: lit ? BLOCK.JACK_O_LANTERN : BLOCK.CARVED_PUMPKIN };
     }
     return ITEM_DEFS[itemId] || null;
   }

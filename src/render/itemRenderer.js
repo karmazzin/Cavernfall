@@ -83,7 +83,42 @@
     const def = getItemDefinition(itemId);
     if (!def) return;
 
-    if (itemId === ITEM.WHEAT_SEEDS || itemId === ITEM.CARROT_SEEDS) {
+    if (Game.carving?.parseItemId(itemId)) {
+      ctx.fillStyle = '#d78029'; ctx.fillRect(x + size * .07, y + size * .12, size * .86, size * .82);
+      ctx.fillStyle = '#995017'; ctx.fillRect(x + size * .3, y + size * .12, size * .07, size * .82);
+      ctx.fillRect(x + size * .65, y + size * .12, size * .07, size * .82);
+      ctx.fillStyle = '#577c36'; ctx.fillRect(x + size * .43, y, size * .15, size * .17);
+      Game.carving.drawFace(ctx, itemId, x, y, size); return;
+    }
+    if (itemId === ITEM.TASTY_STICK) {
+      ctx.fillStyle = '#906136'; ctx.fillRect(x + size * .44, y + size * .12, size * .13, size * .8);
+      ctx.fillStyle = '#b85543'; ctx.fillRect(x + size * .22, y + size * .2, size * .52, size * .42);
+      ctx.fillStyle = '#e39170'; ctx.fillRect(x + size * .29, y + size * .25, size * .3, size * .1); return;
+    }
+    if (itemId === ITEM.BERRIES) {
+      ctx.fillStyle = '#507c37'; ctx.fillRect(x + size * .45, y + size * .15, size * .3, size * .15);
+      ctx.fillStyle = '#a83e66';
+      for (const [dx,dy] of [[.25,.35],[.5,.32],[.37,.57]]) ctx.fillRect(x + size * dx, y + size * dy, size * .25, size * .25); return;
+    }
+    if (itemId === ITEM.PUMPKIN_FRUIT) {
+      ctx.fillStyle = '#db842b'; ctx.fillRect(x + size * .12, y + size * .25, size * .76, size * .61);
+      ctx.fillStyle = '#ae581d'; ctx.fillRect(x + size * .33, y + size * .25, size * .08, size * .61); ctx.fillRect(x + size * .62, y + size * .25, size * .08, size * .61);
+      ctx.fillStyle = '#557b34'; ctx.fillRect(x + size * .45, y + size * .1, size * .14, size * .2); return;
+    }
+    if (typeof itemId === 'string' && /^(raw_)?(berry|meat|pumpkin|carrot)_pie$/.test(itemId)) {
+      const raw = itemId.startsWith('raw_');
+      ctx.fillStyle = raw ? '#d5bd8f' : '#a15a24'; ctx.fillRect(x + size * .08, y + size * .3, size * .84, size * .5);
+      ctx.fillStyle = raw ? '#f0ddad' : '#e3a24c'; ctx.fillRect(x + size * .14, y + size * .24, size * .72, size * .44);
+      ctx.fillStyle = itemId.includes('berry') ? '#984263' : itemId.includes('meat') ? '#915443' : itemId.includes('pumpkin') ? '#db7925' : '#d98c38';
+      for (let i = 0; i < 3; i++) ctx.fillRect(x + size * (.25 + i * .19), y + size * .34, size * .09, size * .2); return;
+    }
+    if (itemId === ITEM.GLASS || itemId === ITEM.GLASS_JAR || itemId === ITEM.FIREFLY_JAR) {
+      ctx.fillStyle = '#97d4d880'; ctx.fillRect(x + size * .23, y + size * .23, size * .55, size * .64);
+      ctx.strokeStyle = '#c4f3f1'; ctx.lineWidth = 1; ctx.strokeRect(x + size * .23, y + size * .23, size * .55, size * .64);
+      ctx.fillStyle = '#c5b383'; if(itemId !== ITEM.GLASS) ctx.fillRect(x + size * .27, y + size * .15, size * .47, size * .12);
+      if(itemId === ITEM.FIREFLY_JAR) {ctx.fillStyle = '#efff72';ctx.fillRect(x + size * .44, y + size * .47, size * .14, size * .14);} return;
+    }
+    if (itemId === ITEM.WHEAT_SEEDS || itemId === ITEM.CARROT_SEEDS || itemId === ITEM.PUMPKIN_SEEDS) {
       ctx.fillStyle = itemId === ITEM.WHEAT_SEEDS ? '#d8bd66' : '#af7943';
       for (const [dx,dy] of [[0.3,0.35],[0.58,0.28],[0.42,0.6],[0.68,0.55]]) {
         ctx.fillRect(x+size*dx,y+size*dy,size*0.12,size*0.18);
@@ -677,12 +712,13 @@
       return;
     }
 
-    if (itemId === ITEM.RAW_MUTTON) {
-      ctx.fillStyle = '#cf6f7e';
+    if (itemId === ITEM.RAW_MUTTON || itemId === ITEM.COOKED_MUTTON) {
+      const cooked = itemId === ITEM.COOKED_MUTTON;
+      ctx.fillStyle = cooked ? '#8c492c' : '#cf6f7e';
       ctx.beginPath();
       ctx.ellipse(x + size * 0.48, y + size * 0.42, size * 0.26, size * 0.2, -0.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#f2c2c9';
+      ctx.fillStyle = cooked ? '#d49a60' : '#f2c2c9';
       ctx.beginPath();
       ctx.ellipse(x + size * 0.55, y + size * 0.36, size * 0.11, size * 0.08, -0.5, 0, Math.PI * 2);
       ctx.fill();

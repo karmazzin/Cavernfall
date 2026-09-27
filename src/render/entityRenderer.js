@@ -59,20 +59,30 @@
 
   function drawPlayer(ctx, state, camera, time) {
     const player = state.player;
+    const infection = Game.horror?.deathCount(state) || 0;
+    if (infection >= 5) { drawZombie(ctx, player, camera, time); return; }
+    const blend = (a, b) => {
+      if (!infection) return a;
+      const rgb = [1,3,5].map(i => Math.round(parseInt(a.slice(i,i+2),16)*(1-infection/5) + parseInt(b.slice(i,i+2),16)*infection/5));
+      return '#' + rgb.map(n=>n.toString(16).padStart(2,'0')).join('');
+    };
+    const skin = blend('#d8b28d', '#7ea36f');
+    const shirt = blend('#2e3e62', '#597f4d');
+    const trousers = blend('#4c78c8', '#4e6c9e');
     if (player.sleeping && Number.isFinite(player.sleepBlockX) && Number.isFinite(player.sleepBlockY)) {
       const x = player.sleepBlockX - camera.x - 6;
       const y = player.sleepBlockY - camera.y - 6;
       ctx.fillStyle = '#f0d9dc';
       ctx.fillRect(x + 2, y + 13, 18, 4);
-      ctx.fillStyle = '#2e3e62';
+      ctx.fillStyle = shirt;
       ctx.fillRect(x + 7, y + 7, 12, 6);
-      ctx.fillStyle = '#d8b28d';
+      ctx.fillStyle = skin;
       ctx.fillRect(x + 2, y + 6, 6, 5);
-      ctx.fillStyle = '#3c2a1f';
+      ctx.fillStyle = blend('#3c2a1f', '#7ea36f');
       ctx.fillRect(x + 2, y + 5, 6, 2);
-      ctx.fillStyle = '#4c78c8';
+      ctx.fillStyle = trousers;
       ctx.fillRect(x + 10, y + 13, 7, 4);
-      ctx.fillStyle = '#d8b28d';
+      ctx.fillStyle = skin;
       ctx.fillRect(x + 18, y + 8, 2, 5);
       return;
     }
@@ -97,20 +107,25 @@
     const walkPhase = Math.sin(time * 12) * 2.4 * walkAmount;
     const bodyBob = Math.abs(Math.sin(time * 12)) * 0.9 * walkAmount;
     const swing = state.breaking ? Math.sin((state.breaking.progress / Math.max(0.1, state.breaking.need)) * Math.PI * 4) * 0.5 + 0.5 : 0;
-    ctx.fillStyle = '#2e3e62';
+    ctx.fillStyle = shirt;
     ctx.fillRect(x + 2, y + 8 + bodyBob, 8, 9);
-    ctx.fillStyle = '#d8b28d';
+    ctx.fillStyle = skin;
     ctx.fillRect(x + 2, y + 1 + bodyBob * 0.4, 8, 8);
-    ctx.fillStyle = '#3c2a1f';
+    ctx.fillStyle = blend('#3c2a1f', '#7ea36f');
     ctx.fillRect(x + 2, y + bodyBob * 0.3, 8, 3);
-    ctx.fillStyle = '#4c78c8';
+    ctx.fillStyle = trousers;
     ctx.fillRect(x + 1, y + 17 + Math.max(0, walkPhase), 4, 7 - Math.min(3, Math.max(0, walkPhase)));
     ctx.fillRect(x + 7, y + 17 + Math.max(0, -walkPhase), 4, 7 - Math.min(3, Math.max(0, -walkPhase)));
-    ctx.fillStyle = '#d8b28d';
+    ctx.fillStyle = skin;
     ctx.fillRect(x, y + 10 + Math.max(0, -walkPhase * 0.6), 2, 7);
     ctx.fillRect(x + 10, y + 10 + Math.max(0, walkPhase * 0.6), 2, 7);
     ctx.fillStyle = '#1d2638';
     ctx.fillRect(x + (dir > 0 ? 7 : 3), y + 4 + bodyBob * 0.3, 2, 2);
+    if (infection >= 3) {
+      ctx.fillStyle = '#2d3d25';
+      ctx.fillRect(x + (dir > 0 ? 3 : 7), y + 4 + bodyBob * 0.3, 2, 2);
+      ctx.fillRect(x + 4, y + 7 + bodyBob * 0.3, infection - 1, 1);
+    }
     drawHeldTool(ctx, selectedToolId(state) || selectedItemId(state), x, y, dir, swing);
     if (state.breaking) drawMiningChips(ctx, x, y, dir, time, 2);
   }

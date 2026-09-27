@@ -84,7 +84,7 @@
 
       if (!ignorePlayer && canHitPlayer(state, guard) && guard.attackCd <= 0) {
         guard.attackCd = 0.9;
-        applyPlayerDamage(state, 3, { flash: 0.25 });
+        applyPlayerDamage(state, 3, { attacker: guard, flash: 0.25 });
       }
 
       if (guard.hp <= 0) state.fireGuards.splice(i, 1);

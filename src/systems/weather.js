@@ -35,6 +35,9 @@
     if (!state.weather.type) state.weather.type = WEATHER.CLEAR;
     if (!state.weather.targetType) state.weather.targetType = state.weather.type;
     if (typeof state.weather.contextKey !== 'string') state.weather.contextKey = '';
+    if (Game.horror?.isWorld(state) && state.activeDimension === 'overworld') {
+      Object.assign(state.weather, { type: WEATHER.RAIN, targetType: WEATHER.RAIN, intensity: 1, targetIntensity: 1, timer: 30, contextKey: 'horror-storm' });
+    }
     return state.weather;
   }
 
@@ -130,6 +133,7 @@
 
   function updateWeather(state, dt) {
     const weather = ensureWeatherState(state);
+    if (Game.horror?.isWorld(state) && state.activeDimension === 'overworld') return;
     const location = currentLocation(state);
     const key = contextKey(state, location);
 

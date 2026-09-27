@@ -4,6 +4,13 @@
   const { ITEM } = Game.items;
 
   const RECIPES = [
+    { name: 'Вкусная палка', pattern: [[ITEM.STICK, ITEM.RAW_MUTTON]], result: { id: ITEM.TASTY_STICK, count: 1 } },
+    { name: 'Тыквенные семена', pattern: [[ITEM.PUMPKIN_FRUIT]], result: { id: ITEM.PUMPKIN_SEEDS, count: 6 } },
+    { name: 'Стеклянная банка', pattern: [[ITEM.GLASS, null, ITEM.GLASS], [null, ITEM.GLASS, null]], result: { id: ITEM.GLASS_JAR, count: 1 } },
+    { name: 'Верстак для вырезания тыкв', pattern: [[BLOCK.PLANK, BLOCK.PLANK, BLOCK.PLANK], [BLOCK.PLANK, ITEM.IRON_INGOT, BLOCK.PLANK], [BLOCK.PLANK, BLOCK.PLANK, BLOCK.PLANK]], result: { id: BLOCK.CARVING_BENCH, count: 1 } },
+    ...[['BERRY','BERRIES','Ягодный'],['MEAT','RAW_MUTTON','Мясной'],['PUMPKIN','PUMPKIN_FRUIT','Тыквенный'],['CARROT','CARROT','Морковный']].map(([type, filling, label]) => ({
+      name: label + ' пирог (сырой)', pattern: [[ITEM.DOUGH, ITEM[filling]]], result: { id: ITEM['RAW_' + type + '_PIE'], count: 1 }
+    })),
     { name: 'Семена пшеницы', pattern: [[ITEM.WHEAT]], result: { id: ITEM.WHEAT_SEEDS, count: 4 } },
     { name: 'Семена моркови', pattern: [[ITEM.CARROT]], result: { id: ITEM.CARROT_SEEDS, count: 4 } },
     ...[...Game.blocks.SEASON_WOODS].map(id => ({ name: 'Обычные доски', pattern: [[id]], result: { id: BLOCK.PLANK, count: 4 } })),
@@ -507,6 +514,14 @@
   }
 
   function findMatchingRecipe(gridSlots) {
+    const occupied = gridSlots.filter(slot => slot && slot.count > 0 && slot.id != null);
+    if (occupied.length === 2) {
+      const carved = occupied.find(slot => Game.carving?.parseItemId(slot.id)?.lit === false);
+      if (carved && occupied.some(slot => slot.id === BLOCK.TORCH)) {
+        const result = { id: Game.carving.createItemId(Game.carving.parseItemId(carved.id).mask, true), count: 1 };
+        return { recipe: { name: 'Тыква-фонарь', result }, result };
+      }
+    }
     const pattern = gridToPattern(gridSlots);
     if (pattern.length === 0) return null;
 

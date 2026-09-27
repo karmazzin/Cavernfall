@@ -3,6 +3,13 @@
   const { BLOCK } = Game.blocks;
   const { ITEM, getItemDefinition, getMaxDurability } = Game.items;
   const { createItemStack } = Game.inventory;
+  // Seasonal discoveries remain obtainable in-world, not through the shared
+  // catalogue used by creative and infinite-inventory modes.
+  const SEASONAL_BLOCKS = new Set([
+    BLOCK.CARVING_BENCH, BLOCK.CARVED_PUMPKIN, BLOCK.JACK_O_LANTERN,
+    BLOCK.GIFT, BLOCK.FESTIVE_LEAF, BLOCK.TREE_STAR,
+    BLOCK.SNOWMAN_BODY, BLOCK.SNOWMAN_HEAD, BLOCK.ICE, BLOCK.HAY_BALE,
+  ]);
 
   function isCreativeMode(state) {
     return !!(state.worldMeta && (state.worldMeta.mode === 'creative' || state.worldMeta.mode === 'infinite_inventory'));
@@ -11,7 +18,7 @@
   function getCreativeEntries() {
     const entries = [];
     for (const blockId of Object.values(BLOCK)) {
-      if (blockId === BLOCK.AIR || blockId === BLOCK.BEDROCK) continue;
+      if (blockId === BLOCK.AIR || blockId === BLOCK.BEDROCK || SEASONAL_BLOCKS.has(blockId)) continue;
       const def = getItemDefinition(blockId);
       if (!def) continue;
       entries.push(createItemStack(blockId, def.stackLimit > 1 ? def.stackLimit : 1));

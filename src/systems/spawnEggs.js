@@ -240,6 +240,15 @@
   }
 
   const EGG_DEFS = [
+    ...[
+      [ITEM.SPAWN_EGG_TIGER, 'tiger', 2, 2],
+      [ITEM.SPAWN_EGG_WOLF, 'wolf', 2, 1],
+      [ITEM.SPAWN_EGG_FOX, 'fox', 2, 1],
+      [ITEM.SPAWN_EGG_SWAMP_SPIRIT, 'spirit', 1, 1],
+      [ITEM.SPAWN_EGG_FIREFLY, 'firefly', 1, 1],
+    ].map(([id, kind, wTiles, hTiles]) => ({ id, wTiles, hTiles, spawn(state, tx, ty) {
+      (state.wildlife ||= []).push(Game.wildlife.create(kind, tx * TILE, ty * TILE));
+    } })),
     { id: ITEM.SPAWN_EGG_SHEEP, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.animals.push(createAnimal(tx, ty)); } },
     { id: ITEM.SPAWN_EGG_ZOMBIE, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.zombies.push(createZombie(tx, ty)); } },
     { id: ITEM.SPAWN_EGG_PIRATE_ZOMBIE, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.zombies.push(createPirateZombie(tx, ty, Math.random() < 0.5 ? -1 : 1)); } },

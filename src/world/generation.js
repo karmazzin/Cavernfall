@@ -134,6 +134,9 @@
   }
 
   function climateForBiome(biome) {
+    if (biome === 'conifer_forest') return CLIMATE.COLD;
+    if (biome === 'jungle') return CLIMATE.WARM;
+    if (biome === 'swamp' || biome === 'mixed_forest') return CLIMATE.TEMPERATE;
     if (biome === 'mountains' || biome === 'snow_plains') return CLIMATE.COLD;
     if (biome === 'desert' || biome === 'volcano') return CLIMATE.WARM;
     if (biome === 'autumn_forest' || biome === 'cherry_forest' || biome === 'field' || biome === 'plains' || biome === 'forest' || biome === 'sequoia_forest') return CLIMATE.TEMPERATE;
@@ -1642,7 +1645,7 @@
     retrofitVillageWorkyards(state);
     // This world type is generated with current features from the start.
     // Legacy retrofits must never replace a seasonal player's terrain on reload.
-    if (state.worldMeta && ['seasons', 'infinite_village'].includes(state.worldMeta.worldType)) return;
+    if (state.worldMeta && ['seasons', 'infinite_village', 'horror', 'christmas'].includes(state.worldMeta.worldType)) return;
     if (!('airCaves' in state)) state.airCaves = null;
     if (!('airGuardian' in state)) state.airGuardian = null;
     const worldType = state.worldMeta && state.worldMeta.worldType ? state.worldMeta.worldType : 'normal';
@@ -2000,7 +2003,7 @@
 
     for (let tx = 4; tx < WORLD_W - 4; tx += 1) {
       const biome = state.biomeAt[tx];
-      if (biome === 'autumn_forest' || biome === 'cherry_forest' || state.worldMeta.worldType === 'seasons') continue;
+      if (Game.natureBiomes?.BIOMES.includes(biome) || biome === 'autumn_forest' || biome === 'cherry_forest' || state.worldMeta.worldType === 'seasons') continue;
       if (biome === 'lake' || biome === 'mountains' || biome === 'volcano' || biome === 'desert' || surfaceFluidColumns.has(tx)) continue;
       const treeChance = biome === 'forest' ? 0.22 : biome === 'snow_plains' ? 0.045 : 0.01;
       if (Math.random() >= treeChance) continue;
@@ -2036,7 +2039,7 @@
         if (getBlock(state, tx, s) !== BLOCK.SAND || getBlock(state, tx, s - 1) !== BLOCK.AIR) continue;
         if (Math.random() < 0.09 && getBlock(state, tx, s - 2) === BLOCK.AIR && getBlock(state, tx, s - 3) === BLOCK.AIR) {
           const height = Math.random() < 0.34 ? 3 : 2;
-          for (let i = 1; i <= height; i += 1) setBlock(state, tx, s - i, BLOCK.CACTUS);
+          for (let i = 1; i <= height; i += 1) setBlock(state, tx, s - i, BLOCK.CACTUS, 2);
           cactusCount += 1;
         } else if (Math.random() < 0.18) {
           setBlock(state, tx, s - 1, BLOCK.DRY_BUSH);
@@ -2056,8 +2059,8 @@
           const s = state.surfaceAt[tx];
           if (getBlock(state, tx, s) !== BLOCK.SAND) continue;
           if (cactusCount === 0 && getBlock(state, tx, s - 1) === BLOCK.AIR && getBlock(state, tx, s - 2) === BLOCK.AIR) {
-            setBlock(state, tx, s - 1, BLOCK.CACTUS);
-            setBlock(state, tx, s - 2, BLOCK.CACTUS);
+            setBlock(state, tx, s - 1, BLOCK.CACTUS, 2);
+            setBlock(state, tx, s - 2, BLOCK.CACTUS, 2);
             cactusCount += 1;
           } else if (bushCount === 0 && getBlock(state, tx, s - 1) === BLOCK.AIR) {
             setBlock(state, tx, s - 1, BLOCK.DRY_BUSH);
@@ -2146,7 +2149,7 @@
       state.climateAt[tx] = CLIMATE.WARM;
     }
 
-    const set = (dx, dy, block) => setBlock(state, centerX + dx, baseY + dy, block);
+    const set = (dx, dy, block) => setBlock(state, centerX + dx, baseY + dy, block, block === BLOCK.CACTUS ? 2 : undefined);
 
     for (let dx = -4; dx <= 4; dx += 1) set(dx, 0, BLOCK.BLACKSTONE);
     for (let dx = -3; dx <= 3; dx += 1) set(dx, -1, BLOCK.BLACKSTONE);
@@ -2481,7 +2484,7 @@
       placeLampPost(state, workX, baseY);
     } else if (village.type === 'desert_village') {
       setBlock(state, workX - 1, baseY - 1, BLOCK.SANDSTONE);
-      setBlock(state, workX, baseY - 1, BLOCK.CACTUS);
+      setBlock(state, workX, baseY - 1, BLOCK.CACTUS, 2);
       if (getBlock(state, workX + 1, baseY - 1) === BLOCK.AIR) setBlock(state, workX + 1, baseY - 1, BLOCK.DRY_BUSH);
     } else if (village.type === 'winter_village') {
       setBlock(state, workX - 1, baseY - 1, BLOCK.SPRUCE_WOOD);
@@ -3843,6 +3846,7 @@
     ensureDesertSegment(state);
     ensureVolcanoSegment(state);
     ensureSequoiaSegment(state);
+    Game.natureBiomes?.ensureBands(state);
     smoothSurface(state, 1);
     flattenPlains(state);
     addPlainMicroRelief(state);
@@ -6267,11 +6271,15 @@
   Game.generation = {
     generateWorld(state) {
       state._newLayerWorld = true;
+      if (Game.christmas?.isWorld(state)) { Game.christmasWorld.generate(state); return; }
+      if (Game.horror?.isWorld(state)) { Game.horrorWorld.generate(state); return; }
       generateWorld(state);
       Game.farming.generateFields(state);
       if (state.worldMeta.worldType === 'single_biome' && state.worldMeta.singleBiome === 'field') Game.farming.generateFieldBiome(state);
       Game.farming.refreshFieldGround(state);
       Game.seasons.decorate(state);
+      Game.natureBiomes?.decorate(state);
+      Game.wildlife?.initialize(state);
       if (state.worldMeta.worldType === 'seasons') Game.seasons.initialize(state);
       retrofitVillageBackWalls(state);
       retrofitVillageWorkyards(state);

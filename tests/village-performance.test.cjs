@@ -38,7 +38,7 @@ test('resident updates validate each home only once per tick', () => {
   }
 });
 
-test('second-layer house walls reuse bounded sprites without per-frame filters', () => {
+test('second-layer walls and cacti reuse bounded sprites without per-frame filters', () => {
   const {G,context}=loadGame();
   let canvases=0,images=0,filterWrites=0;
   const noop=()=>{};
@@ -48,10 +48,11 @@ test('second-layer house walls reuse bounded sprites without per-frame filters',
   for(let i=0;i<1000;i++) {
     assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,G.blocks.BLOCK.PLANK,i,0),true);
     assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,G.blocks.BLOCK.SANDSTONE,i,16),true);
+    assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,G.blocks.BLOCK.CACTUS,i,32),true);
   }
-  assert.equal(canvases,2);
-  assert.equal(images,2000);
+  assert.equal(canvases,3);
+  assert.equal(images,3000);
   assert.equal(filterWrites,0);
   assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,G.blocks.BLOCK.TORCH,0,0),false);
-  assert.equal(canvases,2);
+  assert.equal(canvases,3);
 });

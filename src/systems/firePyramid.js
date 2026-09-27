@@ -138,6 +138,7 @@
 
     const boss = state.fireBoss;
     if (!boss) return;
+    if (Game.wildlife?.applyBossFright(state, boss, dt)) return;
 
     boss.attackCd = Math.max(0, (boss.attackCd || 0) - dt);
     const dx = (state.player.x + state.player.w / 2) - (boss.x + boss.w / 2);
@@ -153,6 +154,7 @@
       applyPlayerDamage(state, 2, { flash: 0.25 });
     }
 
+    Game.wildlife?.confineToWorld(state, boss);
     if (boss.hp <= 0) {
       if (Game.achievementsSystem) Game.achievementsSystem.recordEvent(state, 'defeat_fire_guardian');
       createPortal(state, boss.x, boss.y);
