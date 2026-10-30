@@ -34,9 +34,9 @@
     return entries;
   }
 
-  function getSpawnEggCreativeEntries() {
+  function getSpawnEggCreativeEntries(state) {
     return Game.spawnEggSystem && Game.spawnEggSystem.getSpawnEggEntries
-      ? Game.spawnEggSystem.getSpawnEggEntries()
+      ? Game.spawnEggSystem.getSpawnEggEntries(state)
       : [];
   }
 

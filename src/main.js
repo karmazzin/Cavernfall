@@ -180,6 +180,8 @@
   function replaceState(nextState) {
     for (const key of Object.keys(state)) delete state[key];
     Object.assign(state, nextState);
+    const requiredMode = Game.promoCodes.requiredMode(state.worldMeta?.promoCode);
+    if (requiredMode) state.worldMeta.mode = requiredMode;
     ensureCraftingState(state);
     if (state.worldMeta && (state.worldMeta.mode === 'spectator' || state.worldMeta.mode === 'hardcore_spectator')) {
       state.crafting.open = false;
@@ -250,7 +252,10 @@
   function buildNewWorldState(meta) {
     const nextState = createGameState(meta);
     replaceState(nextState);
-    withSeed(meta.seed, () => generateWorld(state));
+    withSeed(meta.seed, () => {
+      if (meta.promoCode?.effect.type === 'map') Game.promoCodes.generateMap(state, meta.promoCode);
+      else generateWorld(state);
+    });
     ensureDimensions(state);
     if (!Game.horror.isWorld(state) && !Game.christmas.isWorld(state)) spawnAnimals(state);
     state.player.spawnPoint = {
@@ -260,29 +265,65 @@
     };
     state.player.sleepRespawnHistory = [];
     if (meta.mode !== 'creative' && meta.mode !== 'spectator' && meta.mode !== 'hardcore_spectator' && meta.mode !== 'infinite_inventory' && meta.mode !== 'mobile') seedStarterInventory();
+    Game.promoCodes.applyChest(state, meta.promoCode);
   }
 
   function startNewWorld(options) {
-    if (options.worldType === 'horror' && !Game.horror.isAvailable()) { app.screen = 'menu'; return; }
-    if (options.worldType === 'christmas' && !Game.christmas.isAvailable()) { app.screen = 'menu'; menu.render(app); return; }
-    options = Game.christmas.prepareOptions(Game.horror.prepareOptions(options));
-    const seed = options.seed && options.seed.trim() ? options.seed.trim() : makeSeed();
-    const meta = createWorldMeta({
-      name: options.name && options.name.trim() ? options.name.trim() : 'Новый мир',
-      mode: options.mode || 'survival',
-      worldType: options.worldType || 'normal',
-      singleBiome: options.singleBiome || 'forest',
-      cavernBiome: options.cavernBiome || 'mix',
-      landscape3d: !!options.landscape3d,
-      seed,
-      preview: null,
-    });
-    buildNewWorldState(meta);
-    app.currentWorldId = meta.id;
-    app.screen = 'playing';
-    app.pendingInitialSave = true;
+    if (app.creatingWorld) return;
+    options = { ...options };
+    app.creatingWorld = true;
+    app.promoError = '';
     menu.render(app);
-    syncBodyUiState();
+    try {
+      const create = () => {
+        const result = Game.promoCodes.validate(options.promoCode);
+        if (result.error) throw new Error(result.error);
+        options = { ...options, ...Game.promoCodes.mapOptions(result.definition) };
+        const promoMap = result.definition?.effect.type === 'map';
+        if (!promoMap && options.worldType === 'horror' && !Game.horror.isAvailable()) throw new Error('Страшный режим сейчас недоступен.');
+        if (!promoMap && options.worldType === 'christmas' && !Game.christmas.isAvailable()) throw new Error('Рождественский режим сейчас недоступен.');
+        options = Game.christmas.prepareOptions(Game.horror.prepareOptions(options));
+        // A registered promo map controls its own mode after seasonal defaults.
+        options = { ...options, ...Game.promoCodes.mapOptions(result.definition) };
+        const seed = options.seed && options.seed.trim() ? options.seed.trim() : makeSeed();
+        const meta = createWorldMeta({
+          name: options.name && options.name.trim() ? options.name.trim() : 'Новый мир',
+          mode: options.mode || 'survival',
+          worldType: options.worldType || 'normal',
+          singleBiome: options.singleBiome || 'forest',
+          cavernBiome: options.cavernBiome || 'mix',
+          landscape3d: !!options.landscape3d,
+          seed,
+          preview: null,
+          promoCode: Game.promoCodes.snapshot(result.definition),
+        });
+        buildNewWorldState(meta);
+        // Keep promo creation under the lock until its first durable save.
+        const enterWorld = () => {
+          app.currentWorldId = meta.id;
+          app.screen = 'playing';
+          app.pendingInitialSave = !result.definition;
+          if (result.definition) refreshWorldList();
+        };
+        if (result.definition) return Promise.resolve(saveWorld(state)).then(saved => {
+          if (!saved) throw new Error(state.saveError || 'Не удалось сохранить мир. Промокод не использован.');
+          enterWorld();
+        });
+        enterWorld();
+      };
+      if (String(options.promoCode || '').trim()) return Game.promoCodes.withCreationLock(create, options.promoCode).then(finish, fail);
+      create();
+      finish();
+    } catch (error) { fail(error); }
+    function finish() {
+      app.creatingWorld = false;
+      menu.render(app);
+      syncBodyUiState();
+    }
+    function fail(error) {
+      app.promoError = error.message || 'Не удалось создать мир. Попробуйте ещё раз.';
+      finish();
+    }
   }
 
   function loadExistingWorld(worldId) {
@@ -362,7 +403,13 @@
   function applyWorldMode(mode) {
     if (!state.worldMeta || Game.horror.defeated(state)) return;
     const currentMode = state.worldMeta.mode || 'survival';
-    if (Game.horror.isWorld(state) && !['survival', 'hardcore'].includes(mode)) {
+    const requiredMode = Game.promoCodes.requiredMode(state.worldMeta.promoCode);
+    if (requiredMode && mode !== requiredMode) {
+      state.pause.statusText = 'В мире scary_26 доступен только творческий режим.';
+      state.pause.showModePicker = false;
+      return;
+    }
+    if (!requiredMode && Game.horror.isWorld(state) && !['survival', 'hardcore'].includes(mode)) {
       state.pause.statusText = 'В страшном режиме доступны только выживание и хардкор.';
       state.pause.showModePicker = false;
       return;
@@ -540,7 +587,9 @@
 
   const menu = createMenuUi(menuRoot, {
     onInput(field, value) {
+      if (app.creatingWorld) return;
       app.newWorld[field] = value;
+      if (app.promoError) { app.promoError = ''; menu.clearPromoError(); }
     },
     onModeChange(mode) {
       app.newWorld.mode = mode;
@@ -561,6 +610,7 @@
       menu.render(app);
     },
     onAction(action, worldId) {
+      if (app.creatingWorld) return;
       if (action === 'open-christmas' && Game.christmas.isAvailable()) {
         app.newWorld = Game.christmas.prepareOptions({ ...app.newWorld, worldType: 'christmas' });
         app.screen = 'new-world';
@@ -583,7 +633,10 @@
         assistantUi.reset();
       }
       if (action === 'back-main') app.screen = 'menu';
-      if (action === 'create-world') startNewWorld(app.newWorld);
+      if (action === 'create-world') {
+        app.showAssistant = false;
+        return startNewWorld(app.newWorld);
+      }
       if (action === 'load-world' && worldId) loadExistingWorld(worldId);
       if (action === 'delete-world' && worldId) {
         const deleted = deleteWorld(worldId);

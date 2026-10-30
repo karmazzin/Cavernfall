@@ -69,6 +69,7 @@
     return `
       <div class="menu-card menu-form-card">
         <div class="menu-panel-title">${christmas ? 'Рождественский режим' : horror ? 'Страшный режим' : 'Создание Мира'}</div>
+        <fieldset class="menu-create-fields" ${app.creatingWorld ? 'disabled' : ''}>
         <label class="menu-field">
           <span>Название мира</span>
           <input type="text" data-menu-input="name" maxlength="40" value="${escapeHtml(model.name)}" placeholder="Новый мир" />
@@ -77,6 +78,12 @@
           <span>Сид</span>
           <input type="text" data-menu-input="seed" maxlength="60" value="${escapeHtml(model.seed)}" placeholder="Случайный сид" />
         </label>
+        <label class="menu-field">
+          <span>Промокод <small>(необязательно)</small></span>
+          <input type="text" data-menu-input="promoCode" maxlength="80" value="${escapeHtml(model.promoCode)}" placeholder="Введите промокод" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="promo-hint promo-error" aria-invalid="${app.promoError ? 'true' : 'false'}" />
+          <small id="promo-hint">Промокод может открыть особую карту или добавить сундук с призами.</small>
+        </label>
+        <div id="promo-error" class="menu-promo-error" role="alert" ${app.promoError ? '' : 'hidden'}>${escapeHtml(app.promoError)}</div>
         <div class="menu-field">
           <span>Режим</span>
           <div class="menu-mode-row">
@@ -141,9 +148,10 @@
                 ? 'Хардкор: после смерти нельзя продолжить игру. Можно только удалить мир или стать безвыходным спектатором.'
                 : 'В режиме выживания действуют урон, сытость, дыхание и обычные взаимодействия с миром.'}</div>
         <div class="menu-actions menu-actions-inline">
-          <button class="menu-btn menu-btn-primary" data-menu-action="create-world">Создать</button>
+          <button class="menu-btn menu-btn-primary" data-menu-action="create-world">${app.creatingWorld ? 'Создание…' : 'Создать'}</button>
           <button class="menu-btn" data-menu-action="back-main">Назад</button>
         </div>
+        </fieldset>
       </div>
     `;
   }
@@ -225,7 +233,12 @@
       handlers.onInput(input.dataset.menuInput, input.type === 'checkbox' ? input.checked : input.value);
     });
 
-    return { render };
+    function clearPromoError() {
+      const error = root.querySelector('#promo-error');
+      if (error) { error.textContent = ''; error.hidden = true; }
+      root.querySelector('[data-menu-input="promoCode"]')?.setAttribute('aria-invalid', 'false');
+    }
+    return { render, clearPromoError };
   }
 
   Game.menuUi = { createMenuUi };

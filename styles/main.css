@@ -706,3 +706,7 @@ body.menu-open .touch-controls {
 
 .menu-btn-christmas { border-color: #afceaf; background: linear-gradient(120deg, #245d4d, #377969); color: #fff0c5; }
 .menu-btn-christmas:hover { background: linear-gradient(120deg, #30755f, #46917e); }
+
+.menu-create-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.menu-promo-error { color: #ffb7a8; margin: 0 0 16px; line-height: 1.5; }
+.menu-create-fields:disabled { opacity: .7; }

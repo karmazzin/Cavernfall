@@ -240,6 +240,9 @@
   }
 
   const EGG_DEFS = [
+    ...[[ITEM.SPAWN_EGG_SKELETON, 'skeleton'], [ITEM.SPAWN_EGG_WITCH, 'witch'], [ITEM.SPAWN_EGG_BAT, 'bat']]
+      .map(([id, kind]) => ({ id, wTiles: 1, hTiles: kind === 'bat' ? 1 : 2, workshopOnly: true,
+        spawn(state, tx, ty) { state.horrorMobs.push(Game.horrorMobs.create(kind, tx * TILE + 2, ty * TILE)); } })),
     ...[
       [ITEM.SPAWN_EGG_TIGER, 'tiger', 2, 2],
       [ITEM.SPAWN_EGG_WOLF, 'wolf', 2, 1],
@@ -284,14 +287,19 @@
     return !!EGG_MAP[itemId];
   }
 
-  function getSpawnEggEntries() {
-    return EGG_DEFS.map((entry) => createItemStack(entry.id, 64));
+  function getSpawnEggEntries(state) {
+    return EGG_DEFS.filter(egg => !egg.workshopOnly || Game.scaryWorkshop?.isWorld(state)).map((entry) => createItemStack(entry.id, 64));
   }
 
   function tryUseSelectedSpawnEgg(state, tx, ty, layer = 1) {
     const slot = state.player.hotbar[state.player.selectedSlot];
     if (!slot || !slot.id || !isSpawnEgg(slot.id)) return false;
     const egg = EGG_MAP[slot.id];
+    if (egg.workshopOnly && !Game.scaryWorkshop?.isWorld(state)) {
+      state.ui.noticeText = 'Это яйцо призыва доступно только в мире scary_26.';
+      state.ui.noticeTimer = 3;
+      return true;
+    }
     const spot = findSpawnSpot(state, tx, ty, egg.wTiles || 1, egg.hTiles || 2, layer);
     if (!spot) {
       state.ui.noticeText = 'Нет места для призыва.';

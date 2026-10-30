@@ -118,6 +118,7 @@
         name: worldMeta && worldMeta.name ? worldMeta.name : 'Новый мир',
         seed: worldMeta && worldMeta.seed ? worldMeta.seed : '',
         landscape3d: !!worldMeta?.landscape3d,
+        promoCode: worldMeta?.promoCode || null,
         horrorDeaths: Math.max(0, Math.min(5, Math.floor(Number(worldMeta?.horrorDeaths) || 0))),
         mode: worldMeta && worldMeta.mode ? worldMeta.mode : 'survival',
         worldType: worldMeta && worldMeta.worldType ? worldMeta.worldType : 'normal',

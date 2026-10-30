@@ -62,3 +62,13 @@ test('deleting a fallback world removes it from both stores and future sessions'
  assert.equal(await fresh.G.saveSystem.loadWorld('deleted'),null);
  assert.equal(fresh.G.saveSystem.listWorlds().length,0);
 });
+test('database fallback promo redemption is recovered before another tab creates a world', async()=>{
+ const db=databaseDouble(),storage=new Map(),first=load(db,storage,true),second=load(db,storage,true);
+ await Promise.all([first.G.worldStorage.ready,second.G.worldStorage.ready]);
+ const definition={id:'db-code',code:'DBCODE',singleUse:true,expiresAt:null,effect:{type:'chest',items:[{id:first.G.items.ITEM.COAL,count:1}]}};
+ first.G.promoCodes.catalog.push(definition);second.G.promoCodes.catalog.push(definition);
+ const s=first.G.state.createGameState(first.G.saveSystem.createWorldMeta({promoCode:first.G.promoCodes.snapshot(definition)}));
+ assert.equal(await first.G.saveSystem.saveWorld(s),true);
+ const result=await second.G.promoCodes.withCreationLock(()=>second.G.promoCodes.validate('DBCODE'));
+ assert.equal(result.error,'Этот промокод есть, но вы его уже использовали');
+});

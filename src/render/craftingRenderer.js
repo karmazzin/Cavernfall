@@ -493,7 +493,7 @@
       ctx.font = `bold ${layout.mobile ? 16 : 18}px Arial`;
       ctx.fillText('Яйца призыва', area.x + 12, area.y + 26);
 
-      const entries = getSpawnEggCreativeEntries();
+      const entries = getSpawnEggCreativeEntries(state);
       const pagination = Game.crafting.getSpawnEggPagination(layout, entries.length);
       const { cols, cell, gap, pageSize, pageCount } = pagination;
       state.crafting.spawnEggPage = Math.max(0, Math.min(state.crafting.spawnEggPage || 0, pageCount - 1));

@@ -40,6 +40,26 @@
     } catch (error) { fail(error); }
   });
 
+  // Refresh under the promo creation lock so other tabs' committed saves count.
+  async function refresh() {
+    await ready;
+    if (!available) return;
+    if (!database) throw lastError || new Error('Хранилище миров недоступно.');
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction('worlds', 'readonly');
+      const request = transaction.objectStore('worlds').getAll();
+      let latest = [];
+      request.onsuccess = () => { latest = request.result; };
+      transaction.oncomplete = () => {
+        records.clear();
+        for (const record of latest) records.set(record.id, record);
+        resolve();
+      };
+      transaction.onerror = () => reject(transaction.error || new Error('Не удалось проверить сохранённые миры.'));
+      transaction.onabort = transaction.onerror;
+    });
+  }
+
   async function write(record) {
     await ready;
     if (!database) throw lastError || new Error('Хранилище миров недоступно.');
@@ -67,6 +87,6 @@
   Game.worldStorage = {
     available, ready, get initialized() { return initialized; },
     get: id => records.get(id), list: () => [...records.values()].map(record => record.meta),
-    write, remove,
+    write, remove, refresh,
   };
 })();

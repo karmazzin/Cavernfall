@@ -322,6 +322,7 @@
       createdAt: now,
       updatedAt: now,
       preview: data.preview || null,
+      promoCode: data.promoCode || null,
     };
   }
 
@@ -338,8 +339,17 @@
       createdAt: meta.createdAt,
       updatedAt: meta.updatedAt,
       preview: meta.preview || null,
+      promoCode: meta.promoCode || null,
     });
     writeIndex(index);
+  }
+
+  // Accounting must not interpret a failed index read as an empty account.
+  function listPromoRedemptions() {
+    const raw = localStorage.getItem(INDEX_KEY);
+    const index = raw === null ? [] : JSON.parse(raw);
+    if (!Array.isArray(index) || index.some(meta => !meta || typeof meta !== 'object')) throw new Error('Повреждён список сохранённых миров.');
+    return [...index, ...Game.worldStorage.list()].map(meta => meta.promoCode).filter(promo => promo?.singleUse);
   }
 
   function listWorlds() {
@@ -370,13 +380,14 @@
       state.worldMeta = nextMeta;
       const raw = encodeSnapshot(snapshotState(state));
       const writeDatabase = () => storage.write({ id: nextMeta.id, meta: nextMeta, raw })
-        .then(() => { state.saveError = null; return true; })
+        .then(() => { Game.promoCodes?.remember(nextMeta.promoCode); state.saveError = null; return true; })
         .catch(error => savingFailed(state, error));
       // Once a world moves to IndexedDB, keep writing to that authoritative copy.
       if (storage.get(nextMeta.id)) return writeDatabase();
       try {
         localStorage.setItem(worldStorageKey(nextMeta.id), raw);
         upsertIndexMeta(nextMeta);
+        Game.promoCodes?.remember(nextMeta.promoCode);
         state.saveError = null;
         return true;
       } catch (error) {
@@ -633,6 +644,12 @@
   function deleteWorld(worldId) {
     const storage = Game.worldStorage;
     if (!storage.initialized) return storage.ready.then(() => deleteWorld(worldId));
+    // Preserve one-time redemption even when the rewarded world is deleted.
+    try {
+      const raw = storage.get(worldId)?.raw || localStorage.getItem(worldStorageKey(worldId));
+      const promo = raw ? decodeSnapshot(raw).worldMeta?.promoCode : null;
+      if (Game.promoCodes && !Game.promoCodes.remember(promo)) return false;
+    } catch (error) { return false; }
     try {
       localStorage.removeItem(worldStorageKey(worldId));
       const nextIndex = readIndex().filter((entry) => entry && entry.id !== worldId);
@@ -700,5 +717,5 @@
     }
   }
 
-  Game.saveSystem = { saveWorld, loadWorld, listWorlds, deleteWorld, createWorldMeta, migrateLegacySave, purgeMods };
+  Game.saveSystem = { saveWorld, loadWorld, listWorlds, listPromoRedemptions, deleteWorld, createWorldMeta, migrateLegacySave, purgeMods };
 })();

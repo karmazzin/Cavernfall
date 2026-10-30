@@ -622,7 +622,7 @@
     }
 
     if (creative && crafting.tab === 'spawn_eggs') {
-      const entries = getSpawnEggCreativeEntries();
+      const entries = getSpawnEggCreativeEntries(state);
       const pagination = getSpawnEggPagination(layout, entries.length);
       const { cols, cell, gap, pageSize, pageCount } = pagination;
       crafting.spawnEggPage = Math.max(0, Math.min(crafting.spawnEggPage || 0, pageCount - 1));

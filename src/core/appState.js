@@ -8,9 +8,12 @@
       currentWorldId: null,
       worlds: [],
       pendingInitialSave: false,
+      creatingWorld: false,
+      promoError: '',
       newWorld: {
         name: '',
         seed: '',
+        promoCode: '',
         mode: 'survival',
         worldType: 'normal',
         singleBiome: 'forest',

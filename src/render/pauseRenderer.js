@@ -298,7 +298,12 @@
       const mobileClient = isMobileClient(state);
       return {
         panel,
-        buttons: Game.horror?.isWorld(state)
+        buttons: Game.promoCodes?.requiredMode(state.worldMeta?.promoCode) === 'creative'
+          ? [
+              { id: 'mode_creative', label: 'Творческий — единственный режим', x: panel.x + 20, y: panel.y + startY, w: panel.w - 40, h: buttonH },
+              { id: 'mode_back', label: 'Назад', x: panel.x + 20, y: panel.y + panel.h - (compactHeight ? 48 : 62), w: panel.w - 40, h: buttonH },
+            ]
+          : Game.horror?.isWorld(state)
           ? [
               { id: 'mode_survival', label: 'Выживание', x: panel.x + 20, y: panel.y + startY, w: panel.w - 40, h: buttonH },
               { id: 'mode_hardcore', label: 'Хардкор', x: panel.x + 20, y: panel.y + startY + buttonH + gap, w: panel.w - 40, h: buttonH },
