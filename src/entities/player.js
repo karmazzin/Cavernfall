@@ -23,6 +23,7 @@
 
   function updatePlayer(state, input, dt) {
     const { player } = state;
+    player.caveSpikeCooldown = Math.max(0, (player.caveSpikeCooldown || 0) - dt);
     player.cactusDamageCooldown = Math.max(0, (player.cactusDamageCooldown || 0) - dt);
     player.respawnInvuln = Math.max(0, (player.respawnInvuln || 0) - dt);
     if (player.sleeping) {
@@ -158,6 +159,7 @@
 
     player.stepUpHeight = player.inWater ? TILE : 0;
     moveEntity(state, player, dt);
+    Game.caveFeatures?.landing(state, preMoveVy);
     player.stepUpHeight = 0;
     player.x = clamp(player.x, 0, WORLD_W * TILE - player.w);
 

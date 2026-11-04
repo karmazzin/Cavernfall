@@ -870,7 +870,9 @@
           const door = getDoorAt(state, x, y);
           drawDoor(ctx, sx, sy, !!(door && door.open), !!(door && door.upper));
         } else {
-          drawBlock(ctx, id, sx, sy, time, state.farming?.plants?.[`${x},${y}`]?.elapsed || 0);
+          if (!Game.caveRenderer.drawOre(ctx, state, id, x, y, sx, sy) &&
+              !Game.caveRenderer.drawFormation(ctx, state, id, x, y, sx, sy))
+            drawBlock(ctx, id, sx, sy, time, state.farming?.plants?.[`${x},${y}`]?.elapsed || 0);
           if(state.carvedPumpkins?.[`${x},${y}`]) Game.carving?.drawFace(ctx,state.carvedPumpkins[`${x},${y}`],sx,sy,TILE);
         }
         ctx.restore();

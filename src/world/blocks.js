@@ -146,6 +146,15 @@
     SNOWMAN_HEAD: 141,
     ICE: 142,
     HAY_BALE: 143,
+    LIMESTONE: 144,
+    STALACTITE: 145,
+    STALAGMITE: 146,
+    ICICLE: 147,
+    SUSPICIOUS_SAND: 148,
+    ALTAR: 149,
+    PACKED_ICE: 150,
+    MOSSY_STONE: 151,
+    SILTY_STONE: 152,
 
 
 
@@ -506,6 +515,19 @@
     [BLOCK.ICE, 'Лёд', '#8ecedf', .7],
     [BLOCK.HAY_BALE, 'Сено', '#c9ae59', .5],
   ]) { BLOCK_COLORS[id]=color; NEW_BLOCK_LABELS[id]=label; BREAK_TIME[id]=time; PLACEABLE.add(id); }
+
+  for (const [id,label,color,time] of [
+    [BLOCK.PACKED_ICE,'Плотный лёд','#659fc5',1.4],
+    [BLOCK.MOSSY_STONE,'Замшелый камень','#698353',2.2],
+    [BLOCK.SILTY_STONE,'Илистый камень','#465951',2.2],
+    [BLOCK.LIMESTONE,'Известняк','#b9b4a0',2.2],
+    [BLOCK.STALACTITE,'Капельник','#a58b70',.6],
+    [BLOCK.STALAGMITE,'Капельник','#a58b70',.6],
+    [BLOCK.ICICLE,'Сосулька','#b8e9f3',.4],
+    [BLOCK.SUSPICIOUS_SAND,'Подозрительный песок','#c9ac72',.8],
+    [BLOCK.ALTAR,'Древний алтарь','#697c70',2.5],
+  ]) { BLOCK_COLORS[id]=color; NEW_BLOCK_LABELS[id]=label; BREAK_TIME[id]=time; PLACEABLE.add(id); }
+  for (const id of [BLOCK.STALACTITE,BLOCK.STALAGMITE,BLOCK.ICICLE]) GROUND_COVER.add(id);
 
   Game.blocks = { SAPLINGS, BLOCK, BLOCK_COLORS, BREAK_TIME, PLACEABLE, NEW_BLOCK_LABELS, SEASON_WOODS, SEASON_LEAVES, GROUND_COVER };
 })();

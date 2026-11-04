@@ -12,6 +12,10 @@
     if (!backdrop || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return B.AIR;
     const c = backdrop.columns[x];
     if (!c) return B.AIR;
+    if(c.length>=11 && y>=c[8] && y<=c[9]) {
+      const protectedRegion=backdrop.regions.some(r=>x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1);
+      if(!protectedRegion)return c[10];
+    }
     if (y >= c[0] && y < c[1]) return y === c[0] ? c[4] : y < c[0] + 5 ? c[5] : c[6];
     if (y < c[2]) return B.AIR;
     if (y < c[1]) return c[5];

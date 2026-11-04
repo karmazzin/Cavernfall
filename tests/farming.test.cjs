@@ -222,9 +222,9 @@ test('every village receives a field with climate-appropriate channels',()=>{
   }
 });
 
-test('single field biome grows crops across the world and generates plains villages and scarecrows',()=>{
+test('legacy single-field worlds still grow crops and generate villages despite field becoming a local zone',()=>{
   const G=loadGame(),B=G.blocks.BLOCK;
-  assert.ok(G.world.getSelectableSingleBiomes().includes('field'));
+  assert.equal(G.world.getSelectableSingleBiomes().includes('field'),false);
   const s=G.state.createGameState({id:'field-save',worldType:'single_biome',singleBiome:'field'});
   G.random.withSeed('field-world',()=>G.generation.generateWorld(s));
   assert.ok(s.biomeAt.every(b=>b==='field'));
@@ -257,7 +257,7 @@ test('each village keeps a field on mixed terrain, including moss and dark stone
       const {x,y,width}=village.field, B=G.blocks.BLOCK;
       const channel=village.type==='winter_village' ? B.SNOW : village.type==='desert_village' ? B.AIR : B.WATER;
       for(let xx=x;xx<x+width;xx++) {
-        assert.equal(s.biomeAt[xx],'field');
+        assert.equal(s.biomeAt[xx],village.type==='mountain_village'?'mountains':'field');
         if((xx-x)%7===3) assert.equal(s.world[y][xx],channel);
       }
     }

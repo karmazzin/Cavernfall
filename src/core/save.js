@@ -83,6 +83,7 @@
       seasons: state.seasons,
       farming: state.farming,
       biomeAt: state.biomeAt,
+      cavesMountains: state.cavesMountains,
       climateAt: state.climateAt,
       surfaceAt: state.surfaceAt,
       animals: state.animals,
@@ -157,7 +158,7 @@
   function encodeSnapshot(snapshot) {
     const raw = JSON.stringify(snapshot, (key, value) => {
       if (key === 'background' || key === 'backdrop') return undefined;
-      if (['biomeAt', 'climateAt', 'surfaceAt'].includes(key) && Array.isArray(value)) {
+      if (['biomeAt', 'climateAt', 'surfaceAt', 'baseBiomes'].includes(key) && Array.isArray(value)) {
         const runs = [];
         for (let i = 0; i < value.length;) {
           let end = i + 1;
@@ -424,6 +425,7 @@
       state.biomeAt = Array.isArray(data.biomeAt) ? data.biomeAt : state.biomeAt;
       state.climateAt = Array.isArray(data.climateAt) ? data.climateAt : state.climateAt;
       state.surfaceAt = Array.isArray(data.surfaceAt) ? data.surfaceAt : state.surfaceAt;
+      state.cavesMountains = data.cavesMountains && data.cavesMountains.version === 1 ? data.cavesMountains : null;
       state.wildlife = Array.isArray(data.wildlife) ? data.wildlife : null;
       state.carvedPumpkins = data.carvedPumpkins && typeof data.carvedPumpkins === 'object' ? data.carvedPumpkins : {};
       state.christmas = data.christmas || null;

@@ -13,7 +13,7 @@
           const counts={};let allowed=true;
           for(let x=start;x<start+width;x++) {
             const b=state.biomeAt[x];
-            if(b==='volcano'||BIOMES.includes(b)){allowed=false;break;}
+            if(b==='volcano'||b==='mountains'||b==='snowy_peaks'||BIOMES.includes(b)){allowed=false;break;}
             counts[b]=(counts[b]||0)+1;
           }
           if(allowed && Object.entries(counts).every(([b,n])=>totals[b]-n>=Math.min(40,totals[b]))) candidates.push({start,width});

@@ -46,6 +46,7 @@
   }
 
   function getBlockDrop(blockId, state, tx, ty) {
+    if (blockId === BLOCK.STALAGMITE) return { id: BLOCK.STALACTITE, count: 1 };
     const carved = state.carvedPumpkins?.[`${tx},${ty}`];
     if (carved && Game.carving?.parseItemId(carved)) return { id: carved, count: 1 };
     const farmDrop = Game.farming.getDrop(state, tx, ty);
@@ -201,6 +202,7 @@
   }
 
   function canPlaceBlock(state, tx, ty, id, layer = 1) {
+    if (!Game.caveFeatures.canPlace(state, tx, ty, id, layer)) return false;
     if (!PLACEABLE.has(id) && !(hasCreativePlacement(state) && typeof id === 'number' && id !== BLOCK.AIR && id !== BLOCK.BEDROCK)) return false;
     const targetBlock = getBlock(state, tx, ty);
     if (targetBlock !== BLOCK.AIR) return false;

@@ -13,6 +13,12 @@
     forest_clearing: 'Лесная поляна',
     sequoia_forest: 'Секвойный лес',
     mountains: 'Горы',
+    snowy_peaks: 'Снежные вершины',
+    lush_caves: 'Заросшие пещеры',
+    wet_caves: 'Затопленные заросшие пещеры',
+    karst_caves: 'Карстовые пещеры',
+    ice_caves: 'Ледяные пещеры',
+    desert_caves: 'Пустынные пещеры',
     snow_plains: 'Снежная равнина',
     desert: 'Пустыня',
     volcano: 'Вулкан',
@@ -45,7 +51,7 @@
     lake: 'Озеро',
     void: 'Пустота',
   };
-  const SINGLE_BIOME_EXCLUDED = new Set(['horror', 'lake', 'void', 'end_great_tree', 'forest_clearing']);
+  const SINGLE_BIOME_EXCLUDED = new Set(['horror', 'lake', 'void', 'end_great_tree', 'forest_clearing', 'field', 'snowy_peaks', 'lush_caves', 'wet_caves', 'karst_caves', 'ice_caves', 'desert_caves']);
   const SINGLE_BIOME_CAVE_SET = new Set(['cave', 'dwarf_caves', 'deep', 'fire_caves', 'water_caves', 'air_caves']);
   const SINGLE_BIOME_FIRE_SET = new Set(['red_land', 'lava_lake', 'ash_fields', 'blazing_gardens']);
   const SINGLE_BIOME_WATER_SET = new Set(['water_surface', 'water_floor', 'golden_garden', 'coral_gardens', 'glow_kelp_fields']);
@@ -139,6 +145,7 @@
 
   function setBlock(state, tx, ty, id, layer = state._interactionLayer) {
     if (tx < 0 || tx >= WORLD_W || ty < 0 || ty >= WORLD_H) return;
+    const previousLayer = layer ?? (Game.layers?.at(state, tx, ty) || 1);
     const key = `${tx},${ty}`;
     if (layer != null && state.world[ty][tx] !== BLOCK.AIR && Game.layers.at(state, tx, ty) !== layer) return false;
     if(state.world[ty][tx] !== id && state.carvedPumpkins) delete state.carvedPumpkins[`${tx},${ty}`];
@@ -151,6 +158,7 @@
     if (Game.seasons) Game.seasons.markChanged(state, tx, ty, id);
     const previous = state.world[ty][tx];
     state.world[ty][tx] = id;
+    Game.caveFeatures?.changed(state, tx, ty, previous, id, previousLayer);
     if (Game.farming) Game.farming.onBlockChanged(state, tx, ty, previous, id);
     if (Game.seasons) Game.seasons.trackGround(state, tx, ty);
     return true;
@@ -314,7 +322,7 @@
     }
     const surfaceY = state.surfaceAt[safeTx];
     const block = getBlock(state, tx, ty);
-    const airLike = block === BLOCK.AIR || block === BLOCK.COBWEB || block === BLOCK.TORCH || block === BLOCK.PILLAR || block === BLOCK.LADDER || liquid(block);
+    const airLike = Game.blocks.GROUND_COVER.has(block) || block === BLOCK.AIR || block === BLOCK.COBWEB || block === BLOCK.TORCH || block === BLOCK.PILLAR || block === BLOCK.LADDER || liquid(block);
     const inCave = ty >= surfaceY + 8 && airLike;
     const offset = layerOffset(safeTx);
     const deepStart = DEEP_START + offset;
@@ -336,7 +344,7 @@
         : inFireCaves
           ? 'fire_caves'
           : inCave
-            ? caveBiome
+            ? (caveBiome === 'cave' && Game.biomeCaves ? Game.biomeCaves.at(state, safeTx, ty) : caveBiome)
             : (surfaceBiome === 'forest' && isForestClearingAt(state, safeTx) ? 'forest_clearing' : surfaceBiome);
     const climate = inFireCaves ? 'warm' : inAirCaves || inWaterCaves || inCave || surfaceBiome === 'lake' ? 'any' : surfaceClimate;
     return {

@@ -5,6 +5,7 @@
   const TIER_ORDER = { wood: 0, stone: 1, iron: 2, diamond: 3, friendship: 4, steam: 5 };
 
   function preferredToolForBlock(blockId) {
+    if ([BLOCK.PACKED_ICE, BLOCK.MOSSY_STONE, BLOCK.SILTY_STONE, BLOCK.LIMESTONE].includes(blockId)) return 'pickaxe';
     if (blockId === BLOCK.STONE || blockId === BLOCK.COAL_ORE || blockId === BLOCK.IRON_ORE || blockId === BLOCK.GOLD_ORE || blockId === BLOCK.DIAMOND_ORE || blockId === BLOCK.BLACKSTONE || blockId === BLOCK.DEEPSTONE || blockId === BLOCK.DEEP_ORE || blockId === BLOCK.FURNACE || blockId === BLOCK.SANDSTONE || blockId === BLOCK.BASALT || blockId === BLOCK.FIRE_SEAL || blockId === BLOCK.FRIENDSHIP_ORE || blockId === BLOCK.WATER_FRAME || blockId === BLOCK.STEAM_ORE || blockId === BLOCK.MAIN_WELL_FRAME) return 'pickaxe';
     if (Game.blocks.SEASON_WOODS.has(blockId)) return 'axe';
     if (blockId === BLOCK.AUTUMN_GRASS || blockId === BLOCK.WHEAT_FARMLAND || blockId === BLOCK.CARROT_FARMLAND) return 'shovel';

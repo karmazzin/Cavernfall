@@ -20,6 +20,8 @@
   function place(state, x, y, id, layer) {
     if (!valid(x, y) || ![1, 2, 3].includes(layer)) return false;
     if (state.world[y][x] !== B.AIR) return false;
+    id = Game.caveFeatures.placementId(state, x, y, id, layer);
+    if (id == null) return false;
     Game.world.setBlock(state, x, y, id, layer);
     return true;
   }
@@ -70,6 +72,15 @@
     const regions = [state.fireCaves, state.waterCaves, state.airCaves]
       .map(cave => cave?.region).filter(Boolean)
       .map(r => ({ x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1 }));
+    if(surfaceDimension && !noCaves && state.cavesMountains?.materialVersion) {
+      for(let x=0;x<WORLD_W;x++) {
+        const top=Game.biomeCaves.top(state,x), bottom=Game.biomeCaves.bottom(x);
+        const material=Game.biomeCaves.materialFor(Game.biomeCaves.at(state,x,bottom));
+        if(material!==B.STONE)columns[x].push(top,bottom,material);
+      }
+      for(const r of [state.waterWell?.bounds,state.firePyramid?.bounds])if(r)regions.push({...r});
+      for(const r of regions){r.x0-=2;r.x1+=2;r.y0-=2;r.y1+=2;}
+    }
     state.backdrop = { columns, regions };
     state.layersVersion = 5;
     delete state._newLayerWorld;

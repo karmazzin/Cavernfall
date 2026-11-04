@@ -137,18 +137,16 @@
     if (biome === 'conifer_forest') return CLIMATE.COLD;
     if (biome === 'jungle') return CLIMATE.WARM;
     if (biome === 'swamp' || biome === 'mixed_forest') return CLIMATE.TEMPERATE;
-    if (biome === 'mountains' || biome === 'snow_plains') return CLIMATE.COLD;
+    if (biome === 'snowy_peaks' || biome === 'snow_plains') return CLIMATE.COLD;
+    if (biome === 'mountains') return CLIMATE.TEMPERATE;
     if (biome === 'desert' || biome === 'volcano') return CLIMATE.WARM;
     if (biome === 'autumn_forest' || biome === 'cherry_forest' || biome === 'field' || biome === 'plains' || biome === 'forest' || biome === 'sequoia_forest') return CLIMATE.TEMPERATE;
     return CLIMATE.ANY;
   }
 
   function chooseBiomeForClimate(climate, lastBiome) {
-    if (climate === CLIMATE.COLD) {
-      if (lastBiome === 'mountains') return Math.random() < 0.42 ? 'snow_plains' : 'mountains';
-      if (lastBiome === 'snow_plains') return Math.random() < 0.34 ? 'mountains' : 'snow_plains';
-      return Math.random() < 0.58 ? 'snow_plains' : 'mountains';
-    }
+    if (climate === CLIMATE.COLD) return 'snow_plains';
+    if (climate === CLIMATE.TEMPERATE && Math.random() < 0.22) return 'mountains';
     if (climate === CLIMATE.WARM) return 'desert';
     const woodlandRoll = Math.random();
     if (woodlandRoll < 0.2) return 'autumn_forest';
@@ -503,8 +501,8 @@
           else if (ty < s + 3) state.world[ty][tx] = BLOCK.SAND;
           else if (ty < upperStart - 1) state.world[ty][tx] = BLOCK.SANDSTONE;
           else state.world[ty][tx] = BLOCK.STONE;
-        } else if (biome === 'mountains') {
-          state.world[ty][tx] = BLOCK.STONE;
+        } else if (biome === 'mountains' || biome === 'snowy_peaks') {
+          state.world[ty][tx] = biome === 'snowy_peaks' && ty === s ? BLOCK.SNOW : BLOCK.STONE;
         } else if (ty === s) {
           state.world[ty][tx] = BLOCK.GRASS;
         } else if (ty < s + 4) {
@@ -1794,7 +1792,7 @@
       const surfaceBlock = getBlock(state, tx, s);
       if (surfaceBlock === BLOCK.WATER || surfaceBlock === BLOCK.LAVA) continue;
       if (biome === 'mountains') setBlock(state, tx, s, BLOCK.STONE);
-      else if (biome === 'snow_plains') setBlock(state, tx, s, BLOCK.SNOW);
+      else if (biome === 'snow_plains' || biome === 'snowy_peaks') setBlock(state, tx, s, BLOCK.SNOW);
       else if (biome === 'desert') setBlock(state, tx, s, BLOCK.SAND);
       else if (biome === 'volcano') setBlock(state, tx, s, BLOCK.BLACKSTONE);
       else if (biome === 'sequoia_forest' && Math.random() < 0.34) setBlock(state, tx, s, BLOCK.MOSS);
@@ -2004,7 +2002,7 @@
     for (let tx = 4; tx < WORLD_W - 4; tx += 1) {
       const biome = state.biomeAt[tx];
       if (Game.natureBiomes?.BIOMES.includes(biome) || biome === 'autumn_forest' || biome === 'cherry_forest' || state.worldMeta.worldType === 'seasons') continue;
-      if (biome === 'lake' || biome === 'mountains' || biome === 'volcano' || biome === 'desert' || surfaceFluidColumns.has(tx)) continue;
+      if (biome === 'lake' || biome === 'mountains' || biome === 'snowy_peaks' || biome === 'volcano' || biome === 'desert' || surfaceFluidColumns.has(tx)) continue;
       const treeChance = biome === 'forest' ? 0.22 : biome === 'snow_plains' ? 0.045 : 0.01;
       if (Math.random() >= treeChance) continue;
       const s = state.surfaceAt[tx];
@@ -2476,7 +2474,11 @@
       placeVillageChest(state, workX - 1, baseY - 1, village.id);
       setBlock(state, workX, baseY - 1, BLOCK.LADDER);
       setBlock(state, workX + 1, baseY - 1, BLOCK.COAL_ORE);
-      if (Math.random() < 0.45) setBlock(state, workX + 2, baseY - 1, BLOCK.GOLD_ORE);
+      state.blockLayers[`${workX + 1},${baseY - 1}`] = 2;
+      if (Math.random() < 0.45) {
+        setBlock(state, workX + 2, baseY - 1, BLOCK.GOLD_ORE);
+        state.blockLayers[`${workX + 2},${baseY - 1}`] = 2;
+      }
     } else if (house.profession === 'merchant') {
       placeVillageChest(state, workX - 1, baseY - 1, village.id);
       setBlock(state, workX, baseY - 1, village.type === 'desert_village' ? BLOCK.SANDSTONE : BLOCK.PLANK);
@@ -2538,7 +2540,8 @@
       || (village.towers || []).some(t => x >= t.x - 2 && x <= t.x + 2 && y >= t.groundY - 10 && y <= t.groundY));
     state.blockLayers ||= {};
     for (const village of villages) for (const house of village.houses || []) {
-      if (house.workyardLayersVersion === 1) continue;
+      const fixOrePiles = house.profession === 'miner' && house.workyardOreLayersVersion !== 1;
+      if (house.workyardLayersVersion === 1 && !fixOrePiles) continue;
       const node = nodes.get(house.workNodeId);
       if (!node || !Number.isFinite(house.x) || !Number.isFinite(house.groundY)) continue;
       const side = Math.sign(node.x - house.x);
@@ -2556,9 +2559,14 @@
       }
       for (const [dx, id] of piles) {
         const tx = x + dx;
-        if (!inBuilding(tx, y) && getBlock(state, tx, y, null) === id) state.blockLayers[`${tx},${y}`] = 2;
+        // Ore piles are decoration even where their workyard overlaps a tower.
+        // Limit the repair to the two recorded pile positions, not nearby ore.
+        const inside = inBuilding(tx, y);
+        const needsRepair = inside ? fixOrePiles : house.workyardLayersVersion !== 1;
+        if (needsRepair && getBlock(state, tx, y, null) === id) state.blockLayers[`${tx},${y}`] = 2;
       }
       house.workyardLayersVersion = 1;
+      if (house.profession === 'miner') house.workyardOreLayersVersion = 1;
     }
   }
 
@@ -2688,7 +2696,7 @@
     const desiredCount = type === 'mountain_village' ? Math.floor(rand(6, 9)) : type === 'desert_village' ? Math.floor(rand(7, 10)) : type === 'winter_village' ? Math.floor(rand(7, 10)) : Math.floor(rand(8, 11));
     const spacing = type === 'mountain_village' ? 16 : type === 'desert_village' ? 16 : type === 'winter_village' ? 16 : 15;
     const minCount = type === 'mountain_village' ? 4 : type === 'desert_village' ? 5 : type === 'winter_village' ? 5 : 6;
-    const maxCount = Math.max(minCount, Math.floor((segmentWidth - 32) / spacing) + 1);
+    const maxCount = Math.max(minCount, Math.floor((segmentWidth - (type === 'mountain_village' ? 62 : 32)) / spacing) + 1);
     const houseCount = Math.max(minCount, Math.min(desiredCount, maxCount));
     const totalWidth = (houseCount - 1) * spacing;
     // Reserve the village and its field together, including at world edges.
@@ -2699,6 +2707,7 @@
       const center = candidate + Math.floor(totalWidth / 2);
       if (center < segment.start || center > segment.end) continue;
       const x0 = candidate - 20, x1 = candidate + totalWidth + 42;
+      if (type === 'mountain_village' && (x0 < segment.start || x1 > segment.end)) continue;
       if (state.humanSettlements.villages.some(v => x0 <= v.field.x + v.field.width + 1 && x1 >= v.bounds.x0)) continue;
       candidates.push(candidate);
     }
@@ -2750,11 +2759,14 @@
     prepareVillageGround(state, fieldX - 1, fieldX + fieldWidth, groundY, type);
     for (let x = fieldX - 1; x <= fieldX + fieldWidth; x++) {
       // This plot belongs to the new settlement, even if the old terrain was a lake.
-      state.biomeAt[x] = 'field';
+      state.biomeAt[x] = type === 'mountain_village' ? 'mountains' : 'field';
       for (let y = 0; y < groundY; y++) setBlock(state,x,y,BLOCK.AIR);
     }
     const channel = type === 'winter_village' ? BLOCK.SNOW : type === 'desert_village' ? BLOCK.AIR : BLOCK.WATER;
-    if (Game.farming.createField(state,fieldX,groundY,fieldWidth,channel)) village.field = {x:fieldX,y:groundY,width:fieldWidth};
+    if (Game.farming.createField(state,fieldX,groundY,fieldWidth,channel)) {
+      village.field = {x:fieldX,y:groundY,width:fieldWidth};
+      if (type === 'mountain_village') for (let x=fieldX;x<fieldX+fieldWidth;x++) state.biomeAt[x]='mountains';
+    }
     state.humanSettlements.villages.push(village);
   }
 
@@ -2762,7 +2774,7 @@
     state.humanSettlements = { villages: [], nodes: [], edges: [] };
     const plains = [...findBiomeSegments(state, 'plains'), ...findBiomeSegments(state, 'field')].filter((segment) => segment.end - segment.start >= 120);
     const snowPlains = findBiomeSegments(state, 'snow_plains').filter((segment) => segment.end - segment.start >= 96);
-    const mountains = findBiomeSegments(state, 'mountains').filter((segment) => segment.end - segment.start >= 72);
+    const mountains = Game.mountains.valleys(state);
     const deserts = findBiomeSegments(state, 'desert').filter((segment) => segment.end - segment.start >= 72);
     let index = 0;
     plains.sort((a, b) => (b.end - b.start) - (a.end - a.start));
@@ -3405,6 +3417,7 @@
     const basins = [];
     const surfaceFluidColumns = new Set();
     applySingleBiomeSurface(state, biome);
+    Game.mountains.shape(state);
     smoothSurface(state, 1);
     if (biome === 'plains' || biome === 'desert' || biome === 'snow_plains') flattenPlains(state);
     if (biome === 'plains' || biome === 'desert' || biome === 'snow_plains') addPlainMicroRelief(state);
@@ -3846,7 +3859,9 @@
     ensureDesertSegment(state);
     ensureVolcanoSegment(state);
     ensureSequoiaSegment(state);
+    Game.mountains.shape(state, true);
     Game.natureBiomes?.ensureBands(state);
+    state.cavesMountains.baseBiomes = state.biomeAt.slice();
     smoothSurface(state, 1);
     flattenPlains(state);
     addPlainMicroRelief(state);
@@ -6279,6 +6294,7 @@
       Game.farming.refreshFieldGround(state);
       Game.seasons.decorate(state);
       Game.natureBiomes?.decorate(state);
+      Game.biomeCaves.generate(state);
       Game.wildlife?.initialize(state);
       if (state.worldMeta.worldType === 'seasons') Game.seasons.initialize(state);
       retrofitVillageBackWalls(state);

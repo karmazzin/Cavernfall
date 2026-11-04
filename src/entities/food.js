@@ -1,7 +1,7 @@
 (() => {
   const Game = window.MC2D;
   const { aabb } = Game.math;
-  const { addToInventory } = Game.inventory;
+  const { addItemToSlots, getStorageSlots } = Game.inventory;
   const { BLOCK } = Game.blocks;
   const { ITEM } = Game.items;
   const { getBlock } = Game.world;
@@ -27,6 +27,9 @@
         continue;
       }
 
+      if (Game.caveFeatures?.falling(state, food, dt)) continue;
+      if (Game.caveFeatures?.wash(state, food)) continue;
+
       const centerX = Math.floor((food.x + food.w * 0.5) / Game.constants.TILE);
       const centerY = Math.floor((food.y + food.h * 0.5) / Game.constants.TILE);
       if (food.itemId === ITEM.FLOUR && getBlock(state, centerX, centerY) === BLOCK.WATER) {
@@ -37,7 +40,10 @@
       }
 
       if ((food.pickupDelay || 0) <= 0 && aabb(food.x, food.y, food.w, food.h, state.player.x, state.player.y, state.player.w, state.player.h)) {
-        if (addToInventory(state, food.itemId, food.amount, food.durability ?? null)) {
+        const amount = food.amount;
+        food.amount = addItemToSlots(getStorageSlots(state), food.itemId, amount, food.durability ?? null);
+        if (food.amount < amount) Game.christmas?.observeItem(state, food.itemId);
+        if (food.amount === 0) {
           if (Game.achievementsSystem) Game.achievementsSystem.updateAchievements(state, 999);
           state.foods.splice(i, 1);
         }

@@ -85,3 +85,24 @@ test('stone, ore, sandstone and winter timber piles are all passable after migra
   for(const [dx,id]of piles){assert.equal(G.world.getBlock(s,25+dx,29),id);assert.equal(G.layers.at(s,25+dx,29),2);}
  }
 });
+test('ore piles overlapping tower bounds migrate even in already upgraded workyards, only once',()=>{
+ const {G}=game(),B=G.blocks.BLOCK,s=G.state.createGameState({id:'tower-ore'});
+ const h={x:15,x0:10,x1:20,groundY:30,height:5,profession:'miner',workNodeId:'yard',workyardLayersVersion:1,backWallsVersion:1};
+ s.humanSettlements.villages=[{type:'plains_village',houses:[h],towers:[{x:28,groundY:30}]}];
+ s.humanSettlements.nodes=[{id:'yard',x:24,y:29}];
+ for(const [x,id]of [[26,B.COAL_ORE],[27,B.GOLD_ORE],[28,B.STONE],[30,B.COAL_ORE]])G.world.setBlock(s,x,29,id);
+ G.generation.retrofitVillageWorkyards(s);
+ for(const x of [26,27])assert.equal(G.layers.at(s,x,29),2);
+ for(const x of [28,30])assert.equal(G.layers.at(s,x,29),1);
+ G.world.setBlock(s,26,29,B.AIR);G.world.setBlock(s,26,29,B.COAL_ORE,1);
+ assert.equal(G.saveSystem.saveWorld(s),true);
+ const loaded=G.saveSystem.loadWorld('tower-ore');assert.equal(G.layers.at(loaded,26,29),1);assert.equal(G.layers.at(loaded,27,29),2);
+});
+test('tower ore repair preserves player replacements in workyards already fixed outside buildings',()=>{
+ const {G}=game(),B=G.blocks.BLOCK,s=G.state.createGameState();
+ s.humanSettlements.villages=[{type:'plains_village',houses:[{x:15,x0:10,x1:20,groundY:30,height:5,profession:'miner',workNodeId:'yard',workyardLayersVersion:1}],towers:[{x:29,groundY:30}]}];
+ s.humanSettlements.nodes=[{id:'yard',x:24,y:29}];
+ G.world.setBlock(s,26,29,B.COAL_ORE,1);G.world.setBlock(s,27,29,B.GOLD_ORE,1);
+ G.generation.retrofitVillageWorkyards(s);
+ assert.equal(G.layers.at(s,26,29),1);assert.equal(G.layers.at(s,27,29),2);
+});

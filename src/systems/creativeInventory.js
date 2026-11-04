@@ -18,7 +18,7 @@
   function getCreativeEntries() {
     const entries = [];
     for (const blockId of Object.values(BLOCK)) {
-      if (blockId === BLOCK.AIR || blockId === BLOCK.BEDROCK || SEASONAL_BLOCKS.has(blockId)) continue;
+      if (blockId === BLOCK.STALAGMITE || blockId === BLOCK.AIR || blockId === BLOCK.BEDROCK || SEASONAL_BLOCKS.has(blockId)) continue;
       const def = getItemDefinition(blockId);
       if (!def) continue;
       entries.push(createItemStack(blockId, def.stackLimit > 1 ? def.stackLimit : 1));

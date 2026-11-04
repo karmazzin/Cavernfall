@@ -146,6 +146,7 @@
   }
 
   function drawBlock(ctx, id, x, y, time = 0, growth = 0) {
+    if (Game.caveRenderer?.drawBlock(ctx, id, x, y)) return;
     if (Game.christmasRenderer?.drawBlock(ctx, id, x, y, time)) return;
     if (id === BLOCK.SCARECROW_HEAD) {
       ctx.fillStyle = '#c99b51'; ctx.fillRect(x+3,y+4,10,11);

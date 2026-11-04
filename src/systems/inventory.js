@@ -4,6 +4,7 @@
   const { getItemDefinition, isPlaceableItem, getPlacedBlockId, isTool, getMaxDurability, getFoodRestore } = Game.items;
 
   function createSlot(id = null, count = 0, durability = null) {
+    if (id === Game.blocks.BLOCK.STALAGMITE) id = Game.blocks.BLOCK.STALACTITE;
     return { id, count, durability };
   }
 
@@ -13,6 +14,7 @@
 
   function normalizeSlot(slot) {
     if (!slot) return createSlot();
+    if (slot.id === Game.blocks.BLOCK.STALAGMITE) slot.id = Game.blocks.BLOCK.STALACTITE;
     if (slot.id == null || slot.count <= 0) {
       slot.id = null;
       slot.count = 0;
