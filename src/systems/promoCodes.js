@@ -9,6 +9,8 @@
   const configMessage = 'Этот промокод пока недоступен.';
   let creationQueue = Promise.resolve();
 
+  const isLocalFile = () => window.location?.protocol === 'file:';
+
   function normalize(input) { return String(input ?? '').trim().toUpperCase(); }
 
   function readHistory() {
@@ -37,6 +39,7 @@
     if (!definition) return { error: 'Такого промокода нет.' };
     if (typeof definition.id !== 'string' || !definition.id || typeof definition.singleUse !== 'boolean'
       || !validEffect(definition.effect)) return { error: configMessage };
+    if (isLocalFile()) return { definition };
     // Used takes precedence even if a previously redeemed code has since expired.
     if (definition.singleUse) {
       try {
@@ -54,13 +57,13 @@
 
   function snapshot(definition) {
     if (!definition) return null;
-    return { id: definition.id, singleUse: definition.singleUse, effect: JSON.parse(JSON.stringify(definition.effect)) };
+    return { id: definition.id, singleUse: definition.singleUse && !isLocalFile(), effect: JSON.parse(JSON.stringify(definition.effect)) };
   }
 
   // Called only for durably saved worlds, and before their deletion.
   // A failed history write can be recovered from that world's saved metadata.
   function remember(promo) {
-    if (!promo?.singleUse) return true;
+    if (isLocalFile() || !promo?.singleUse) return true;
     try {
       const ids = readHistory();
       if (!ids.includes(promo.id)) {
@@ -123,7 +126,7 @@
     const run = async () => {
       await Game.worldStorage.ready;
       await Game.worldStorage.refresh?.();
-      if (!(typeof navigator !== 'undefined' && navigator.locks?.request) && validate(input).definition?.singleUse) {
+      if (!isLocalFile() && !(typeof navigator !== 'undefined' && navigator.locks?.request) && validate(input).definition?.singleUse) {
         throw new Error('Этот браузер не поддерживает безопасную активацию одноразовых промокодов. Откройте игру в обновлённом браузере через HTTPS или localhost.');
       }
       return work();

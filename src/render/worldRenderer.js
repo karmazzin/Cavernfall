@@ -233,6 +233,17 @@
       }
       return;
     }
+    if (Game.blocks.FLOWERS.has(id)) {
+      ctx.fillStyle='#467a3b'; ctx.fillRect(x+7,y+7,1,9);
+      ctx.fillStyle='#74a34c'; ctx.fillRect(x+4,y+10,3,2); ctx.fillRect(x+8,y+12,3,2);
+      const poppy=id===BLOCK.POPPY, blue=id===BLOCK.CORNFLOWER;
+      ctx.fillStyle=poppy?'#ec534c':blue?'#789af1':'#fff5d7';
+      ctx.fillRect(x+4,y+4,7,3); ctx.fillRect(x+6,y+2,3,7);
+      ctx.fillStyle=poppy?'#ff8570':blue?'#aabafa':'#ffffff';
+      ctx.fillRect(x+4,y+4,2,2); ctx.fillRect(x+6,y+2,2,2);
+      ctx.fillStyle=poppy?'#553b36':blue?'#5261aa':'#e6b941'; ctx.fillRect(x+6,y+4,3,3);
+      return;
+    }
     if (id === BLOCK.LEAF_LITTER || id === BLOCK.PINK_FLOWERS) {
       const colors = id === BLOCK.LEAF_LITTER ? ['#d8792b','#f4b343','#a95028'] : ['#ed95be','#ffd1e4','#d972a1'];
       for (let i = 0; i < 5; i++) {
@@ -266,6 +277,7 @@
       id !== BLOCK.SMALL_FLY_AGARIC &&
       id !== BLOCK.SMALL_GLOW_MUSHROOM &&
       id !== BLOCK.TORCH &&
+      id !== BLOCK.GOLDEN_FLOWER &&
       id !== BLOCK.CACTUS &&
       id !== BLOCK.DRY_BUSH &&
       id !== BLOCK.PINK_CORAL &&
@@ -379,19 +391,27 @@
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 2.5, y + 2.5, TILE - 5, TILE - 5);
     } else if (id === BLOCK.GOLDEN_FLOWER) {
-      ctx.fillStyle = '#4d8a39';
-      ctx.fillRect(x + 7, y + 7, 2, 8);
-      ctx.fillStyle = '#f7d95a';
-      ctx.beginPath();
-      ctx.arc(x + 8, y + 6, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fff2a0';
-      ctx.fillRect(x + 7, y + 5, 2, 2);
-      ctx.fillStyle = '#d5a92a';
-      ctx.fillRect(x + 3, y + 5, 2, 2);
-      ctx.fillRect(x + 11, y + 5, 2, 2);
-      ctx.fillRect(x + 5, y + 2, 2, 2);
-      ctx.fillRect(x + 9, y + 2, 2, 2);
+      ctx.fillStyle = '#56763a';
+      ctx.fillRect(x + 7, y + 8, 1, 8);
+      ctx.fillStyle = '#a6a34c';
+      ctx.fillRect(x + 4, y + 11, 3, 2);
+      ctx.fillRect(x + 8, y + 13, 3, 2);
+      ctx.fillStyle = '#ae741d';
+      ctx.fillRect(x + 6, y + 1, 3, 9);
+      ctx.fillRect(x + 3, y + 4, 9, 3);
+      ctx.fillStyle = '#edb832';
+      ctx.fillRect(x + 6, y + 1, 3, 3);
+      ctx.fillRect(x + 3, y + 4, 3, 3);
+      ctx.fillRect(x + 9, y + 4, 3, 3);
+      ctx.fillRect(x + 6, y + 7, 3, 2);
+      ctx.fillStyle = '#ffe383';
+      ctx.fillRect(x + 6, y + 1, 2, 1);
+      ctx.fillRect(x + 3, y + 4, 2, 1);
+      ctx.fillRect(x + 10, y + 4, 1, 2);
+      ctx.fillStyle = '#c58a24';
+      ctx.fillRect(x + 6, y + 4, 3, 3);
+      ctx.fillStyle = '#fff2ba';
+      ctx.fillRect(x + 7, y + 5, 1, 1);
     } else if (id === BLOCK.GOLDEN_GARDEN_SHELL) {
       ctx.fillStyle = '#7fc3c6';
       ctx.fillRect(x, y, TILE, TILE);

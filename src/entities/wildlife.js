@@ -143,6 +143,7 @@
   }
   function update(state, dt) {
     initialize(state);
+    Game.ambientNature?.prepare(state, dt);
     let threat = threats.get(state);
     if (threat && (threat.dimension !== state.activeDimension || threat.attacker.tamed || threat.attacker.hp <= 0 && threat.settlementId == null)) {
       threats.delete(state); threat = null;
@@ -159,6 +160,7 @@
       normalizeHealth(e);
       if (e.hp <= 0) continue;
       e.age = (e.age || 0) + dt; e.attackCd = Math.max(0, (e.attackCd || 0) - dt); e.frightCd = Math.max(0, (e.frightCd || 0) - dt);
+      if (Game.ambientNature?.updateEntity(state,e,dt)) continue;
       if (e.kind === 'firefly' || e.kind === 'spirit') {
         if (e.kind === 'spirit' && !isNight(state)) continue;
         const light = e.kind === 'spirit' && nearbyFireflies.find(f => distance(f,e) < 160);
@@ -247,6 +249,7 @@
     for (const e of state.wildlife || []) {
       if (e.hp <= 0 || e.kind === 'spirit' && !isNight(state)) continue;
       const x = Math.round(e.x - (camera.x || 0)), y = Math.round(e.y - (camera.y || 0));
+      if (Game.ambientNature?.drawEntity(ctx,state,e,camera)) continue;
       ctx.save();
       if (e.kind === 'firefly') {
         ctx.globalAlpha = .7 + Math.sin(e.age * 5) * .25;

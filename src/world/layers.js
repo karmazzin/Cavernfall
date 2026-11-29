@@ -19,7 +19,13 @@
   }
   function place(state, x, y, id, layer) {
     if (!valid(x, y) || ![1, 2, 3].includes(layer)) return false;
-    if (state.world[y][x] !== B.AIR) return false;
+    if (id === B.DOOR) {
+      if (!Game.doorSystem.canPlaceDoor(state, x, y, layer)) return false;
+      Game.doorSystem.placeDoor(state, x, y, { layer });
+      return true;
+    }
+    const target = state.world[y][x];
+    if (target !== B.AIR && target !== B.WATER && target !== B.LAVA) return false;
     id = Game.caveFeatures.placementId(state, x, y, id, layer);
     if (id == null) return false;
     Game.world.setBlock(state, x, y, id, layer);

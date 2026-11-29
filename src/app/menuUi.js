@@ -54,6 +54,7 @@
           ${Game.christmas?.isAvailable() ? '<button class="menu-btn menu-btn-christmas" data-menu-action="open-christmas">Рождественский режим</button>' : ''}
           ${Game.horror.isAvailable() ? '<button class="menu-btn menu-btn-horror" data-menu-action="open-horror">Играть в страшном режиме</button>' : ''}
           <button class="menu-btn" data-menu-action="open-load">Загрузить Сохраненные Миры</button>
+          <button class="menu-btn" data-menu-action="open-encyclopedia">Энциклопедия</button>
           ${mobileClient ? '' : '<button class="menu-btn" data-menu-action="open-assistant">Спросить у чат-бота</button>'}
           <a class="menu-btn menu-link-btn" href="https://karmazzin.github.io/cub-dep/">Cub dep</a>
         </div>
@@ -205,6 +206,14 @@
       let content = renderMain();
       if (app.screen === 'new-world') content = renderNewWorld(app);
       if (app.screen === 'load-worlds') content = renderLoad(app);
+      if (app.screen === 'encyclopedia') content = `
+        <div class="menu-card encyclopedia-card">
+          <header class="encyclopedia-header">
+            <h1 class="menu-panel-title">Энциклопедия</h1>
+            <button class="menu-btn" data-menu-action="back-main">В главное меню</button>
+          </header>
+          <article class="encyclopedia-content" aria-label="Спецификация Cavernfall" tabindex="0">${Game.encyclopedia.html}</article>
+        </div>`;
       root.innerHTML = `<div class="menu-shell">${content}</div>`;
     }
 

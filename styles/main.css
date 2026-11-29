@@ -38,6 +38,47 @@ body {
   display: none;
 }
 
+.menu-card.encyclopedia-card {
+  width: min(100%, 960px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.encyclopedia-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid #ffffff30;
+}
+
+.encyclopedia-header .menu-panel-title { margin: 0; }
+.encyclopedia-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px clamp(16px, 4vw, 36px) 32px;
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.encyclopedia-content h2, .encyclopedia-content h3, .encyclopedia-content h4 { line-height: 1.3; margin-top: 1.6em; scroll-margin-top: 16px; }
+.encyclopedia-content a { color: #f4cd8e; text-underline-offset: 3px; }
+.encyclopedia-toc { display: grid; gap: 8px; padding: 16px 0; border-bottom: 1px solid #ffffff30; }
+.encyclopedia-table { max-width: 100%; overflow-x: auto; }
+.encyclopedia-content table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.encyclopedia-content th, .encyclopedia-content td { border: 1px solid #ffffff30; padding: 10px; text-align: left; vertical-align: top; min-width: 120px; }
+.encyclopedia-content th { background: #ffffff0d; }
+.encyclopedia-content code { color: #f4cd8e; font-size: 0.9em; }
+.encyclopedia-detail { margin-top: 40px; border-top: 1px solid #ffffff30; scroll-margin-top: 16px; }
+.encyclopedia-content :focus-visible, .encyclopedia-header button:focus-visible { outline: 2px solid #f4cd8e; outline-offset: 4px; }
+
 .menu-shell {
   width: min(100%, 1040px);
   display: flex;
@@ -285,6 +326,9 @@ body {
 }
 
 .assistant-quick {
+  max-height: 28vh;
+  overflow-y: auto;
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -296,7 +340,8 @@ body {
 }
 
 .assistant-messages {
-  min-height: 240px;
+  min-height: 0;
+  flex: 1 1 210px;
   max-height: 420px;
   overflow: auto;
   padding: 10px;
@@ -570,7 +615,7 @@ body.menu-open .touch-controls {
   }
 
   .assistant-messages {
-    min-height: 210px;
+    min-height: 0;
   }
 
   .world-card {

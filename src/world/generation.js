@@ -136,7 +136,7 @@
   function climateForBiome(biome) {
     if (biome === 'conifer_forest') return CLIMATE.COLD;
     if (biome === 'jungle') return CLIMATE.WARM;
-    if (biome === 'swamp' || biome === 'mixed_forest') return CLIMATE.TEMPERATE;
+    if (biome === 'swamp' || biome === 'mixed_forest' || biome === 'mixed_deciduous_forest') return CLIMATE.TEMPERATE;
     if (biome === 'snowy_peaks' || biome === 'snow_plains') return CLIMATE.COLD;
     if (biome === 'mountains') return CLIMATE.TEMPERATE;
     if (biome === 'desert' || biome === 'volcano') return CLIMATE.WARM;
@@ -316,13 +316,17 @@
     }
   }
 
-  function generateBiomeBands(state) {
-    let x = 0;
-    let lastBiome = 'plains';
-    let lastClimate = CLIMATE.TEMPERATE;
+  function generateBiomeBands(state, start = 0) {
+    let x = start;
+    let lastBiome = state.biomeAt[start - 1] || 'plains';
+    let lastClimate = state.climateAt[start - 1] || CLIMATE.TEMPERATE;
     while (x < WORLD_W) {
-      const climate = chooseClimate(lastClimate);
-      const biome = chooseBiomeForClimate(climate, lastBiome);
+      let climate = chooseClimate(lastClimate);
+      let biome = chooseBiomeForClimate(climate, lastBiome);
+      if (start > 0 && biome === lastBiome) {
+        biome = climate === CLIMATE.COLD ? 'conifer_forest' : lastBiome === 'forest' ? 'plains' : 'forest';
+        climate = climateForBiome(biome);
+      }
 
       let segLen = Math.floor(rand(90, 170));
       if (biome === 'mountains') segLen = Math.floor(rand(104, 164));
@@ -1835,6 +1839,8 @@
       const tx = Math.floor(rand(8, WORLD_W - 9));
       const biome = state.biomeAt[tx];
       if (biome === 'volcano' || blockedColumns.has(tx) || blockedColumns.has(tx - 1) || blockedColumns.has(tx + 1)) continue;
+      // A surface entrance must not cut away a permanent snowy summit.
+      if (state.biomeAt.slice(tx - 4, tx + 5).includes('snowy_peaks')) continue;
       const surfaceY = state.surfaceAt[tx];
       let caveY = -1;
       for (let ty = surfaceY + 5; ty <= Math.min(UPPER_CAVE_END, surfaceY + 22); ty += 1) {
@@ -2003,7 +2009,8 @@
       const biome = state.biomeAt[tx];
       if (Game.natureBiomes?.BIOMES.includes(biome) || biome === 'autumn_forest' || biome === 'cherry_forest' || state.worldMeta.worldType === 'seasons') continue;
       if (biome === 'lake' || biome === 'mountains' || biome === 'snowy_peaks' || biome === 'volcano' || biome === 'desert' || surfaceFluidColumns.has(tx)) continue;
-      const treeChance = biome === 'forest' ? 0.22 : biome === 'snow_plains' ? 0.045 : 0.01;
+      const vegetation = Game.biomeTransitions?.vegetation(state,tx) || biome;
+      const treeChance = vegetation === 'forest' ? 0.22 : vegetation === 'snow_plains' ? 0.045 : 0.01;
       if (Math.random() >= treeChance) continue;
       const s = state.surfaceAt[tx];
       const surfaceBlock = getBlock(state, tx, s);
@@ -3865,6 +3872,7 @@
     smoothSurface(state, 1);
     flattenPlains(state);
     addPlainMicroRelief(state);
+    Game.biomeTransitions?.smooth(state);
 
     const volcanoSegments = [];
     let x = 0;
@@ -6284,6 +6292,7 @@
   }
 
   Game.generation = {
+    generateBiomeBands,
     generateWorld(state) {
       state._newLayerWorld = true;
       if (Game.christmas?.isWorld(state)) { Game.christmasWorld.generate(state); return; }
@@ -6294,6 +6303,8 @@
       Game.farming.refreshFieldGround(state);
       Game.seasons.decorate(state);
       Game.natureBiomes?.decorate(state);
+      Game.biomeTransitions?.decorate(state);
+      Game.ambientNature?.decorate(state);
       Game.biomeCaves.generate(state);
       Game.wildlife?.initialize(state);
       if (state.worldMeta.worldType === 'seasons') Game.seasons.initialize(state);

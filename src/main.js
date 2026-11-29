@@ -633,6 +633,7 @@
         assistantUi.reset();
       }
       if (action === 'back-main') app.screen = 'menu';
+      if (action === 'open-encyclopedia') app.screen = 'encyclopedia';
       if (action === 'create-world') {
         app.showAssistant = false;
         return startNewWorld(app.newWorld);

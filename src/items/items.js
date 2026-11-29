@@ -4,6 +4,7 @@
   const { BLOCK, PLACEABLE } = Game.blocks;
 
   const ITEM = {
+    BUCKET: 'bucket',
     STICK: 'stick',
     TASTY_STICK: 'tasty_stick',
     BERRIES: 'berries',
@@ -233,6 +234,7 @@
   };
 
   const ITEM_DEFS = {
+    [ITEM.BUCKET]: { id: ITEM.BUCKET, label: 'Ведро', kind: 'bucket', stackLimit: 16, liquidBlock: null },
     [ITEM.SPAWN_EGG_TIGER]: { id: ITEM.SPAWN_EGG_TIGER, label: 'Яйцо призыва тигра', kind: 'spawn_egg', stackLimit: STACK_LIMIT, spawnEggColors: ['#d69239', '#322a25'] },
     [ITEM.SPAWN_EGG_WOLF]: { id: ITEM.SPAWN_EGG_WOLF, label: 'Яйцо призыва волка', kind: 'spawn_egg', stackLimit: STACK_LIMIT, spawnEggColors: ['#9babb7', '#505b68'] },
     [ITEM.SPAWN_EGG_FOX]: { id: ITEM.SPAWN_EGG_FOX, label: 'Яйцо призыва лисы', kind: 'spawn_egg', stackLimit: STACK_LIMIT, spawnEggColors: ['#d77b38', '#f4e5cc'] },
@@ -724,6 +726,11 @@
   }
 
   function getItemDefinition(itemId) {
+    if (itemId === BLOCK.WATER || itemId === BLOCK.LAVA) {
+      return { id: itemId, label: itemId === BLOCK.WATER ? 'Ведро воды' : 'Ведро лавы',
+        kind: 'bucket', stackLimit: 1, liquidBlock: itemId,
+        liquidColor: itemId === BLOCK.WATER ? '#398bea' : '#ff8b26' };
+    }
     if (isBlockItem(itemId)) {
       return {
         id: itemId,

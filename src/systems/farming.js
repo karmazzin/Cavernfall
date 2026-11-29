@@ -22,7 +22,7 @@
   const isPlant = id => isCrop(id) || SAPLINGS.has(id) || id === B.BERRY_BUSH;
   const isGrass = id => id === B.GRASS || id === B.AUTUMN_GRASS;
   const isSoil = id => isGrass(id) || id === B.DIRT;
-  const blocksGrassLight = id => id !== B.AIR && id !== B.PINK_FLOWERS && id !== B.CHERRY_LEAF;
+  const blocksGrassLight = id => id !== B.AIR && !Game.blocks.FLOWERS.has(id) && id !== B.PINK_FLOWERS && id !== B.CHERRY_LEAF;
   const data = state => state.farming || (state.farming = { plants: {}, covered: {} });
   const freeItems = state => ['creative','infinite_inventory'].includes(state.worldMeta?.mode);
 
@@ -152,6 +152,7 @@
   }
   function getDrop(state,x,y,roll=Math.random()) {
     const id=getBlock(state,x,y);
+    if(Game.blocks.FLOWERS.has(id)) return {id,count:1};
     if(id===B.PUMPKIN) return {id:I.PUMPKIN_FRUIT,count:1};
     if(id===B.BERRY_BUSH) return {id,count:1};
     if(isGrass(id)) return {id:B.DIRT,count:1};

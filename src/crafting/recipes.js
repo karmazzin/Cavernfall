@@ -4,6 +4,7 @@
   const { ITEM } = Game.items;
 
   const RECIPES = [
+    { name: 'Ведро', pattern: [[ITEM.IRON_INGOT, null, ITEM.IRON_INGOT], [null, ITEM.IRON_INGOT, null]], result: { id: ITEM.BUCKET, count: 1 } },
     { name: 'Вкусная палка', pattern: [[ITEM.STICK, ITEM.RAW_MUTTON]], result: { id: ITEM.TASTY_STICK, count: 1 } },
     { name: 'Тыквенные семена', pattern: [[ITEM.PUMPKIN_FRUIT]], result: { id: ITEM.PUMPKIN_SEEDS, count: 6 } },
     { name: 'Стеклянная банка', pattern: [[ITEM.GLASS, null, ITEM.GLASS], [null, ITEM.GLASS, null]], result: { id: ITEM.GLASS_JAR, count: 1 } },

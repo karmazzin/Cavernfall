@@ -37,13 +37,30 @@
     return doors[doorKey(tx, ty)] || null;
   }
 
+  function canPlaceDoor(state, tx, baseY, layer = 1) {
+    const { WORLD_W, WORLD_H, TILE } = Game.constants;
+    if (tx < 0 || tx >= WORLD_W || baseY < 1 || baseY + 1 >= WORLD_H) return false;
+    for (const ty of [baseY, baseY - 1]) {
+      // All layers share a cell: never overwrite a block on another layer.
+      const id = state.world[ty][tx];
+      if (id !== BLOCK.AIR && id !== BLOCK.WATER && id !== BLOCK.LAVA) return false;
+      if (id !== BLOCK.AIR && Game.layers.at(state, tx, ty) !== layer) return false;
+    }
+    const support = getBlock(state, tx, baseY + 1, layer);
+    if (!Game.world.blockSolid(support) || support === BLOCK.DOOR) return false;
+    return layer !== (state.player.layer || 1) || !Game.math.aabb(
+      tx * TILE, (baseY - 1) * TILE, TILE, TILE * 2,
+      state.player.x, state.player.y, state.player.w, state.player.h
+    );
+  }
+
   function placeDoor(state, tx, baseY, options = {}) {
-    const { ownerSettlementId = null, tower = false, open = true, height = 2 } = options;
+    const { ownerSettlementId = null, tower = false, open = false, height = 2, layer = state._interactionLayer || 1 } = options;
     const doors = ensureDoorMap(state);
     const parts = Math.max(1, height | 0);
     for (let i = 0; i < parts; i += 1) {
       const ty = baseY - i;
-      setBlock(state, tx, ty, BLOCK.DOOR);
+      setBlock(state, tx, ty, BLOCK.DOOR, layer);
       doors[doorKey(tx, ty)] = {
         open: !!open,
         ownerSettlementId,
@@ -81,11 +98,48 @@
     if (!base) return null;
     const root = doors[doorKey(base.tx, base.ty)] || null;
     if (!root) return null;
+    // Clear metadata before blocks to keep block-change callbacks from detaching twice.
+    const layer = Game.layers.at(state, base.tx, base.ty);
     for (let i = 0; i < (root.height || 1); i += 1) {
       delete doors[doorKey(base.tx, base.ty - i)];
-      if (getBlock(state, base.tx, base.ty - i) === BLOCK.DOOR) setBlock(state, base.tx, base.ty - i, BLOCK.AIR);
+    }
+    for (let i = 0; i < (root.height || 1); i += 1) {
+      if (getBlock(state, base.tx, base.ty - i, layer) === BLOCK.DOOR) setBlock(state, base.tx, base.ty - i, BLOCK.AIR, layer);
     }
     return root;
+  }
+
+  function onBlockChanged(state, tx, ty, previous, id, layer) {
+    if (previous === id) return;
+    const door = getDoorAt(state, tx, ty - 1);
+    if (!door || door.upper || Game.layers.at(state, tx, ty - 1) !== layer) return;
+    if (Game.world.blockSolid(id) && id !== BLOCK.DOOR) return;
+    if (!removeDoorAt(state, tx, ty - 1)) return;
+    const { TILE } = Game.constants;
+    state.foods.push({ x: tx * TILE + 3, y: (ty - 1) * TILE, w: 10, h: 10,
+      itemId: BLOCK.DOOR, amount: 1, t: 0, layer, pickupDelay: 0.4 });
+  }
+
+  function restoreDoors(state, saved) {
+    const doors = {};
+    state.doors = doors;
+    // Recover pre-fix saves too, including player-placed doors without metadata.
+    for (let y = state.world.length - 1; y >= 0; y -= 1) {
+      for (let x = 0; x < state.world[y].length; x += 1) {
+        if (state.world[y][x] !== BLOCK.DOOR || doors[doorKey(x, y)]) continue;
+        const data = saved?.[doorKey(x, y)] || {};
+        const upperData = saved?.[doorKey(x, y - 1)];
+        const paired = state.world[y - 1]?.[x] === BLOCK.DOOR
+          && Game.layers.at(state, x, y) === Game.layers.at(state, x, y - 1)
+          && data.height !== 1 && (!upperData || upperData.upper !== false || !upperData.height);
+        for (let i = 0; i < (paired ? 2 : 1); i += 1) {
+          doors[doorKey(x, y - i)] = { open: !!data.open,
+            ownerSettlementId: data.ownerSettlementId || null, tower: !!data.tower,
+            baseX: x, baseY: y, upper: i > 0, height: paired ? 2 : 1 };
+        }
+      }
+    }
+    return doors;
   }
 
   Game.doorSystem = {
@@ -94,9 +148,12 @@
     ensureDoorAt,
     resolveDoorBase,
     getDoorAt,
+    canPlaceDoor,
     placeDoor,
     setDoorOpen,
     toggleDoor,
     removeDoorAt,
+    onBlockChanged,
+    restoreDoors,
   };
 })();

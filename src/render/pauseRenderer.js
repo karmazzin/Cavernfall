@@ -451,8 +451,8 @@
         ctx.fillText('A / D — идти, F — полёт в creative', x, y + step);
         ctx.fillText('W / Пробел — прыгать / всплывать', x, y + step * 2);
         ctx.fillText('ЛКМ по миру — ломать, ставить, бить', x, y + step * 3);
-        ctx.fillText('1..9 — выбор слота хотбара', x, y + step * 4);
-        ctx.fillText('E — еда, Y — инвентарь, Esc — пауза', x, y + step * 5);
+        ctx.fillText('ПКМ — дверь, 1..9 — выбор слота', x, y + step * 4);
+        ctx.fillText('E — использовать / еда, Y — инвентарь, Esc — пауза', x, y + step * 5);
       }
     } else if (state.pause.showModePicker) {
       const labels = {
@@ -512,7 +512,7 @@
       ctx.font = `${compactHeight ? 13 : 15}px Arial`;
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
       ctx.fillText('Игровой помощник отвечает только по механикам этой игры.', layout.panel.x + 24, layout.panel.y + (compactHeight ? 76 : 88));
-      ctx.fillText('Если вопрос не про игру, он ответит: «Извините, я не знаю информацию.»', layout.panel.x + 24, layout.panel.y + (compactHeight ? 98 : 112));
+      ctx.fillText('Выбери готовый вопрос в подсказках помощника.', layout.panel.x + 24, layout.panel.y + (compactHeight ? 98 : 112));
     } else {
       if (state.pause.statusText) {
         ctx.fillStyle = '#8cff8c';

@@ -9,7 +9,7 @@ function game(limit=Infinity){
  return {G:c.window.MC2D,storage,context:c};
 }
 test('three generated worlds save and reload within a constrained storage quota',()=>{
- const {G}=game(900000);
+ const {G}=game(900000 * 2);
  for(const worldType of ['normal','seasons','infinite_village']){
   const s=G.state.createGameState({id:worldType,worldType});G.random.withSeed('size',()=>G.generation.generateWorld(s));
   s.player.x=123;assert.equal(G.saveSystem.saveWorld(s),true,worldType);assert.equal(G.saveSystem.loadWorld(worldType).player.x,123);
@@ -60,7 +60,7 @@ test('new backdrop initialization examines columns, never a whole grid of cells'
  G.layers.initialize(s);
  assert.ok(reads<=G.constants.WORLD_W*6,`read ${reads} cells`);
  assert.equal(s.backdrop.columns.length,G.constants.WORLD_W);
- assert.ok(JSON.stringify(s.backdrop).length<40000);
+ assert.ok(JSON.stringify(s.backdrop).length<G.constants.WORLD_W*24);
 });
 test('legacy fourth-layer grid is discarded on load and is never saved again',()=>{
  const {G,storage}=game(),s=G.state.createGameState({id:'old-backdrop'});

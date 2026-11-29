@@ -271,3 +271,19 @@ test('special horror eggs are hidden and unusable outside scary_26 and summon co
     assert.equal(s.horrorMobs.length, 1); assert.ok(Number.isFinite(s.horrorMobs[0].x));
   }
 });
+test('opening index as a local file bypasses expiry and redemption limits only for known configured codes', async () => {
+  const { G, c, storage } = load();
+  c.window.location = { protocol: 'file:' }; c.navigator = {};
+  const definition = code(G, { expiresAt: '2020-01-01T00:00:00+03:00' });
+  storage.set(G.promoCodes.historyKey, JSON.stringify(['test-prize']));
+  assert.equal(G.promoCodes.validate('TEST').definition.id, 'test-prize');
+  assert.equal(G.promoCodes.validate('scary_26', Date.parse('2026-11-05T12:00:00+03:00')).definition.id, 'scary_26');
+  assert.ok(G.promoCodes.validate('not-a-code').error);
+  assert.equal(G.promoCodes.snapshot(definition).singleUse, false);
+  storage.set(G.promoCodes.historyKey, 'broken');
+  assert.equal(G.promoCodes.remember({ id: 'test-prize', singleUse: true }), true);
+  assert.equal(await G.promoCodes.withCreationLock(() => G.promoCodes.validate('TEST').definition.id, 'TEST'), 'test-prize');
+  c.window.location = { protocol: 'https:', hostname: 'example.com' };
+  assert.ok(G.promoCodes.validate('TEST').error, 'website retains normal rules');
+  assert.ok(G.promoCodes.validate('scary_26', Date.parse('2026-11-05T12:00:00+03:00')).error);
+});

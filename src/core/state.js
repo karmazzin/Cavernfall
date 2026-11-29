@@ -321,6 +321,7 @@
   function applyDimensionState(state, bundle) {
     if (!bundle) return;
     for (const key of DIMENSION_KEYS) state[key] = bundle[key];
+    if (Game.doorSystem) Game.doorSystem.restoreDoors(state, state.doors);
     state.wildlife = Array.isArray(bundle.wildlife) ? bundle.wildlife : null;
     state.carvedPumpkins = bundle.carvedPumpkins && typeof bundle.carvedPumpkins === 'object' ? bundle.carvedPumpkins : {};
     if (Game.generation) {

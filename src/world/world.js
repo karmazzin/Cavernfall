@@ -7,7 +7,10 @@
     plains: 'Равнина',
     field: 'Поле',
     forest: 'Лес',
-    swamp: 'Болото', jungle: 'Джунгли', mixed_forest: 'Смешанный лес', conifer_forest: 'Хвойный лес',
+    swamp: 'Болото', jungle: 'Джунгли',
+    mixed_forest: 'Смешанный лес',
+    mixed_deciduous_forest: 'Смешанный лиственный лес',
+    conifer_forest: 'Хвойный лес',
     autumn_forest: 'Осенний лес',
     cherry_forest: 'Вишнёвый лес',
     forest_clearing: 'Лесная поляна',
@@ -158,6 +161,7 @@
     if (Game.seasons) Game.seasons.markChanged(state, tx, ty, id);
     const previous = state.world[ty][tx];
     state.world[ty][tx] = id;
+    Game.doorSystem?.onBlockChanged(state, tx, ty, previous, id, previousLayer);
     Game.caveFeatures?.changed(state, tx, ty, previous, id, previousLayer);
     if (Game.farming) Game.farming.onBlockChanged(state, tx, ty, previous, id);
     if (Game.seasons) Game.seasons.trackGround(state, tx, ty);

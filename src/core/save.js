@@ -62,19 +62,6 @@
     return result;
   }
 
-  function normalizeDoors(doors) {
-    const result = {};
-    if (!doors || typeof doors !== 'object') return result;
-    for (const [key, door] of Object.entries(doors)) {
-      result[key] = {
-        open: !!(door && door.open),
-        ownerSettlementId: door && door.ownerSettlementId ? door.ownerSettlementId : null,
-        tower: !!(door && door.tower),
-      };
-    }
-    return result;
-  }
-
   function snapshotState(state) {
     Game.christmas?.scanProgress(state);
     const snapshot = {
@@ -464,7 +451,7 @@
       state.foods = Array.isArray(data.foods) ? data.foods : state.foods;
       state.chests = normalizeChests(data.chests);
       state.furnaces = normalizeFurnaces(data.furnaces);
-      state.doors = normalizeDoors(data.doors);
+      state.doors = Game.doorSystem.restoreDoors(state, data.doors);
       state.fireCaves = data.fireCaves && typeof data.fireCaves === 'object'
         ? {
             region: data.fireCaves.region || null,

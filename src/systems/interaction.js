@@ -202,10 +202,11 @@
   }
 
   function canPlaceBlock(state, tx, ty, id, layer = 1) {
+    if (id === BLOCK.DOOR) return Game.doorSystem.canPlaceDoor(state, tx, ty, layer);
     if (!Game.caveFeatures.canPlace(state, tx, ty, id, layer)) return false;
     if (!PLACEABLE.has(id) && !(hasCreativePlacement(state) && typeof id === 'number' && id !== BLOCK.AIR && id !== BLOCK.BEDROCK)) return false;
     const targetBlock = getBlock(state, tx, ty);
-    if (targetBlock !== BLOCK.AIR) return false;
+    if (targetBlock !== BLOCK.AIR && targetBlock !== BLOCK.WATER && targetBlock !== BLOCK.LAVA) return false;
     if (id === BLOCK.GOLDEN_FLOWER) {
       const below = getBlock(state, tx, ty + 1);
       if (below !== BLOCK.GRASS && below !== BLOCK.DIRT) return false;
@@ -222,11 +223,13 @@
     const candidates = [];
     const playerCx = state.player.x + state.player.w / 2;
     const playerCy = state.player.y + state.player.h / 2;
+    const usable = base => base && getBlock(state, base.tx, base.ty) === BLOCK.DOOR
+      && Game.layers.at(state, base.tx, base.ty) === (state.player.layer || 1);
 
-    if (input && input.mouse) {
+    if (input && input.mouse && camera) {
       const { tx, ty } = screenToTile(input.mouse.x, input.mouse.y, camera);
       const base = resolveDoorBase(state, tx, ty);
-      if (base && getBlock(state, base.tx, base.ty) === BLOCK.DOOR) {
+      if (usable(base)) {
         const dist = Math.hypot(base.tx * TILE + TILE / 2 - playerCx, base.ty * TILE + TILE / 2 - playerCy);
         if (dist <= 110) return base;
       }
@@ -239,7 +242,7 @@
     for (let yy = centerTy - 3; yy <= centerTy + 3; yy += 1) {
       for (let xx = centerTx - 3; xx <= centerTx + 3; xx += 1) {
         const base = resolveDoorBase(state, xx, yy);
-        if (!base) continue;
+        if (!usable(base)) continue;
         const key = `${base.tx},${base.ty}`;
         if (candidates.includes(key)) continue;
         candidates.push(key);
@@ -521,6 +524,37 @@
     state.ui.noticeText = 'Портал вернул тебя на облако.';
     state.ui.noticeTimer = 3;
     return true;
+  }
+
+  function useBucket(state, tx, ty, layer, def) {
+    const slot = state.player.hotbar[state.player.selectedSlot];
+    // The world stores one block per cell, even when that block is on another layer.
+    const block = getBlock(state, tx, ty, null);
+    if (block !== BLOCK.AIR && Game.layers.at(state, tx, ty) !== layer) return;
+    let nextItem;
+    let nextBlock;
+    if (def.liquidBlock == null) {
+      nextItem = [BLOCK.WATER, BLOCK.LAVA].find(id => id === block);
+      if (!nextItem) return;
+      nextBlock = BLOCK.AIR;
+    } else {
+      if (block !== BLOCK.AIR) return;
+      nextItem = ITEM.BUCKET;
+      nextBlock = def.liquidBlock;
+    }
+    // A single bucket changes in place, including when the inventory is full.
+    // For a stack, reserve room before removing any liquid from the world.
+    if (slot.count > 1) {
+      if (!addToInventory(state, nextItem, 1)) {
+        state.ui.noticeText = 'Освободи место для ведра.';
+        state.ui.noticeTimer = 3;
+        return;
+      }
+      removeFromSlot(slot, 1);
+    } else {
+      Game.inventory.copySlot(slot, Game.inventory.createItemStack(nextItem, 1));
+    }
+    setBlock(state, tx, ty, nextBlock, layer);
   }
 
   function handleMouse(state, input, camera, dt) {
@@ -816,6 +850,13 @@
 
     const block = getBlock(state, tx, ty);
     const heldId = selectedItemId(state);
+    const heldDef = Game.items.getItemDefinition(heldId);
+    if (!rightClick && heldDef?.kind === 'bucket') {
+      if (input.mouse.justPressed) useBucket(state, tx, ty, placementLayer, heldDef);
+      state.breaking = null;
+      input.mouse.justPressed = false;
+      return;
+    }
     if (!rightClick && (heldId === ITEM.WHEAT_SEEDS || heldId === ITEM.CARROT_SEEDS || heldId === ITEM.PUMPKIN_SEEDS || Game.blocks.SAPLINGS.has(heldId))) {
       if (input.mouse.justPressed) Game.farming.tryPlant(state, tx, ty);
       state.breaking = null;
@@ -834,7 +875,16 @@
       if(input.mouse.justPressed)Game.farming.harvestBerries(state,tx,ty);
       state._berryHarvestLatch=true;state.breaking=null;input.mouse.justPressed=false;return;
     }
-    if (rightClick && input.mouse.justPressed) {
+    if (block === BLOCK.DOOR && rightClick) {
+      if (input.mouse.justPressed) toggleDoor(state, tx, ty);
+      state.breaking = null;
+      input.mouse.justPressed = false;
+      return;
+    }
+
+    const placingDoor = heldId === BLOCK.DOOR
+      && (block === BLOCK.AIR || block === BLOCK.WATER || block === BLOCK.LAVA);
+    if (rightClick && input.mouse.justPressed && !placingDoor) {
       const slot = state.player.hotbar[state.player.selectedSlot];
       if (slot && slot.id != null && slot.count > 0) {
         const itemId = slot.id;
@@ -851,13 +901,6 @@
           t: 0,
         });
       }
-      state.breaking = null;
-      input.mouse.justPressed = false;
-      return;
-    }
-
-    if (Game.layers.at(state, tx, ty) === 1 && block === BLOCK.DOOR && input.mouse.justPressed) {
-      toggleDoor(state, tx, ty);
       state.breaking = null;
       input.mouse.justPressed = false;
       return;

@@ -4,7 +4,7 @@
   const offset = x => Math.round(Math.sin(x / 37) * 2 + Math.sin(x / 13) * 1.2);
   const top = (s,x) => s.surfaceAt[x] + 4;
   const bottom = x => 52 + offset(x);
-  const forests = new Set(['forest','mixed_forest','conifer_forest','autumn_forest','cherry_forest','sequoia_forest']);
+  const forests = new Set(['forest','mixed_forest','mixed_deciduous_forest','conifer_forest','autumn_forest','cherry_forest','sequoia_forest']);
   const localZones = new Set(['lake','forest_clearing','field']);
   function surfaceBiome(s,x) {
     const biomes = s.cavesMountains?.baseBiomes?.length ? s.cavesMountains.baseBiomes : s.biomeAt;

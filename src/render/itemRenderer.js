@@ -75,13 +75,31 @@
   function drawItem(ctx, itemId, x, y, size = 24) {
     if (itemId == null) return;
 
+    const def = getItemDefinition(itemId);
+    if (!def) return;
+
+    if (def.kind === 'bucket') {
+      ctx.fillStyle = '#424e5e';
+      ctx.fillRect(x + size * .16, y + size * .27, size * .68, size * .19);
+      ctx.fillRect(x + size * .22, y + size * .46, size * .56, size * .27);
+      ctx.fillRect(x + size * .28, y + size * .73, size * .44, size * .12);
+      ctx.fillStyle = '#b6c3cf';
+      ctx.fillRect(x + size * .23, y + size * .39, size * .54, size * .13);
+      ctx.fillRect(x + size * .29, y + size * .52, size * .42, size * .25);
+      ctx.fillStyle = def.liquidColor || '#263444';
+      ctx.fillRect(x + size * .23, y + size * .31, size * .54, size * .12);
+      ctx.fillStyle = '#e0e8ee';
+      ctx.fillRect(x + size * .29, y + size * .47, size * .08, size * .22);
+      ctx.fillRect(x + size * .29, y + size * .12, size * .42, size * .06);
+      ctx.fillRect(x + size * .23, y + size * .18, size * .06, size * .15);
+      ctx.fillRect(x + size * .71, y + size * .18, size * .06, size * .15);
+      return;
+    }
+
     if (isBlockItem(itemId)) {
       drawBlock(ctx, itemId, x, y);
       return;
     }
-
-    const def = getItemDefinition(itemId);
-    if (!def) return;
 
     if (Game.carving?.parseItemId(itemId)) {
       ctx.fillStyle = '#d78029'; ctx.fillRect(x + size * .07, y + size * .12, size * .86, size * .82);

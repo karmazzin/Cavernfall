@@ -10,7 +10,7 @@ function fixture(){
 }
 test('full night renderer handles each biome, wildlife and a custom glowing pumpkin',()=>{
  const {G,canvas,ctx,rectangles,texts}=fixture();
- for(const biome of ['swamp','jungle','mixed_forest','conifer_forest']){
+ for(const biome of ['swamp','jungle','mixed_forest','mixed_deciduous_forest','conifer_forest']){
   const s=G.state.createGameState({worldType:'single_biome',singleBiome:biome});G.random.withSeed('render-'+biome,()=>G.generation.generateWorld(s));
   s.cycleTime=G.constants.DAY+G.constants.SUNSET+10;
   const tx=Math.floor(s.player.x/G.constants.TILE)+2,ty=Math.floor(s.player.y/G.constants.TILE);
@@ -19,6 +19,7 @@ test('full night renderer handles each biome, wildlife and a custom glowing pump
   texts.length=0;
   assert.doesNotThrow(()=>G.renderer.draw(ctx,canvas,s,camera,{keys:new Set(),mouse:{x:0,y:0,down:false}}));
   assert.ok(texts.includes(`Биом: ${G.world.biomeLabel(biome)}`),`HUD mislabeled ${biome}: ${texts.filter(t=>String(t).startsWith('Биом:'))}`);
+  if(biome==='mixed_deciduous_forest')assert.ok(texts.includes('Биом: Смешанный лиственный лес'));
  }
  assert.ok(rectangles.length>1000);
 });

@@ -4,7 +4,7 @@
   Game.constants = {
     TILE: 16,
     VIEW_ZOOM: 1.2,
-    WORLD_W: 1680,
+    WORLD_W: 3360,
     WORLD_H: 128,
     SURFACE_BASE: 28,
     UPPER_CAVE_START: 36,
