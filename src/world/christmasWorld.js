@@ -46,7 +46,8 @@
     put(s,cx-5,a.floor-1,B.FURNACE);G.furnaceSystem.ensureFurnaceAt(s,cx-5,a.floor-1);
     put(s,cx-3,a.floor-1,B.CHEST);
     const chest=G.chestSystem.ensureChestAt(s,cx-3,a.floor-1);
-    [[B.PLANK,12],[I.STICK,6],[I.BREAD,3]].forEach(([id,count],i)=>chest.slots[i]=G.inventory.createItemStack(id,count));
+    [[B.PLANK,12],[I.STICK,6],[I.BREAD,3],[I.FIREFLY_JAR,3],[I.GLASS_JAR,1],
+      [I.DOUGH,10],[I.BERRIES,2],[I.PUMPKIN_FRUIT,2],[B.SCARECROW_HEAD,1],[I.COAL,4]].forEach(([id,count],i)=>chest.slots[i]=G.inventory.createItemStack(id,count));
     put(s,cx+3,a.floor-1,B.CARVING_BENCH);
     spawn(s,'santa',cx+12,a.floor);
     snowman(s,cx-12,a.floor);
@@ -131,6 +132,8 @@
     }
     s.player.x=center*T-s.player.w/2;s.player.y=floor*T-s.player.h;s.player.vx=0;s.player.vy=0;
     s.ui.noticeText='С Новым годом! Здесь все дружат. Подарки ждут под ёлками.';s.ui.noticeTimer=7;
+    const siteVillage=s.christmas.structures.find(a=>a.kind==='winter_village');
+    G.winter?.trees(s,[{type:'winter_village',bounds:siteVillage}]);
     G.layers.initialize(s);
   }
   G.christmasWorld={generate};

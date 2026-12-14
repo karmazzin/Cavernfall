@@ -249,11 +249,11 @@
 
   function getPauseLayout(canvas, state) {
     const mobile = !!(state.ui && state.ui.controlMode === 'touch') || canvas.width < 900;
-    const compactHeight = mobile && canvas.height < 760;
+    const compactHeight = canvas.height < 700 || (mobile && canvas.height < 760);
     const panelWidth = mobile ? Math.min(canvas.width - 16, 340) : 360;
     const creativeExtra = hasCompassMode(state) ? 1 : 0;
     const assistantExtra = isMobileClient(state) ? 0 : 1;
-    const settingsExtra = 1;
+    const settingsExtra = 2;
     const panelHeight = state.pause.confirmRestart
       ? 240
       : state.pause.showControls
@@ -267,7 +267,7 @@
           : (mobile ? (compactHeight ? 406 + (creativeExtra + assistantExtra + settingsExtra) * 44 : 474 + (creativeExtra + assistantExtra + settingsExtra) * 50) : 474 + (creativeExtra + assistantExtra + settingsExtra) * 52);
     const panel = {
       w: panelWidth,
-      h: panelHeight,
+      h: Math.min(canvas.height-16,panelHeight),
       x: Math.floor((canvas.width - panelWidth) / 2),
       y: compactHeight ? 8 : Math.floor((canvas.height - panelHeight) / 2),
     };
@@ -381,11 +381,16 @@
     if (!isHardcoreSpectator(state)) addButton('choose_mode', 'Выбрать режим');
     if (hasCompassMode(state)) addButton('compass', 'Компас');
     if (!isMobileClient(state)) addButton('assistant', 'Помощник');
+    addButton('winter', 'Настройки и подарки');
     addButton('toggle_speech', speechEnabled ? 'Фоновые реплики: вкл' : 'Фоновые реплики: выкл');
     addButton('save', 'Сохранить');
     addButton('fullscreen', state.pause.fullscreenLabel || 'Полный экран');
     addButton('restart', 'Перезапустить');
     addButton('exit_to_menu', 'Выйти');
+    if (buttons.at(-1).y + buttonH > panel.y + panel.h - 20) {
+      const row = (panel.h-startY-20)/buttons.length;
+      buttons.forEach((b,i)=>{ b.y=panel.y+startY+i*row; b.h=Math.max(16,row-4); });
+    }
     return { panel, buttons };
   }
 

@@ -105,6 +105,7 @@
     const slot = findConsumableSlot(state);
     if (!slot) return false;
     const restore = getFoodRestore(slot.id);
+    if (slot.id===Game.items.ITEM.GINGER) Game.winter?.unlock(state,'cookie');
     const returnsStick = slot.id === Game.items.ITEM.TASTY_STICK;
     removeFromSlot(slot, 1);
     if (returnsStick && !addItem(state, Game.items.ITEM.STICK, 1)) {

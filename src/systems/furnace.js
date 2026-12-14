@@ -27,6 +27,7 @@
   const SMELT_RECIPES = {
     [ITEM.RAW_MUTTON]: { id: ITEM.COOKED_MUTTON, count: 1, time: 5 },
     [BLOCK.SAND]: { id: ITEM.GLASS, count: 1, time: 4 },
+    [ITEM.DOUGH_MAN]: { id: ITEM.GINGER, count: 1, time: 6 },
     ...Object.fromEntries(['BERRY', 'MEAT', 'PUMPKIN', 'CARROT'].map(type => [ITEM['RAW_' + type + '_PIE'], { id: ITEM[type + '_PIE'], count: 1, time: 6 }])),
     [BLOCK.WOOD]: { id: ITEM.CHARCOAL, count: 1, time: 5 },
     [BLOCK.SPRUCE_WOOD]: { id: ITEM.CHARCOAL, count: 1, time: 5 },

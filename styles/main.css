@@ -755,3 +755,68 @@ body.menu-open .touch-controls {
 .menu-create-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .menu-promo-error { color: #ffb7a8; margin: 0 0 16px; line-height: 1.5; }
 .menu-create-fields:disabled { opacity: .7; }
+
+/* Мороз и праздники */
+.menu-root.frost {
+  background: linear-gradient(#18649a0d,#12387549),url("../assets/frost-village.png") center/cover no-repeat;
+  isolation:isolate;
+}
+.frost::before,.frost::after {
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:-1;
+  background-image:radial-gradient(circle,#fff 1.6px,transparent 2.4px),radial-gradient(circle,#fff9 1px,transparent 2px);
+  background-size:151px 174px,89px 116px;
+  animation:frost-snow 14s linear infinite;
+}
+.frost::after {opacity:.72;animation-duration:23s;transform:scaleX(-1) translateX(31px)}
+@keyframes frost-snow { to {background-position:151px 348px,89px 348px} }
+.frost .menu-card,.frost-panel {
+  background:linear-gradient(165deg,#103451f5,#061731f7);
+  border:2px solid #adf1ff;box-shadow:0 6px 0 #154369,0 16px 42px #041e4c66,inset 0 0 28px #509de330;
+  color:#f0fcff;
+}
+.frost .menu-hero {box-sizing:border-box;width:min(580px,100%);padding:clamp(15px,2.4vh,30px) clamp(16px,3.6vw,46px)}
+.frost .menu-logo {font-size:clamp(34px,min(10vw,8vh),78px);line-height:1;text-shadow:0 2px 0 #e7fbff,0 5px 0 #459bc6,0 8px 0 #174b81}
+.frost .menu-logo span {background-image:linear-gradient(#fff 40%,#87dcff)}
+.frost-title {font:bold clamp(14px,2.4vh,20px) monospace;letter-spacing:.06em;margin:19px auto 0;color:#a6eaff}
+.frost .menu-hero .menu-actions {gap:clamp(8px,1.15vh,14px);margin-top:clamp(16px,3vh,28px)}
+.frost .menu-btn:not(.menu-btn-danger),.frost .menu-mode-btn,.frost-panel button {
+  position:relative;box-sizing:border-box;cursor:pointer;color:#f5fdff;
+  background:linear-gradient(115deg,transparent 40%,#f2ffff55 50%,transparent 60%) 120% 0 / 300% 100%,
+    linear-gradient(#3076a1,#18426e);border:1px solid #7dd7ff;
+  box-shadow:inset 0 2px 0 #dcfcff77,0 3px 0 #031127;
+  text-shadow:0 1px 2px #09203e;transition:background-position .45s,filter .18s;
+}
+.frost .menu-hero .menu-btn {min-height:clamp(36px,5.1vh,48px);padding:7px 10px;font-size:clamp(14px,1.9vh,17px)}
+.frost .menu-hero .menu-btn::before {
+  content:"";position:absolute;top:-3px;left:-1px;right:-1px;height:10px;
+  background:linear-gradient(#fff 26%,#93e4ff);pointer-events:none;
+  clip-path:polygon(0 10%,14% 0,23% 17%,53% 0,66% 20%,91% 0,100% 10%,100% 35%,97% 35%,96.6% 96%,96% 35%,92% 38%,91.6% 68%,91% 37%,60% 21%,13% 38%,9% 29%,8.6% 75%,8% 30%,4% 32%,3.5% 98%,3% 35%,0 35%);
+}
+.frost .menu-btn.menu-btn-primary,.frost .menu-mode-btn.is-active,.frost-panel .go {
+  color:#072f50;background:linear-gradient(#e9ffff,#72cff5);border-color:#e3fcff;text-shadow:none;
+}
+.frost .menu-btn:hover,.frost .menu-mode-btn:hover,.frost-panel button:hover {background-position:-20% 0,0 0;filter:brightness(1.2)}
+.frost-panel {font:16px/1.4 system-ui;width:min(410px,82vw);max-height:82dvh;padding:20px;overscroll-behavior:contain}
+.frost-panel::backdrop {background:#06122db0;backdrop-filter:blur(4px)}
+.frost-panel header,.frost-panel label,.frost-panel .palette {display:flex;align-items:center;gap:8px;margin:12px 0}
+.frost-panel header {justify-content:space-between;margin-top:0}
+.frost-panel h2 {margin:0;font-size:21px}
+.frost-panel button {font:inherit;padding:8px 12px;width:100%;margin-top:9px}
+.frost-panel .dismiss {width:38px;padding:4px;margin:0;font-size:20px}
+.frost-panel button:disabled {opacity:.5}
+.frost-panel small {color:#b4dcef}
+.frost-panel textarea,.frost-panel select,.frost-panel input:not([type=checkbox],[type=range]) {
+  box-sizing:border-box;width:100%;min-width:0;font:inherit;color:white;background:#091831;padding:8px;border:1px solid #6394bc;
+}
+.frost-panel input {accent-color:#69daff;min-width:0}
+.frost-panel input[type=range] {flex:1}
+.frost-panel canvas {width:100%;height:auto;background:radial-gradient(ellipse at bottom,#14315c,#030c21);cursor:default}
+.frost-panel fieldset {border:1px solid #85cdf972;min-width:0}
+.frost-panel .palette,.frost-panel .effects {display:flex;flex-wrap:wrap;gap:8px 12px;margin:4px 0}
+.frost-panel .effects label,.frost-panel .palette label {margin:3px 0;cursor:pointer;font-size:14px}
+.frost-panel .palette input {position:absolute;opacity:0;width:22px;height:22px;margin:0;cursor:pointer}
+.frost-panel .palette i {width:22px;height:22px;border-radius:4px}
+.frost-panel .palette input:is(:checked,:focus-visible)+i {outline:2px solid white;outline-offset:2px}
+.frost-panel .feedback {margin:8px 0 0;color:#ffdf89}
+.frost-panel [hidden] {display:none}
+@media (prefers-reduced-motion:reduce) {.frost::before,.frost::after {animation:none}}

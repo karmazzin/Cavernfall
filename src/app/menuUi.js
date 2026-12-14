@@ -48,12 +48,14 @@
           <span>Cavern</span>
           <span>Fall</span>
         </h1>
-        <div class="menu-subtitle">Подземное выживание, шахты, озёра, вулканы</div>
+        ${Game.winter?.isWinter() && new Date()<new Date(2027,2,1)?'<div class="frost-title">❄ Мороз и праздники ❄</div>':'<div class="menu-subtitle">Подземное выживание, шахты, озёра, вулканы</div>'}
         <div class="menu-actions">
           <button class="menu-btn menu-btn-primary" data-menu-action="open-new">Создать Новый Мир</button>
           ${Game.christmas?.isAvailable() ? '<button class="menu-btn menu-btn-christmas" data-menu-action="open-christmas">Рождественский режим</button>' : ''}
           ${Game.horror.isAvailable() ? '<button class="menu-btn menu-btn-horror" data-menu-action="open-horror">Играть в страшном режиме</button>' : ''}
           <button class="menu-btn" data-menu-action="open-load">Загрузить Сохраненные Миры</button>
+          <button class="menu-btn" data-menu-action="receive-gift">Получить подарок</button>
+          <button class="menu-btn" data-menu-action="winter-options">Настройки</button>
           <button class="menu-btn" data-menu-action="open-encyclopedia">Энциклопедия</button>
           ${mobileClient ? '' : '<button class="menu-btn" data-menu-action="open-assistant">Спросить у чат-бота</button>'}
           <a class="menu-btn menu-link-btn" href="https://karmazzin.github.io/cub-dep/">Cub dep</a>
@@ -198,6 +200,7 @@
     function render(app) {
       const playing = app.screen === 'playing';
       root.classList.toggle('is-hidden', playing);
+      root.classList.toggle('frost',!!Game.winter?.isWinter());
       if (playing) {
         root.innerHTML = '';
         return;

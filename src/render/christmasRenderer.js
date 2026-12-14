@@ -17,6 +17,7 @@
     ctx.fillStyle='#705b45';ctx.fillRect(x-4,y+h*.6,5,2);ctx.fillRect(x+w-1,y+h*.6,5,2);
   }
   function drawBlock(ctx,id,x,y,time=0) {
+    if (G.winter?.icon(ctx,id,x,y,16)) return true;
     if(id===B.GIFT)gift(ctx,x,y);
     else if(id===B.FESTIVE_LEAF) {
       ctx.fillStyle='#285844';ctx.fillRect(x,y,16,16);ctx.fillStyle='#39745b';ctx.fillRect(x+1,y+1,14,3);
@@ -46,6 +47,7 @@
       if(m.hp<=0)continue;
       const x=Math.round(m.x-camera.x),y=Math.round(m.y-camera.y);
       if(m.kind==='snowman')snowman(ctx,x,y,m.w,m.h);
+      else if(m.winterType)G.winter.drawSnow(ctx,m,x,y);
       else if(m.kind==='santa') {
         ctx.fillStyle='#5b3940';ctx.fillRect(x+1,y+24,5,4);ctx.fillRect(x+9,y+24,5,4);
         ctx.fillStyle='#b82f45';ctx.fillRect(x,y+11,14,15);ctx.fillRect(x-2,y+12,3,10);ctx.fillRect(x+13,y+12,3,10);

@@ -1073,7 +1073,8 @@
   // Only static, tile-sized materials belong here: doors, growing plants and
   // animated blocks must keep their state-dependent drawing path. Cache size is bounded
   // by this material list, independent of world size and number of houses.
-  const secondLayerMaterials = new Set([BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.STONE, BLOCK.CACTUS]);
+  const secondLayerMaterials = new Set([BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.STONE, BLOCK.CACTUS,
+    BLOCK.SPRUCE_LEAF, BLOCK.FESTIVE_LEAF, BLOCK.TREE_STAR]);
   const secondLayerSprites = new Map();
   function drawSecondLayerBlock(ctx, id, x, y) {
     if (!secondLayerMaterials.has(id)) return false;

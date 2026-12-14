@@ -84,9 +84,9 @@
     return true;
   }
   function updateMobs(s, dt) {
-    if (!isWorld(s)) return;
+    const festive=isWorld(s);
     scanProgress(s);
-    const entries = mobEntries(s);
+    const entries = festive ? mobEntries(s) : (s.christmasMobs||[]).map(mob=>({mob}));
     for (const {mob:m} of entries) {
       G.layers.withLayer(s, m.layer || 1, () => {
         m.attackCd = 1; m.clickCd = 0; m.hostileToPlayer = false; m.target = null;
@@ -113,10 +113,14 @@
         G.mobUtils.applyMobEnvironmentDamage(s, m, dt, was, vy);
       });
     }
+    if (!festive) {
+      if (entries.length) s.christmasMobs=s.christmasMobs.filter(m=>m.hp>0);
+      return;
+    }
     s.christmasGiftTick = (s.christmasGiftTick || 0) - dt;
     if (s.christmasGiftTick <= 0) {
       s.christmasGiftTick = .5;
-      for (const {mob:santa} of entries) if (santa.kind === 'santa') {
+      for (const {mob:santa} of entries) if (santa.kind === 'santa' && !santa.villageSanta) {
         giveGift(s, santa, s.player);
         for (const {mob} of entries) giveGift(s, santa, mob);
       }

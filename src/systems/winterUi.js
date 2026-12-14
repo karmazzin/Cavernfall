@@ -1,0 +1,389 @@
+(() => {
+  const G = window.MC2D,
+    V = G.inventory,
+    W = G.winter,
+    F = G.shows;
+  const settings = { music: 35, volume: 55, automatic: true, low: false };
+  const prefs = 'cf-frost-settings-1',
+    ledger = 'cf-parcel-v1-',
+    last = 'cf-last-sent';
+  try {
+    const saved = JSON.parse(localStorage.getItem(prefs) || '{}');
+    for (const k of Object.keys(settings)) {
+      if (typeof saved[k] !== typeof settings[k]) continue;
+      settings[k] = typeof saved[k] === 'number' ? Math.max(0, Math.min(100, saved[k])) : saved[k];
+    }
+  } catch {}
+  let active,
+    context,
+    audio,
+    index = -1,
+    fade = 0,
+    attempt = 0;
+  document.addEventListener?.('visibilitychange', () => {
+    if (document.hidden) audio?.pause();
+  });
+  const busy = () => !!active?.open;
+  const tracks = '0891 0872 0718 0625 0580 0369 0368 0191 0188 0075 0012 0009'.split(' ');
+  function music(on, dt) {
+    if (typeof Audio === 'undefined') return;
+    const play = on && W.isWinter() && settings.music > 0;
+    if (document.hidden) {
+      audio?.pause();
+      fade = 0;
+      return;
+    }
+    if (!play && !audio) return;
+    attempt -= dt;
+    if (play && attempt <= 0 && (!audio || audio.ended || audio.error)) {
+      index =
+        index < 0
+          ? Math.floor(Math.random() * tracks.length)
+          : (index + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length;
+      audio = new Audio('./assets/audio/winter/' + tracks[index] + '.mp3');
+      audio.volume = 0;
+      fade = 0;
+    }
+    if (!audio) return;
+    if (play && audio.paused && attempt <= 0) {
+      attempt = 1;
+      audio.play().catch(() => {});
+    }
+    fade = Math.min(1, Math.max(0, fade + (play ? dt * 0.6 : -dt * 2)));
+    const tail = Number.isFinite(audio.duration) ? Math.max(0, (audio.duration - audio.currentTime) / 2) : 1;
+    audio.volume = (Math.min(1, fade, tail) * settings.music) / 100;
+    if (!fade && !play && !audio.paused) audio.pause();
+  }
+  window.addEventListener?.(
+    'pointerdown',
+    () => {
+      if (window.AudioContext && !context) context = new AudioContext();
+      if (context?.state === 'suspended') context.resume().catch(() => {});
+    },
+    { passive: true },
+  );
+  function sound(type) {
+    if (!context || !settings.volume) return;
+    const freqs = type === 'open' ? [523, 659, 784] : type === 'snow' ? [380] : [95, 170, 380, 650];
+    freqs.forEach((f, i) => {
+      const osc = context.createOscillator(),
+        gain = context.createGain(),
+        t = context.currentTime + i * (type === 'open' ? 0.095 : 0.041);
+      osc.type = type === 'burst' ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(type === 'open' ? f : f * 0.25, t + 0.16);
+      gain.gain.setValueAtTime(settings.volume * 0.001, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+      osc.connect(gain);
+      gain.connect(context.destination);
+      osc.start(t);
+      osc.stop(t + 0.34);
+    });
+  }
+  function dialog(title, body) {
+    active?.close();
+    const d = document.createElement('dialog');
+    d.className = 'frost-panel';
+    d.innerHTML =
+      '<header><h2>' +
+      title +
+      '</h2><button aria-label="Закрыть" class="dismiss">×</button></header>' +
+      body +
+      '<p class="feedback" role="status"></p>';
+    d.querySelector('.dismiss').onclick = () => d.close();
+    d.onclose = () => d.remove();
+    document.body.appendChild(d);
+    active = d;
+    d.showModal();
+    return d;
+  }
+  const msg = (d, text) => (d.querySelector('.feedback').textContent = text);
+  function choices(select, items) {
+    items.forEach((name, i) => select.add(new Option(name, i)));
+  }
+  function table(s) {
+    const slots = V.getStorageSlots(s).filter((a) => a.count && F.parse(a.id));
+    const d = dialog(
+      'Стол фейерверков',
+      slots.length
+        ? `
+      <canvas width="410" height="174"></canvas>
+      <label>Стопка<select class="stack"></select></label>
+      <label>Форма<select class="form"></select></label>
+      <label class="number">Число<input type="number" min="0" max="9999" value="${new Date().getFullYear() + 1}"></label>
+      <label class="word">Надпись<select></select></label>
+      <fieldset><legend>Цвета</legend><div class="palette"></div></fieldset>
+      <div class="effects"></div>
+      <button class="go">Настроить стопку</button>`
+        : '<p>Положи фейерверки в инвентарь. Для четырёх штук поставь банку со светлячком между двумя листами бумаги.</p>',
+    );
+    if (!slots.length) return;
+    const q = (sel) => d.querySelector(sel);
+    choices(q('.form'), F.shapes);
+    choices(q('.word select'), F.words);
+    choices(
+      q('.stack'),
+      slots.map((a) => F.parse(a.id).name + ' × ' + a.count),
+    );
+    q('.palette').innerHTML = F.names
+      .map(
+        (n, i) =>
+          `<label title="${n}"><input type="checkbox" aria-label="${n}"><i style="background:${F.colors[i] || 'linear-gradient(135deg,#fc6255,#ffe85b,#39ffbe,#579aff,#dd66ff)'}"></i></label>`,
+      )
+      .join('');
+    q('.effects').innerHTML = F.effects
+      .map((n) => '<label><input type="checkbox">' + n + '</label>')
+      .join('');
+    const boxes = (sel) => Array.from(d.querySelectorAll(sel + ' input'));
+    const mask = (sel) => boxes(sel).reduce((a, b, i) => a | (b.checked ? 1 << i : 0), 0);
+    const slot = () => slots[+q('.stack').value];
+    let id, burst, start;
+    function change() {
+      const k = +q('.form').value;
+      q('.number').hidden = k !== 22;
+      q('.word').hidden = k !== 23;
+      const v =
+        k === 22
+          ? Math.min(9999, Math.max(0, Math.floor(+q('.number input').value)))
+          : k === 23
+            ? +q('.word select').value
+            : 0;
+      id = ['show', k, mask('.palette'), mask('.effects'), v].join(':');
+      const spec = F.parse(id);
+      q('.go').disabled = !spec;
+      burst = spec && { spec, pts: F.points(spec, settings.low) };
+      start = performance.now();
+    }
+    function load() {
+      const spec = F.parse(slot().id);
+      q('.form').value = spec.shape;
+      if (spec.shape === 22) q('.number input').value = spec.value;
+      if (spec.shape === 23) q('.word select').value = spec.value;
+      boxes('.palette').forEach((a, i) => (a.checked = spec.palette.includes(i)));
+      boxes('.effects').forEach((a, i) => (a.checked = !!(spec.fx & (1 << i))));
+      change();
+    }
+    d.oninput = (e) => (e.target === q('.stack') ? load() : change());
+    load();
+    const c = q('canvas').getContext('2d');
+    function preview(now) {
+      if (!d.open) return;
+      c.clearRect(0, 0, 410, 174);
+      if (burst) F.paint(c, burst, 205, 78, 67, ((now - start) / 1000) % (burst.spec.fx & 16 ? 3.3 : 2.4));
+      requestAnimationFrame(preview);
+    }
+    requestAnimationFrame(preview);
+    q('.go').onclick = () => {
+      if (burst) {
+        slot().id = id;
+        d.close();
+        W.say(s, 'Готово — ' + burst.spec.name);
+      }
+    };
+  }
+  // Local redemption is scoped to the browser's origin. The checksum catches copy errors.
+  function checksum(str) {
+    let h = 2166136261;
+    for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    return (h >>> 0).toString(36);
+  }
+  function encode(id, nonce) {
+    if (!W.unpack(id) || W.unpack(id).creative) throw Error('Этот подарок нельзя отправить');
+    const data = btoa(nonce + '|' + id)
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '');
+    return 'CF1.' + data + '.' + checksum(data);
+  }
+  function decode(code) {
+    const m = /^CF1\.([\w-]{10,360})\.([0-9a-z]{1,7})$/.exec(code.trim());
+    if (!m || checksum(m[1]) !== m[2]) return null;
+    try {
+      const payload = atob(m[1].replaceAll('-', '+').replaceAll('_', '/'));
+      const [nonce, id] = payload.split('|');
+      if (
+        !/^[a-f0-9]{32}$/.test(nonce) ||
+        !W.unpack(id) ||
+        W.unpack(id).creative ||
+        encode(id, nonce) !== code.trim()
+      )
+        return null;
+      return { id, key: ledger + nonce };
+    } catch {
+      return null;
+    }
+  }
+  async function redeem(code, worldId) {
+    const gift = decode(code);
+    if (!gift) throw Error('Проверь код подарка');
+    const perform = async () => {
+      const s = await G.saveSystem.loadWorld(worldId);
+      if (!s || s.worldMeta.mode.includes('spectator'))
+        throw Error('Выбери доступный мир');
+      if (localStorage.getItem(gift.key)) throw Error('Этот код уже использован или отправлен отсюда');
+      if (!W.grant(s, [{ id: gift.id, count: 1 }])) throw Error('Освободи место в инвентаре. Код сохранён.');
+      localStorage.setItem(gift.key, 'received');
+      try {
+        if (!(await G.saveSystem.saveWorld(s))) throw Error('Не удалось сохранить мир');
+      } catch (e) {
+        localStorage.removeItem(gift.key);
+        throw e;
+      }
+    };
+    return navigator.locks ? navigator.locks.request('cf-gift', perform) : perform();
+  }
+  function receive(refresh) {
+    const d = dialog(
+      'Получить подарок',
+      '<label>Код<input autocomplete="off" placeholder="CF1.…" maxlength="400"></label><label>Мир<select></select></label><p>Один код можно получить в одном мире этого профиля браузера.</p><button class="go">Получить</button>',
+    );
+    const sel = d.querySelector('select'),
+      btn = d.querySelector('.go');
+    for (const w of G.saveSystem.listWorlds())
+      if (!w.mode?.includes('spectator')) sel.add(new Option(w.name, w.id));
+    if (!sel.options.length) {
+      msg(d, 'Сначала создай мир');
+      btn.disabled = true;
+    }
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await redeem(d.querySelector('input').value, sel.value);
+        refresh();
+        msg(d, 'Подарок в инвентаре! Поставь его и нажми ПКМ.');
+        sound('open');
+      } catch (e) {
+        msg(d, e.message);
+        btn.disabled = false;
+      }
+    };
+  }
+  function message(code) {
+    const link = 'https://karmazzin.github.io/Cavernfall/';
+    return '🎁 Тебе подарок в Cavernfall! Выбери «Получить подарок» и вставь код.\n' + link + '\n' + code;
+  }
+  function showCode(code) {
+    const d = dialog(
+      'Подарок для друга',
+      '<p>Пришли сообщение другу. Сохрани код до получения подарка.</p><textarea readonly rows="6"></textarea><button class="go">Скопировать сообщение</button>',
+    );
+    const field = d.querySelector('textarea');
+    field.value = message(code);
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(field.value);
+        msg(d, 'Сообщение скопировано');
+      } catch {
+        field.select();
+        msg(d, 'Скопируй выделенный текст вручную');
+      }
+    };
+    d.querySelector('.go').onclick = copy;
+    copy();
+  }
+  async function send(s, slot, save) {
+    if (
+      !['survival', 'hardcore'].includes(s.worldMeta.mode) ||
+      !V.getStorageSlots(s).includes(slot) ||
+      !W.unpack(slot.id) ||
+      W.unpack(slot.id).creative ||
+      slot.count !== 1
+    )
+      throw Error('Нужен запечатанный подарок в выживании или хардкоре');
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('');
+    const code = encode(slot.id, nonce),
+      key = ledger + nonce,
+      old = V.cloneSlot(slot),
+      previous = localStorage.getItem(last);
+    const achievements = JSON.stringify(s.achievements);
+    localStorage.setItem(key, 'sent');
+    try {
+      localStorage.setItem(last, code);
+      V.removeFromSlot(slot, 1);
+      W.unlock(s, 'send');
+      if (!(await save())) throw Error('Не удалось сохранить мир');
+    } catch (e) {
+      V.copySlot(slot, old);
+      if (achievements) s.achievements = JSON.parse(achievements);
+      localStorage.removeItem(key);
+      if (previous) localStorage.setItem(last, previous);
+      else localStorage.removeItem(last);
+      throw e;
+    }
+    return code;
+  }
+  function options(s, save) {
+    const d = dialog(
+      'Настройки',
+      `
+      <label>Музыка <output></output><input type="range" min="0" max="100" data-pref="music"></label>
+      <label>Громкость салютов <output></output><input type="range" min="0" max="100" data-pref="volume"></label>
+      <label><input type="checkbox" data-pref="automatic">Праздничные салюты жителей</label>
+      <label><input type="checkbox" data-pref="low">Меньше частиц</label>
+      <small>Музыка — Kevin MacLeod · incompetech.com · CC BY 4.0<br>Список треков в энциклопедии</small>
+      <section></section>`,
+    );
+    for (const input of d.querySelectorAll('[data-pref]')) {
+      const key = input.dataset.pref,
+        range = input.type === 'range';
+      if (range) input.value = settings[key];
+      else input.checked = settings[key];
+      const label = () => {
+        if (range) input.parentElement.querySelector('output').value = input.value + '%';
+      };
+      label();
+      input.oninput = () => {
+        settings[key] = range ? +input.value : input.checked;
+        label();
+        try {
+          localStorage.setItem(prefs, JSON.stringify(settings));
+        } catch {
+          msg(d, 'Настройки действуют до перезагрузки');
+        }
+      };
+    }
+    const section = d.querySelector('section');
+    if (s) {
+      const slots = V.getStorageSlots(s).filter((slot) => W.unpack(slot.id) && !W.unpack(slot.id).creative);
+      section.innerHTML = '<h3>Отправить подарок</h3>';
+      if (!['survival', 'hardcore'].includes(s.worldMeta.mode))
+        section.innerHTML += '<p>Отправка доступна в выживании и хардкоре.</p>';
+      else if (!slots.length)
+        section.innerHTML += '<p>Нужен подарок из выживания или хардкора в инвентаре.</p>';
+      else {
+        section.innerHTML +=
+          '<select aria-label="Подарок"></select><p>Подарок исчезнет из мира. Ты получишь код для друга.</p><button class="go">Отправить подарок</button>';
+        const select = section.querySelector('select');
+        choices(
+          select,
+          slots.map((a, i) => {
+            const item = W.unpack(a.id);
+            return i + 1 + '. ' + G.items.getItemDefinition(item.id).label + ' × ' + item.count;
+          }),
+        );
+        section.querySelector('button').onclick = async (e) => {
+          const button = e.currentTarget;
+          button.disabled = true;
+          try {
+            showCode(await send(s, slots[+select.value], save));
+          } catch (error) {
+            msg(d, error.message);
+            button.disabled = false;
+          }
+        };
+      }
+    }
+    try {
+      const code = localStorage.getItem(last);
+      if (code) {
+        const btn = document.createElement('button');
+        btn.textContent = 'Последний отправленный код';
+        btn.onclick = () => showCode(code);
+        section.appendChild(btn);
+      }
+    } catch {}
+  }
+  G.winterUi = { busy, music, settings, sound, options, receive, table, encode, decode, send, redeem };
+})();

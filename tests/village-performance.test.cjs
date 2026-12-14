@@ -38,21 +38,23 @@ test('resident updates validate each home only once per tick', () => {
   }
 });
 
-test('second-layer walls and cacti reuse bounded sprites without per-frame filters', () => {
+test('second-layer walls, cacti and winter trees reuse bounded sprites without per-frame filters', () => {
   const {G,context}=loadGame();
   let canvases=0,images=0,filterWrites=0;
   const noop=()=>{};
   const spriteContext=new Proxy({}, {get:(o,k)=>k in o?o[k]:noop,set:(o,k,v)=>{if(k==='filter')filterWrites++;o[k]=v;return true;}});
   context.document.createElement=()=>{canvases++;return {getContext:()=>spriteContext};};
   const screen={drawImage(){images++;}};
-  for(let i=0;i<1000;i++) {
-    assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,G.blocks.BLOCK.PLANK,i,0),true);
-    assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,G.blocks.BLOCK.SANDSTONE,i,16),true);
-    assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,G.blocks.BLOCK.CACTUS,i,32),true);
+  const B = G.blocks.BLOCK;
+  const materials = [B.PLANK, B.SANDSTONE, B.CACTUS, B.SPRUCE_LEAF, B.FESTIVE_LEAF, B.TREE_STAR];
+  for (let i = 0; i < 1000; i++) {
+    for (const id of materials) {
+      assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,id,i,0),true);
+    }
   }
-  assert.equal(canvases,3);
-  assert.equal(images,3000);
+  assert.equal(canvases,materials.length);
+  assert.equal(images,1000 * materials.length);
   assert.equal(filterWrites,0);
   assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,G.blocks.BLOCK.TORCH,0,0),false);
-  assert.equal(canvases,3);
+  assert.equal(canvases,materials.length);
 });

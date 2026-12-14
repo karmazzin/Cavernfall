@@ -997,6 +997,7 @@
     drawAirEntranceGuide(ctx, canvas, state);
 
     if (darkness > 0) drawDarknessMask(ctx, view, state, renderCamera, input, location, darkness);
+    Game.shows?.draw(ctx,state,renderCamera);
 
     ctx.restore();
 

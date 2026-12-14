@@ -126,6 +126,7 @@
     }
 
     function onKeyDown(event) {
+      if (Game.winterUi?.busy()) return;
       if (isTypingTarget(event.target)) return;
       if (isGameControl(event.code)) event.preventDefault();
       keys.add(event.code);

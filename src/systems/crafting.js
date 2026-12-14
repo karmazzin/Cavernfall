@@ -443,12 +443,26 @@
       crafting.result.result.durability
     );
 
+    if (Game.winter?.unpack(resultStack.id) && isCreativeMode(state)) {
+      resultStack.id=Game.winter.wrap(crafting.grid[4],0,true);
+    }
     if (!canCursorTakeResult(crafting.cursor, resultStack)) return;
 
     if (isSlotEmpty(crafting.cursor)) copySlot(crafting.cursor, resultStack);
     else crafting.cursor.count += resultStack.count;
 
     normalizeSlot(crafting.cursor);
+    if (Game.winter?.unpack(resultStack.id)) {
+      clearSlot(crafting.grid[4]);
+      Game.winter.unlock(state,'wrap');
+    }
+    if (resultStack.id === Game.items.ITEM.FIREWORK) {
+      const jar=Game.items.ITEM.GLASS_JAR, p=state.player;
+      if (!Game.inventory.addToInventory(state,jar,1))
+        state.foods.push({x:p.x,y:p.y,w:10,h:10,itemId:jar,amount:1,t:0,layer:p.layer||1});
+      Game.wildlife.initialize(state);
+      state.wildlife.push({...Game.wildlife.create('firefly',p.x,p.y-4),layer:p.layer||1});
+    }
     consumeCraftIngredients(crafting);
     if (Game.achievementsSystem) Game.achievementsSystem.recordCraft(state, resultStack.id);
     updateCraftingResult(state);
@@ -530,7 +544,9 @@
       pattern: [[Game.carving.createItemId(Game.carving.presets.smile), Game.blocks.BLOCK.TORCH]],
       result: { id: Game.carving.createItemId(Game.carving.presets.smile, true), count: 1 },
     }] : [];
-    return [...Game.craftingRecipes.RECIPES, ...lantern, ...smelting];
+    const paper = Game.items.ITEM.PAPER;
+    const gift = {name:'Подарок (стопка в центре)',pattern:[[paper,paper,paper],[paper,Game.items.ITEM.COAL,paper],[paper,paper,paper]],result:{id:Game.blocks.BLOCK.WRAPPED,count:1}};
+    return [...Game.craftingRecipes.RECIPES, gift, ...lantern, ...smelting];
   }
 
   function getRecipePagination(layout, totalEntries) {

@@ -6311,6 +6311,7 @@
       retrofitVillageBackWalls(state);
       retrofitVillageWorkyards(state);
       Game.layers.initialize(state);
+      Game.winter?.trees(state);
       placePlayerAtWorldCenter(state);
     },
     generateFireDimensionBundle,

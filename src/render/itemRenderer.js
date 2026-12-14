@@ -78,6 +78,7 @@
     const def = getItemDefinition(itemId);
     if (!def) return;
 
+    if (Game.winter?.icon(ctx,itemId,x,y,size)) return;
     if (def.kind === 'bucket') {
       ctx.fillStyle = '#424e5e';
       ctx.fillRect(x + size * .16, y + size * .27, size * .68, size * .19);

@@ -151,6 +151,7 @@
     const previousLayer = layer ?? (Game.layers?.at(state, tx, ty) || 1);
     const key = `${tx},${ty}`;
     if (layer != null && state.world[ty][tx] !== BLOCK.AIR && Game.layers.at(state, tx, ty) !== layer) return false;
+    if (state.world[ty][tx] !== id && state.parcels) delete state.parcels[key];
     if(state.world[ty][tx] !== id && state.carvedPumpkins) delete state.carvedPumpkins[`${tx},${ty}`];
     state.blockLayers ||= {};
     if (id === BLOCK.AIR) delete state.blockLayers[key];

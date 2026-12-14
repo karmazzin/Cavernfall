@@ -414,6 +414,7 @@
       state.surfaceAt = Array.isArray(data.surfaceAt) ? data.surfaceAt : state.surfaceAt;
       state.cavesMountains = data.cavesMountains && data.cavesMountains.version === 1 ? data.cavesMountains : null;
       state.wildlife = Array.isArray(data.wildlife) ? data.wildlife : null;
+      state.parcels = data.parcels || {};
       state.carvedPumpkins = data.carvedPumpkins && typeof data.carvedPumpkins === 'object' ? data.carvedPumpkins : {};
       state.christmas = data.christmas || null;
       state.christmasMobs = Array.isArray(data.christmasMobs) ? data.christmasMobs : [];
@@ -585,6 +586,7 @@
         ? {
             unlocked: data.achievements.unlocked && typeof data.achievements.unlocked === 'object' ? data.achievements.unlocked : {},
             order: Array.isArray(data.achievements.order) ? data.achievements.order : [],
+            snowTypes: (data.achievements.snowTypes || 0) & 7,
             scanTick: Number.isFinite(data.achievements.scanTick) ? data.achievements.scanTick : 0,
           }
         : state.achievements;

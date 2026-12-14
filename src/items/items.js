@@ -11,6 +11,8 @@
     PUMPKIN_FRUIT: 'pumpkin_fruit',
     PUMPKIN_SEEDS: 'pumpkin_seeds',
     GLASS: 'glass',
+    PAPER: 'paper', SNOWBALL: 'snowball', FIREWORK: 'firework',
+    DOUGH_MAN: 'dough_man', GINGER: 'gingerbread',
     GLASS_JAR: 'glass_jar',
     FIREFLY_JAR: 'firefly_jar',
     RAW_BERRY_PIE: 'raw_berry_pie',
@@ -245,6 +247,9 @@
     [ITEM.PUMPKIN_FRUIT]: { id: ITEM.PUMPKIN_FRUIT, label: 'Тыква', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 10 },
     [ITEM.PUMPKIN_SEEDS]: { id: ITEM.PUMPKIN_SEEDS, label: 'Тыквенные семена', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
     [ITEM.GLASS]: { id: ITEM.GLASS, label: 'Стекло', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
+    ...Object.fromEntries([[ITEM.PAPER,'Бумага'],[ITEM.SNOWBALL,'Снежок'],[ITEM.FIREWORK,'Фейерверк'],
+      [ITEM.DOUGH_MAN,'Сырой пряничный человечек'],[ITEM.GINGER,'Пряничный человечек']].map(([id,label]) =>
+      [id,{id,label,kind:id===ITEM.GINGER?'food':'material',foodRestore:id===ITEM.GINGER?80:0,stackLimit:STACK_LIMIT}])),
     [ITEM.GLASS_JAR]: { id: ITEM.GLASS_JAR, label: 'Стеклянная банка', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
     [ITEM.FIREFLY_JAR]: { id: ITEM.FIREFLY_JAR, label: 'Банка со светлячком', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
     [ITEM.RAW_BERRY_PIE]: { id: ITEM.RAW_BERRY_PIE, label: 'Ягодный пирог (сырой)', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
@@ -726,6 +731,12 @@
   }
 
   function getItemDefinition(itemId) {
+    if (typeof itemId === 'string') {
+      if (itemId.startsWith('parcel:') && Game.winter?.unpack(itemId))
+        return {id:itemId,label:'Подарок',kind:'block',placeable:true,blockId:BLOCK.WRAPPED,stackLimit:1};
+      if (itemId.startsWith('show:') && Game.shows?.parse(itemId))
+        return {...ITEM_DEFS[ITEM.FIREWORK],id:itemId,label:'Фейерверк • '+Game.shows.parse(itemId).name};
+    }
     if (itemId === BLOCK.WATER || itemId === BLOCK.LAVA) {
       return { id: itemId, label: itemId === BLOCK.WATER ? 'Ведро воды' : 'Ведро лавы',
         kind: 'bucket', stackLimit: 1, liquidBlock: itemId,

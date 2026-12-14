@@ -268,6 +268,10 @@
     const homeNode = getNodeById(state, human.homeNodeId);
     const roll = Math.random();
 
+    if (state.celebrating && centerNodes.length) {
+      assignRoute(state,human,centerNodes[Math.floor(rand(0,centerNodes.length))],HUMAN_STATE.IDLE);
+      return;
+    }
     if (human.role === HUMAN_ROLE.GUARD) {
       const preferredTower = human.towerNodeId ? getNodeById(state, human.towerNodeId) : null;
       const target = preferredTower && roll < 0.62
@@ -345,7 +349,7 @@
       if (!Array.isArray(human.route)) human.route = [];
       const village = getVillage(state, human.villageId);
       const threat = nearestThreat(state, human);
-      const night = isNightTime(state);
+      const night = isNightTime(state) && !state.celebrating;
       human.attackCd = Math.max(0, (human.attackCd || 0) - dt);
       human.stateTimer -= dt;
       updateMobMediumState(state, human);

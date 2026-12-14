@@ -7,6 +7,7 @@
   // catalogue used by creative and infinite-inventory modes.
   const SEASONAL_BLOCKS = new Set([
     BLOCK.CARVING_BENCH, BLOCK.CARVED_PUMPKIN, BLOCK.JACK_O_LANTERN,
+    BLOCK.WRAPPED, BLOCK.BLUE_GIFT, BLOCK.GOLD_GIFT,
     BLOCK.GIFT, BLOCK.FESTIVE_LEAF, BLOCK.TREE_STAR,
     BLOCK.SNOWMAN_BODY, BLOCK.SNOWMAN_HEAD, BLOCK.ICE, BLOCK.HAY_BALE,
   ]);
@@ -31,6 +32,7 @@
       entries.push(createItemStack(itemId, def.stackLimit > 1 ? def.stackLimit : 1, durability));
     }
 
+    if (Game.winter) entries.push(createItemStack(Game.winter.wrap({id:ITEM.GINGER,count:1},0,true),1));
     return entries;
   }
 

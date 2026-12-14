@@ -65,6 +65,16 @@
   }
 
   function moveEntity(state, ent, dt) {
+    if (ent.fleeWinter && !ent.isBoss) {
+      ent.vx=ent.fleeWinter*90;
+      ent.dir=ent.fleeWinter;
+      delete ent.fleeWinter;
+    }
+    if (ent.snowPush) {
+      ent.vx+=ent.snowPush;
+      ent.snowPush*=Math.max(0,1-7*dt);
+      if (Math.abs(ent.snowPush)<1) delete ent.snowPush;
+    }
     ent.onGround = false;
 
     const totalDx = ent.vx * dt;

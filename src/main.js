@@ -543,6 +543,7 @@
       if (button.id === 'mode_creative') applyWorldMode('creative');
       if (button.id === 'mode_infinite_inventory') applyWorldMode('infinite_inventory');
       if (button.id === 'mode_spectator') applyWorldMode('spectator');
+      if (button.id === 'winter') Game.winterUi.options(state,()=>saveCurrentWorld(false,true));
       if (button.id === 'toggle_speech') {
         if (!state.settings) state.settings = {};
         state.settings.ambientNpcSpeech = state.settings.ambientNpcSpeech === false;
@@ -611,6 +612,8 @@
     },
     onAction(action, worldId) {
       if (app.creatingWorld) return;
+      if (action === 'receive-gift') { Game.winterUi.receive(refreshWorldList); return; }
+      if (action === 'winter-options') { Game.winterUi.options(); return; }
       if (action === 'open-christmas' && Game.christmas.isAvailable()) {
         app.newWorld = Game.christmas.prepareOptions({ ...app.newWorld, worldType: 'christmas' });
         app.screen = 'new-world';
@@ -819,7 +822,7 @@
 
   function update(dt) {
     syncBodyUiState();
-    Game.audio.updateHorrorMusic(app.screen === 'playing' && Game.horror.isWorld(state)
+    Game.audio.updateHorrorMusic(!Game.winter?.isWinter() && app.screen === 'playing' && Game.horror.isWorld(state)
       && !state.pause.open && !state.gameOver && !state.carving?.open && !document.hidden, dt);
     Game.audio.updateHorrorAmbience(app.screen === 'playing' && Game.horror.isWorld(state) && state.activeDimension === 'overworld'
       && !state.pause.open && !state.gameOver && !state.carving?.open && !document.hidden, state, dt);
@@ -886,6 +889,9 @@
     updateFood(state, dt);
     });
     }
+    if (!Game.christmas.isWorld(state) && state.christmasMobs?.length) Game.christmas.updateMobs(state,dt);
+    Game.winter?.update(state,dt);
+    Game.shows?.update(state,dt);
     if (!Game.christmas.isWorld(state)) updateFirePyramid(state, dt);
     if (updateWaterWell) updateWaterWell(state, dt);
     if (updateSteamQuest) updateSteamQuest(state, dt);
@@ -1078,6 +1084,12 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    Game.winterUi?.music(app.screen==='playing' && !state.pause.open && !state.gameOver && !document.hidden,dt);
+    if (Game.winterUi?.busy()) {
+      input.mouse.down=false; input.mouse.justPressed=false; input.keys?.clear();
+      requestAnimationFrame(loop);
+      return;
+    }
     if (app.screen === 'playing') {
     state.autosaveTick += dt;
     if (state.autosaveTick >= (state.saveError ? 30 : 5)) {

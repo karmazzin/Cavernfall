@@ -4,6 +4,13 @@
   const { ITEM } = Game.items;
 
   const RECIPES = [
+    {name:'Бумага',pattern:[[BLOCK.PLANK]],result:{id:ITEM.PAPER,count:4}},
+    {name:'Снежки',pattern:[[BLOCK.SNOW]],result:{id:ITEM.SNOWBALL,count:4}},
+    {name:'Снег',pattern:[[ITEM.SNOWBALL,ITEM.SNOWBALL],[ITEM.SNOWBALL,ITEM.SNOWBALL]],result:{id:BLOCK.SNOW,count:1}},
+    {name:'Голова снеговика',pattern:[[ITEM.COAL,BLOCK.SNOW,ITEM.COAL]],result:{id:BLOCK.WINTER_HEAD,count:1}},
+    {name:'Пряничный человечек (сырой)',pattern:[[null,ITEM.DOUGH,null],[ITEM.DOUGH,ITEM.BERRIES,ITEM.DOUGH],[ITEM.DOUGH,null,ITEM.DOUGH]],result:{id:ITEM.DOUGH_MAN,count:1}},
+    {name:'Фейерверки',pattern:[[ITEM.PAPER,ITEM.FIREFLY_JAR,ITEM.PAPER]],result:{id:ITEM.FIREWORK,count:4}},
+    {name:'Стол фейерверков',pattern:[[ITEM.PAPER,ITEM.GLASS_JAR,ITEM.PAPER],[BLOCK.PLANK,BLOCK.PLANK,BLOCK.PLANK],[BLOCK.PLANK,null,BLOCK.PLANK]],result:{id:BLOCK.SHOW_TABLE,count:1}},
     { name: 'Ведро', pattern: [[ITEM.IRON_INGOT, null, ITEM.IRON_INGOT], [null, ITEM.IRON_INGOT, null]], result: { id: ITEM.BUCKET, count: 1 } },
     { name: 'Вкусная палка', pattern: [[ITEM.STICK, ITEM.RAW_MUTTON]], result: { id: ITEM.TASTY_STICK, count: 1 } },
     { name: 'Тыквенные семена', pattern: [[ITEM.PUMPKIN_FRUIT]], result: { id: ITEM.PUMPKIN_SEEDS, count: 6 } },
@@ -104,8 +111,8 @@
     },
     {
       name: 'Мука',
-      pattern: [[ITEM.WHEAT]],
-      result: { id: ITEM.FLOUR, count: 3 },
+      pattern: [[ITEM.WHEAT, ITEM.WHEAT]],
+      result: { id: ITEM.FLOUR, count: 6 },
     },
     {
       name: 'Деревянная кирка',
@@ -516,6 +523,12 @@
 
   function findMatchingRecipe(gridSlots) {
     const occupied = gridSlots.filter(slot => slot && slot.count > 0 && slot.id != null);
+    if (occupied.length === 9 && gridSlots.every((s,i)=>i===4 || s.id===ITEM.PAPER)) {
+      const id = Game.winter?.wrap(gridSlots[4]);
+      if (!id) return null;
+      const result = {id,count:1};
+      return {recipe:{name:'Подарок',result},result};
+    }
     if (occupied.length === 2) {
       const carved = occupied.find(slot => Game.carving?.parseItemId(slot.id)?.lit === false);
       if (carved && occupied.some(slot => slot.id === BLOCK.TORCH)) {

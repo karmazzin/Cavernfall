@@ -158,6 +158,8 @@
     DAISY: 153,
     POPPY: 154,
     CORNFLOWER: 155,
+    WRAPPED: 156, SHOW_TABLE: 157, WINTER_HEAD: 158,
+    BLUE_GIFT: 159, GOLD_GIFT: 160,
 
 
 
@@ -510,6 +512,11 @@
   for(const name of ['REED','LILY','VINE','FERN','BERRY_BUSH','BERRY_BUSH_RIPE']) GROUND_COVER.add(BLOCK[name]);
 
   for (const [id, label, color, time] of [
+    [BLOCK.WRAPPED, 'Подарок в обёртке', '#cb344c', .45],
+    [BLOCK.BLUE_GIFT, 'Деревенский подарок', '#3c88da', .45],
+    [BLOCK.GOLD_GIFT, 'Редкий подарок', '#f4b734', .45],
+    [BLOCK.SHOW_TABLE, 'Стол фейерверков', '#526796', 1],
+    [BLOCK.WINTER_HEAD, 'Голова снеговика', '#ecfaff', .4],
     [BLOCK.GIFT, 'Подарок', '#c93652', .45],
     [BLOCK.FESTIVE_LEAF, 'Нарядная еловая хвоя', '#285846', .3],
     [BLOCK.TREE_STAR, 'Новогодняя звезда', '#ffdd68', .3],

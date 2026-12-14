@@ -603,6 +603,11 @@
 
     if (state._berryHarvestLatch && !input.mouse.justPressed) {state.breaking=null;return;}
     state._berryHarvestLatch=false;
+    if (Game.winter?.click(state,input,pointer,dist)) {
+      state.breaking=null;
+      input.mouse.justPressed=false;
+      return;
+    }
     if (!rightClick && Game.christmas?.isWorld(state)) {
       const target = Game.christmas.mobEntries(state).find(({mob}) => wx >= mob.x && wx <= mob.x+mob.w && wy >= mob.y && wy <= mob.y+mob.h);
       if (target) {
@@ -934,10 +939,11 @@
         }
         const id = selectedPlaceableId(state) || (hasCreativePlacement(state) ? selectedItemId(state) : null);
         if (id && canPlaceBlock(state, tx, ty, id, placementLayer)) {
-          const used = hasCreativePlacement(state) && id !== BLOCK.GIFT ? id : consumeSelectedPlaceable(state);
+          const used = hasCreativePlacement(state) && id !== BLOCK.GIFT && id !== BLOCK.WRAPPED ? id : consumeSelectedPlaceable(state);
           if (used) {
             Game.layers.place(state, tx, ty, used, placementLayer);
             if(Game.carving?.parseItemId(heldId)) (state.carvedPumpkins ||= {})[`${tx},${ty}`]=heldId;
+            Game.winter?.placed(state,tx,ty,used,heldId,placementLayer);
             Game.layers.notify(state, placementLayer);
             if (used === BLOCK.FURNACE) ensureFurnaceAt(state, tx, ty);
           }
@@ -950,7 +956,9 @@
 
     if (isCreative(state)) {
       if (!input.mouse.justPressed) return;
-      if (block === BLOCK.GIFT) Game.christmas.openGift(state, tx*TILE, ty*TILE);
+      if (Game.winter?.giftBlocks.has(block)) {
+        if (!Game.winter.collect(state,tx,ty,false)) { state.breaking=null; input.mouse.justPressed=false; return; }
+      } else if (block === BLOCK.GIFT) Game.christmas.openGift(state, tx*TILE, ty*TILE);
       else {
         const drop = getBlockDrop(block, state, tx, ty);
         addToInventory(state, drop.id, drop.count);
@@ -1014,7 +1022,9 @@
         input.mouse.justPressed = false;
         return;
       }
-      if (block === BLOCK.GIFT) Game.christmas.openGift(state, tx*TILE, ty*TILE);
+      if (Game.winter?.giftBlocks.has(block)) {
+        if (!Game.winter.collect(state,tx,ty,false)) { state.breaking=null; input.mouse.justPressed=false; return; }
+      } else if (block === BLOCK.GIFT) Game.christmas.openGift(state, tx*TILE, ty*TILE);
       else {
         const drop = getBlockDrop(block, state, tx, ty);
         addToInventory(state, drop.id, drop.count);

@@ -7,6 +7,18 @@
   const { hasFullFriendshipArmor } = Game.combat;
 
   const ACHIEVEMENTS = [
+    ...[
+      ['wrap','Тайный Санта','Создай подарок.',BLOCK.WRAPPED],
+      ['send','От всего сердца','Отправь подарок.',ITEM.PAPER],
+      ['open','А что внутри?','Открой подарок.',BLOCK.BLUE_GIFT],
+      ['friend','Снежный друг','Создай снеговика.',BLOCK.WINTER_HEAD],
+      ['family','Снежная семья','Создай все три вида снеговиков.',BLOCK.SNOW],
+      ['santa','Я в него верю!','Встреть Дедушку Мороза.',BLOCK.TREE_STAR],
+      ['cookie','Сладкая жизнь','Съешь пряник.',ITEM.GINGER],
+      ['launch','Праздник начинается','Запусти фейерверк.',ITEM.FIREWORK],
+      ['rainbow','Все цвета радуги','Запусти радужный салют.',BLOCK.SHOW_TABLE],
+      ['newyear','С Новым годом!','Встреть новогоднюю ночь.',BLOCK.FESTIVE_LEAF],
+    ].map(([id,title,desc,iconId])=>({id:'winter_'+id,title,desc,iconId,group:'Мороз и праздники'})),
     { id: 'craft_planks', title: 'Доски', desc: 'Скрафти доски.', iconId: BLOCK.PLANK, group: 'Старт' },
     { id: 'craft_sticks', title: 'Палки', desc: 'Скрафти палки.', iconId: ITEM.STICK, group: 'Старт' },
     { id: 'craft_torch', title: 'Первый факел', desc: 'Скрафти факел.', iconId: BLOCK.TORCH, group: 'Старт' },
