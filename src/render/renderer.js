@@ -254,6 +254,20 @@
     ctx.fill();
   }
 
+  // The same three gradients light every torch, lava tile and furnace.
+  const lampSprites = new Map();
+  function drawLamp(mask, light) {
+    const { radius, inner, strength, x, y } = light;
+    let sprite = lampSprites.get(radius);
+    if (!sprite) {
+      sprite = document.createElement('canvas');
+      sprite.width = sprite.height = radius;
+      applyLight(sprite.getContext('2d'),radius/2,radius/2,inner/2,radius/2,strength);
+      lampSprites.set(radius,sprite);
+    }
+    mask.drawImage(sprite,x-radius,y-radius,radius*2,radius*2);
+  }
+
   function applyLightCone(ctx, x, y, angle, spread, innerRadius, radius, strength = 1) {
     ctx.save();
     ctx.beginPath();
@@ -266,7 +280,11 @@
   }
 
   function drawDarknessMask(ctx, canvas, state, camera, input, location, darkness) {
-    const maskCtx = ensureDarknessMask(canvas);
+    // Light gradients are smooth. Rasterize at half resolution and round
+    // dimensions once so fractional viewport sizes don't reset the canvas.
+    const maskCtx = ensureDarknessMask({width:Math.ceil(canvas.width/2),height:Math.ceil(canvas.height/2)});
+    maskCtx.save();
+    maskCtx.scale(0.5,0.5);
     maskCtx.clearRect(0, 0, canvas.width, canvas.height);
     maskCtx.globalCompositeOperation = 'source-over';
     maskCtx.fillStyle = `rgba(0, 0, 0, ${darkness})`;
@@ -304,11 +322,12 @@
       if(Math.abs(x*TILE-camera.x)<canvas.width/VIEW_ZOOM+TILE && Math.abs(y*TILE-camera.y)<canvas.height/VIEW_ZOOM+TILE) applyLight(maskCtx,x*TILE-camera.x+8,y*TILE-camera.y+8,15,100,.9);
     }
     for (const light of worldLights) {
-      applyLight(maskCtx, light.x, light.y, light.inner, light.radius, light.strength || 1);
+      drawLamp(maskCtx,light);
     }
     maskCtx.restore();
 
-    ctx.drawImage(darknessMaskCanvas, 0, 0);
+    maskCtx.restore();
+    ctx.drawImage(darknessMaskCanvas,0,0,darknessMaskCanvas.width*2,darknessMaskCanvas.height*2);
   }
 
   function getHoveredChest(state, camera, input, canvas) {
@@ -780,6 +799,41 @@
     ctx.textAlign = 'left';
   }
 
+  // Keep static masonry in bounded 16x16 chunks. Compare actual cells so
+  // mining, layer changes and world loads are visible on the very next frame.
+  const masonry = new Set([BLOCK.STONE, BLOCK.DEEPSTONE, BLOCK.BLACKSTONE, BLOCK.DIRT,
+    BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.SAND, BLOCK.PATH, BLOCK.BEDROCK]);
+  const masonryChunks = new Map();
+  function drawMasonry(ctx,state,camera,startX,startY,endX,endY) {
+    const size = 16;
+    for (let y0=startY-startY%size; y0<=endY; y0+=size) {
+      for (let x0=startX-startX%size; x0<=endX; x0+=size) {
+        const key = y0*WORLD_W+x0;
+        let chunk = masonryChunks.get(key);
+        if (!chunk) {
+          const image = document.createElement('canvas');
+          image.width = image.height = size*TILE;
+          chunk = {image, ctx:image.getContext('2d'), ids:new Uint16Array(size*size)};
+        }
+        masonryChunks.delete(key);
+        masonryChunks.set(key,chunk);
+        if (masonryChunks.size>64) masonryChunks.delete(masonryChunks.keys().next().value);
+        for (let dy=0; dy<size && y0+dy<WORLD_H; dy++) {
+          const row = state.world[y0+dy];
+          for (let dx=0; dx<size && x0+dx<WORLD_W; dx++) {
+            const id = row[x0+dx], i = dy*size+dx;
+            const tile = masonry.has(id) && Game.layers.at(state,x0+dx,y0+dy)===1 ? id : 0;
+            if (chunk.ids[i]===tile) continue;
+            chunk.ids[i]=tile;
+            chunk.ctx.clearRect(dx*TILE,dy*TILE,TILE,TILE);
+            if (tile) drawBlock(chunk.ctx,tile,dx*TILE,dy*TILE);
+          }
+        }
+        ctx.drawImage(chunk.image,x0*TILE-camera.x,y0*TILE-camera.y);
+      }
+    }
+  }
+
   function draw(ctx, canvas, state, camera, input) {
     const time = performance.now() / 1000;
     const quake = state.quake;
@@ -846,6 +900,8 @@
 
     Game.backgroundRenderer.draw(ctx, state.backdrop, renderCamera, startX, startY, endX, endY);
 
+    const cachedTerrain = state.worldMeta.worldType === 'infinite_village' && state.activeDimension === 'overworld';
+    if (cachedTerrain) drawMasonry(ctx,state,renderCamera,startX,startY,endX,endY);
     const christmasTerrain = Game.christmas?.isWorld(state);
     for (let y = startY; y <= endY; y += 1) {
       for (let x = startX; x <= endX; x += 1) {
@@ -854,6 +910,7 @@
         const sx = x * TILE - renderCamera.x;
         const sy = y * TILE - renderCamera.y;
         const secondLayer = Game.layers.at(state, x, y) === 2;
+        if (cachedTerrain && masonry.has(id) && Game.layers.at(state,x,y)===1) continue;
         if (christmasTerrain && Game.christmasRenderer.drawTerrainBlock(ctx, id, sx, sy, secondLayer)) continue;
         if (secondLayer && drawSecondLayerBlock(ctx, id, sx, sy)) continue;
         ctx.save();
@@ -926,14 +983,28 @@
       drawItem(ctx, ITEM.FINAL_AMULET, fall.x - renderCamera.x, fall.y - renderCamera.y, 18);
     }
 
-    for (const animal of state.animals) drawSheep(ctx, animal, renderCamera, time);
+    const visible = npc => npc.x >= renderCamera.x-48 && npc.x <= renderCamera.x+view.width+48 &&
+      npc.y >= renderCamera.y-48 && npc.y <= renderCamera.y+view.height+144;
+    for (const animal of state.animals) if (visible(animal)) drawSheep(ctx, animal, renderCamera, time);
     for (const zombie of state.zombies) drawZombie(ctx, zombie, renderCamera, time);
     for (const spider of state.spiders) drawSpider(ctx, spider, renderCamera, time);
     for (const guard of state.fireGuards || []) drawFireGuard(ctx, guard, renderCamera, time);
     for (const waterfolk of state.waterfolk || []) drawWaterfolk(ctx, waterfolk, renderCamera, time);
     for (const windy of state.windfolk || []) drawWindfolk(ctx, windy, renderCamera, time);
-    for (const human of state.humans || []) drawHuman(ctx, human, renderCamera, time);
-    for (const dwarf of state.dwarves || []) drawDwarf(ctx, state, dwarf, renderCamera, time);
+    for (const human of state.humans || []) {
+      if (!visible(human)) continue;
+      if (human.profession === 'smith' && human.state === 'work' && human.atWork) {
+        const sx = human.x - renderCamera.x + 14;
+        const sy = human.y - renderCamera.y - 90;
+        for (let i=0; i<5; i++) {
+          const t = (time*0.42+i/5)%1;
+          ctx.fillStyle = `rgba(126,120,117,${0.6*(1-t)})`;
+          ctx.fillRect(Math.round(sx+12*t+4*Math.sin(time+t*6)),Math.round(sy-t*36),5+6*t,5+6*t);
+        }
+      }
+      drawHuman(ctx, human, renderCamera, time);
+    }
+    for (const dwarf of state.dwarves || []) if (visible(dwarf)) drawDwarf(ctx, state, dwarf, renderCamera, time);
     if (state.activeDimension === 'underground' && state.undergroundWorldMeta && state.undergroundWorldMeta.king) {
       for (const keeper of state.undergroundWorldMeta.keepers || []) drawUndergroundKeeper(ctx, keeper, renderCamera, time);
       drawUndergroundKing(ctx, state.undergroundWorldMeta.king, renderCamera, time);

@@ -173,6 +173,11 @@
     const tx = Math.floor(px / TILE);
     const ty = Math.floor(py / TILE);
     const block = getBlock(state, tx, ty, ent ? (ent.layer || 1) : (state._interactionLayer || 1));
+    // A village shaft has a walkable path across its mouth. Only the player
+    // climbing through the paired ladder segments can cross this tile.
+    if (block === BLOCK.PATH && ent && ent === state.player &&
+        ent.crossingLadder &&
+        getBlock(state,tx,ty-1,1) === BLOCK.LADDER && getBlock(state,tx,ty+1,1) === BLOCK.LADDER) return false;
     if (block === BLOCK.DOOR) return !isOpenDoorAt(state, tx, ty);
     if (block === BLOCK.INVISIBLE_BLOCK && ent === state.player && Game.invisibilitySystem && Game.invisibilitySystem.canPhaseInvisibleBlocks(state)) return false;
     return blockSolid(block);

@@ -268,7 +268,14 @@
       return;
     }
 
-    if (human.profession === 'farmer') {
+    if (human.profession === 'smith') {
+      ctx.fillStyle = '#363039';
+      ctx.fillRect(x+2,y,8,3);
+      ctx.fillRect(x+3,y+10,6,8);
+      ctx.fillStyle = '#da8444';
+      ctx.fillRect(x+2,y+14,8,2);
+      drawHeldTool(ctx, ITEM.IRON_PICKAXE, x, y, human.dir, human.atWork ? Math.sin(time*5)*0.45 : 0);
+    } else if (human.profession === 'farmer') {
       ctx.fillStyle = '#9d7a43';
       ctx.fillRect(x + 2, y, 8, 3);
       ctx.fillStyle = '#d8bf74';

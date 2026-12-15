@@ -805,7 +805,7 @@
           return;
         }
         if (Game.layers.same(state.player, dwarf) && input.mouse.justPressed && settlement && !settlement.hostileToPlayer && (settlement.alertLevel || 0) === 0) {
-          Game.crafting.openTrade(state, dwarf.settlementId);
+          Game.crafting.openTrade(state, dwarf.settlementId, dwarf.id);
           input.mouse.justPressed = false;
           return;
         }
@@ -908,7 +908,9 @@
       return;
     }
 
-    if (Game.layers.at(state, tx, ty) === 1 && block === BLOCK.CHEST && input.mouse.justPressed) {
+    if (block === BLOCK.CHEST && input.mouse.justPressed &&
+        (Game.layers.at(state, tx, ty) === 1 || (Game.layers.at(state, tx, ty) === 2 &&
+          Game.chestSystem.getChestAt(state,tx,ty)?.ownerSettlementId?.startsWith('human-village-')))) {
       Game.crafting.openChest(state, tx, ty);
       state.breaking = null;
       input.mouse.justPressed = false;

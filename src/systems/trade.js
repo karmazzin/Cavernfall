@@ -2,7 +2,7 @@
   const Game = window.MC2D;
   const { ITEM } = Game.items;
   const { BLOCK } = Game.blocks;
-  const { addToInventory, countItem, removeItem } = Game.inventory;
+  const { countItem, removeItem } = Game.inventory;
   const { getNearestTrader } = Game.dwarvesEntity;
   const { getNearestHumanTrader } = Game.humansEntity;
 
@@ -14,6 +14,11 @@
   ];
 
   const HUMAN_OFFERS = {
+    smith: [
+      { id: 'h_iron', label: '1 железный слиток', costId: ITEM.COIN, cost: 3, rewardId: ITEM.IRON_INGOT, rewardCount: 1 },
+      { id: 'h_pick', label: 'Железная кирка', costId: ITEM.COIN, cost: 9, rewardId: ITEM.IRON_PICKAXE, rewardCount: 1 },
+      { id: 'h_axe', label: 'Железный топор', costId: ITEM.COIN, cost: 9, rewardId: ITEM.IRON_AXE, rewardCount: 1 },
+    ],
     farmer: [
       { id: 'h_wheat', label: '6 пшеницы', costId: ITEM.COIN, cost: 1, rewardId: ITEM.WHEAT, rewardCount: 6 },
       { id: 'h_carrot', label: '4 моркови', costId: ITEM.COIN, cost: 1, rewardId: ITEM.CARROT, rewardCount: 4 },
@@ -48,6 +53,7 @@
   };
 
   const HUMAN_PROFESSION_LABELS = {
+    smith: 'Кузнец',
     farmer: 'Фермер',
     shepherd: 'Пастух',
     mason: 'Каменщик',
@@ -56,6 +62,21 @@
     merchant: 'Торговец',
     guard: 'Страж',
   };
+
+  // The last row is a purchase from the player. Keep buyback prices
+  // below retail, including offers from other professions.
+  function buyback(id, label, costId, cost) {
+    return { id, label, costId, cost, rewardId: ITEM.COIN, rewardCount: 1 };
+  }
+  HUMAN_OFFERS.farmer.push(buyback('sell_wheat','8 пшеницы',ITEM.WHEAT,8));
+  HUMAN_OFFERS.shepherd.push(buyback('sell_carrot','6 моркови',ITEM.CARROT,6));
+  HUMAN_OFFERS.lumber.push(buyback('sell_wood','6 дерева',BLOCK.WOOD,6));
+  HUMAN_OFFERS.mason.push(buyback('sell_stone','12 камня',BLOCK.STONE,12));
+  HUMAN_OFFERS.miner.push(buyback('sell_ladders','6 лестниц',BLOCK.LADDER,6));
+  HUMAN_OFFERS.smith.push(buyback('sell_coal','3 угля',ITEM.COAL,3));
+  HUMAN_OFFERS.smith.push(buyback('sell_iron','1 ед. сырого железа',ITEM.RAW_IRON,1));
+  HUMAN_OFFERS.merchant.push(buyback('sell_gold','1 рудное золото',ITEM.RAW_GOLD,1));
+  DWARF_TRADE_OFFERS.push(buyback('sell_planks','8 досок',BLOCK.PLANK,8));
 
   function getAvailableTrader(state) {
     return getNearestTrader(state, 86) || getNearestHumanTrader(state, 86);
@@ -70,7 +91,7 @@
   function getTraderTitle(trader) {
     if (!trader) return '';
     if (trader.kind === 'human') return `Житель: ${HUMAN_PROFESSION_LABELS[trader.human.profession] || 'Житель'}`;
-    return 'Спокойный гном рядом';
+    return 'Гном';
   }
 
   function canAfford(state, offer) {
@@ -87,12 +108,21 @@
       state.ui.noticeTimer = 3;
       return false;
     }
-    if (!removeItem(state, offer.costId, offer.cost)) return false;
     if (spots) {
+      if (!removeItem(state, offer.costId, offer.cost)) return false;
       for (const spot of spots) state.animals.push(Game.animalsEntity.createSheep(spot.x, spot.y));
       return true;
     }
-    addToInventory(state, offer.rewardId, offer.rewardCount);
+    // Payment may free a slot. Try both halves on copies before changing
+    // real stacks, including the case where only part of the reward fits.
+    const { getStorageSlots, cloneSlot, copySlot, addItemToSlots } = Game.inventory;
+    const slots = getStorageSlots(state);
+    const draft = slots.map(slot => cloneSlot(slot));
+    const payment = { player: { hotbar: draft, inventory: [] } };
+    if (!removeItem(payment, offer.costId, offer.cost)) return false;
+    if (addItemToSlots(draft,offer.rewardId,offer.rewardCount)) return false;
+    slots.forEach((slot,i) => copySlot(slot,draft[i]));
+    Game.christmas?.observeItem(state,offer.rewardId);
     return true;
   }
 

@@ -158,7 +158,10 @@
     }
 
     player.stepUpHeight = player.inWater ? TILE : 0;
+    player.crossingLadder = onLadder && ((!controlsLocked && input.keys.has('KeyS')) ||
+      [blockCenter,blockHead,blockFeet].includes(BLOCK.PATH) || jump);
     moveEntity(state, player, dt);
+    player.crossingLadder = false;
     Game.caveFeatures?.landing(state, preMoveVy);
     player.stepUpHeight = 0;
     player.x = clamp(player.x, 0, WORLD_W * TILE - player.w);

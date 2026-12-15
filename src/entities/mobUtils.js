@@ -76,7 +76,55 @@
     }
   }
 
+  // Graphs are static between world generation and load. Keep the index
+  // outside the save and rebuild when a graph or either array is replaced.
+  const routes = new WeakMap();
+  function navigation(graph) {
+    const { nodes, edges } = graph;
+    const cached = routes.get(graph);
+    if (cached?.nodes === nodes && cached?.edges === edges &&
+        cached.nodeCount === nodes.length && cached.edgeCount === edges.length) return cached;
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    const settlements = new Map();
+    for (const node of nodes) {
+      if (!settlements.has(node.settlementId)) settlements.set(node.settlementId,[]);
+      settlements.get(node.settlementId).push(node);
+    }
+    const outgoing = new Map();
+    for (const edge of edges) {
+      if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
+      outgoing.get(edge.from).push(edge);
+    }
+    const index = { nodes, edges, nodeCount: nodes.length, edgeCount: edges.length, byId, outgoing, settlements };
+    routes.set(graph, index);
+    return index;
+  }
+
+  function settlementPath(graph, settlementId, fromId, toId) {
+    if (!fromId || !toId) return [];
+    if (fromId === toId) return [fromId];
+    const { byId, outgoing } = navigation(graph);
+    const queue = [fromId];
+    const prev = new Map([[fromId,null]]);
+    for (let i=0; i<queue.length; i++) {
+      const current = queue[i];
+      for (const {to} of outgoing.get(current) || []) {
+        if (prev.has(to) || byId.get(to)?.settlementId !== settlementId) continue;
+        prev.set(to,current);
+        if (to === toId) {
+          const path = [];
+          for (let id=to; id; id=prev.get(id)) path.push(id);
+          return path.reverse();
+        }
+        queue.push(to);
+      }
+    }
+    return [];
+  }
+
   Game.mobUtils = {
+    navigation,
+    settlementPath,
     ensureMobState,
     updateMobMediumState,
     getWaterEscapeDir,

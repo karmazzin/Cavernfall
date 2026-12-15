@@ -118,14 +118,14 @@
   }
 
   function getNodeById(state, nodeId) {
-    return state.dwarfColony.nodes.find((node) => node.id === nodeId) || null;
+    return Game.mobUtils.navigation(state.dwarfColony).byId.get(nodeId) || null;
   }
 
   function getNearestNode(state, settlementId, x, y, kinds = null) {
     let best = null;
     let bestDist = Infinity;
-    for (const node of state.dwarfColony.nodes) {
-      if (node.settlementId !== settlementId) continue;
+    const nodes = Game.mobUtils.navigation(state.dwarfColony).settlements.get(settlementId);
+    for (const node of nodes || []) {
       if (kinds && !kinds.includes(node.kind)) continue;
       const dist = Math.abs(node.x - x) + Math.abs(node.y - y);
       if (dist < bestDist) {
@@ -136,36 +136,9 @@
     return best;
   }
 
-  function findPath(state, settlementId, fromId, toId) {
-    if (!fromId || !toId || fromId === toId) return fromId && toId ? [fromId] : [];
-    const queue = [fromId];
-    const prev = new Map([[fromId, null]]);
-    while (queue.length) {
-      const current = queue.shift();
-      for (const edge of state.dwarfColony.edges) {
-        if (edge.from !== current) continue;
-        const next = edge.to;
-        const nextNode = getNodeById(state, next);
-        if (!nextNode || nextNode.settlementId !== settlementId || prev.has(next)) continue;
-        prev.set(next, current);
-        if (next === toId) {
-          const path = [toId];
-          let cursor = current;
-          while (cursor) {
-            path.unshift(cursor);
-            cursor = prev.get(cursor);
-          }
-          return path;
-        }
-        queue.push(next);
-      }
-    }
-    return [];
-  }
-
   function assignRoute(state, dwarf, destinationNode, kind, worksiteIndex = -1) {
     const startNode = getNearestNode(state, dwarf.settlementId, Math.floor((dwarf.x + dwarf.w / 2) / TILE), Math.floor((dwarf.y + dwarf.h) / TILE), ['hall', 'shaft', 'home', 'stock', 'worksite']);
-    const path = findPath(state, dwarf.settlementId, startNode ? startNode.id : destinationNode.id, destinationNode.id);
+    const path = Game.mobUtils.settlementPath(state.dwarfColony, dwarf.settlementId, startNode ? startNode.id : destinationNode.id, destinationNode.id);
     dwarf.route = path.length ? path : [destinationNode.id];
     dwarf.routeIndex = 0;
     dwarf.routeTargetId = destinationNode.id;
@@ -201,8 +174,9 @@
     ensureColony(state);
     const home = findHome(state, dwarf.homeId);
     const hallNode = getNearestNode(state, dwarf.settlementId, settlement.hallX, settlement.hallY, ['hall']);
-    const stockNodes = state.dwarfColony.nodes.filter((node) => node.settlementId === dwarf.settlementId && node.kind === 'stock');
-    const workNodes = state.dwarfColony.nodes.filter((node) => node.settlementId === dwarf.settlementId && node.kind === 'worksite');
+    const nodes = Game.mobUtils.navigation(state.dwarfColony).settlements.get(dwarf.settlementId) || [];
+    const stockNodes = nodes.filter(node => node.kind === 'stock');
+    const workNodes = nodes.filter(node => node.kind === 'worksite');
     const homeNode = home && home.nodeId ? getNodeById(state, home.nodeId) : null;
     const roll = Math.random();
 
@@ -211,7 +185,7 @@
       return;
     }
     if (dwarf.role === 'guard') {
-      const patrolNodes = state.dwarfColony.nodes.filter((node) => node.settlementId === dwarf.settlementId && (node.kind === 'hall' || node.kind === 'shaft' || node.kind === 'stock'));
+      const patrolNodes = nodes.filter(node => node.kind === 'hall' || node.kind === 'shaft' || node.kind === 'stock');
       if (patrolNodes.length > 0) {
         assignRoute(state, dwarf, patrolNodes[Math.floor(rand(0, patrolNodes.length))], DWARF_STATE.ROAM);
         return;
@@ -277,12 +251,14 @@
     }
   }
 
-  function getNearestTrader(state, maxDistance = 72) {
-    if (ignoresPlayer(state)) return null;
+  function getNearestTrader(state, maxDistance = 72, dwarfId = null, settlementId = null) {
+    if (ignoresPlayer(state) && state.worldMeta?.mode !== 'creative') return null;
     ensureColony(state);
     let best = null;
     let bestDist = maxDistance;
     for (const dwarf of state.dwarves) {
+      if (!Game.layers.same(state.player,dwarf) || (dwarfId && dwarf.id!==dwarfId) ||
+          (settlementId && dwarf.settlementId!==settlementId)) continue;
       const settlement = findSettlement(state, dwarf.settlementId);
       if (!settlement || settlement.hostileToPlayer || (settlement.alertLevel || 0) > 0) continue;
       const dist = Math.hypot((state.player.x - dwarf.x), (state.player.y - dwarf.y));
@@ -307,16 +283,8 @@
     }
   }
 
-  function getLadderState(state, dwarf) {
-    const centerTx = Math.floor((dwarf.x + dwarf.w / 2) / TILE);
-    const centerTy = Math.floor((dwarf.y + dwarf.h / 2) / TILE);
-    const headTy = Math.floor((dwarf.y + 2) / TILE);
-    const feetTy = Math.floor((dwarf.y + dwarf.h - 2) / TILE);
-    return getBlock(state, centerTx, centerTy) === BLOCK.LADDER || getBlock(state, centerTx, headTy) === BLOCK.LADDER || getBlock(state, centerTx, feetTy) === BLOCK.LADDER;
-  }
-
   function edgeTypeBetween(state, fromId, toId) {
-    const edge = state.dwarfColony.edges.find((entry) => entry.from === fromId && entry.to === toId);
+    const edge = Game.mobUtils.navigation(state.dwarfColony).outgoing.get(fromId)?.find(entry => entry.to === toId);
     return edge ? edge.type : 'walk';
   }
 
@@ -327,8 +295,7 @@
     const targetNode = nextNode || currentNode;
     if (!targetNode) return;
     const targetPx = targetNode.x * TILE + 2;
-    const targetPy = (targetNode.y - 1) * TILE;
-    const onLadder = getLadderState(state, dwarf);
+    const targetPy = (targetNode.y + 1) * TILE - dwarf.h;
     const dx = targetPx - dwarf.x;
     const dy = targetPy - dwarf.y;
     dwarf.vx = 0;
@@ -391,7 +358,14 @@
     ensureColony(state);
     const ignorePlayer = ignoresPlayer(state);
 
+    const settlements = new Map();
+    const sites = new Map();
+    for (const site of state.dwarfColony.worksites || []) {
+      if (!sites.has(site.settlementId)) sites.set(site.settlementId,[]);
+      sites.get(site.settlementId).push(site);
+    }
     for (const settlement of state.dwarfColony.settlements) {
+      settlements.set(settlement.id, settlement);
       settlement.alertTimer = Math.max(0, (settlement.alertTimer || 0) - dt);
       if (settlement.alertTimer <= 0 && !settlement.hostileToPlayer) settlement.alertLevel = 0;
     }
@@ -410,7 +384,7 @@
       if (!dwarf.role) dwarf.role = Math.random() < 0.32 ? 'guard' : 'miner';
       dwarf.jumpCd = Math.max(0, (dwarf.jumpCd || 0) - dt);
       dwarf.obstacleTimer = dwarf.obstacleTimer || 0;
-      const settlement = findSettlement(state, dwarf.settlementId);
+      const settlement = settlements.get(dwarf.settlementId);
       if (!settlement) {
         const threat = nearestThreat(state, dwarf);
         dwarf.attackCd = Math.max(0, (dwarf.attackCd || 0) - dt);
@@ -482,13 +456,13 @@
 
           if (dwarf.route && dwarf.route.length) {
             const currentTarget = getNodeById(state, dwarf.route[Math.min(dwarf.routeIndex + 1, dwarf.route.length - 1)]) || getNodeById(state, dwarf.route[dwarf.routeIndex]);
-            if (currentTarget && Math.abs(dwarf.x - (currentTarget.x * TILE + 2)) < 5 && Math.abs(dwarf.y - ((currentTarget.y - 1) * TILE)) < 8) {
+            if (currentTarget && Math.abs(dwarf.x - (currentTarget.x * TILE + 2)) < 5 && Math.abs(dwarf.y - ((currentTarget.y + 1) * TILE - dwarf.h)) < 8) {
               if (dwarf.routeIndex < dwarf.route.length - 1) dwarf.routeIndex += 1;
             }
           }
 
           if (dwarf.state === DWARF_STATE.MINE && dwarf.worksiteIndex >= 0) {
-            const worksites = state.dwarfColony.worksites.filter((entry) => entry.settlementId === dwarf.settlementId);
+            const worksites = sites.get(dwarf.settlementId) || [];
             const worksite = worksites[dwarf.worksiteIndex] || worksites[0];
             if (worksite && advanceWorksiteToRock(state, worksite)) {
               dwarf.targetX = worksite.x;

@@ -2077,7 +2077,7 @@
     }
   }
 
-  function chooseVillageProfession(type) {
+  function chooseVillageProfession(type, withFarm = true) {
     const pool = type === 'mountain_village'
       ? MOUNTAIN_PROFESSIONS
       : type === 'desert_village'
@@ -2085,7 +2085,8 @@
         : type === 'winter_village'
           ? WINTER_PROFESSIONS
           : PLAINS_PROFESSIONS;
-    return pool[Math.floor(rand(0, pool.length))];
+    const choices = withFarm ? pool : pool.filter(id => id !== 'farmer');
+    return choices[Math.floor(rand(0, choices.length))];
   }
 
   function prepareVillageGround(state, x0, x1, baseY, type = 'plains_village') {
@@ -2105,13 +2106,8 @@
     }
   }
 
-  function placeLampPost(state, tx, groundY) {
-    setBlock(state, tx, groundY - 1, BLOCK.PILLAR);
-    if (getBlock(state, tx, groundY - 2) === BLOCK.AIR) setBlock(state, tx, groundY - 2, BLOCK.TORCH);
-  }
-
   function placeVillageChest(state, tx, ty, ownerSettlementId) {
-    setBlock(state, tx, ty, BLOCK.CHEST);
+    setBlock(state, tx, ty, BLOCK.CHEST, 2);
     const key = chestKey(tx, ty);
     if (!state.chests[key]) {
       state.chests[key] = createChestState(ownerSettlementId);
@@ -2395,148 +2391,180 @@
     state.animals.push(animal);
   }
 
-  function decorateVillageRoad(state, x0, x1, groundY) {
-    for (let tx = x0; tx <= x1; tx += 1) {
-      setBlock(state, tx, groundY, BLOCK.PATH);
-      if ((tx - x0) % 14 === 6) {
-        placeLampPost(state, tx, groundY);
-      }
-    }
-  }
-
-  function decorateHouseInterior(state, house, village) {
-    const floorY = house.groundY;
-    const x0 = house.x0;
-    const x1 = house.x1;
-    const mid = Math.floor((x0 + x1) / 2);
-    const bedX = x0 + 2;
-    const bedY = floorY - 1;
-    house.bedX = bedX;
-    house.bedY = bedY;
-    if (getBlock(state, bedX, bedY) === BLOCK.AIR) setBlock(state, bedX, bedY, BLOCK.PILLOW);
-      setBlock(state, mid, floorY, village.type === 'mountain_village' ? BLOCK.STONE : village.type === 'desert_village' ? BLOCK.SANDSTONE : BLOCK.PLANK);
-    if (house.profession === 'merchant') {
-      placeVillageChest(state, mid - 1, floorY - 1, village.id);
-      placeVillageChest(state, mid + 1, floorY - 1, village.id);
-      setBlock(state, mid, floorY, village.type === 'desert_village' ? BLOCK.SANDSTONE : BLOCK.PLANK);
-    } else if (house.profession === 'miner') {
-      placeVillageChest(state, mid - 1, floorY - 1, village.id);
-      setBlock(state, mid + 1, floorY - 1, BLOCK.LADDER);
-      setBlock(state, mid, floorY, BLOCK.STONE);
-    } else if (house.profession === 'mason') {
-      setBlock(state, mid - 1, floorY, BLOCK.STONE);
-      setBlock(state, mid + 1, floorY, BLOCK.DEEPSTONE);
-      setBlock(state, mid, floorY - 1, BLOCK.PILLAR);
-    } else if (house.profession === 'lumber') {
-      setBlock(state, mid - 1, floorY, BLOCK.WOOD);
-      setBlock(state, mid + 1, floorY, BLOCK.PLANK);
-      placeVillageChest(state, mid, floorY - 1, village.id);
-    } else if (house.profession === 'farmer') {
-      placeVillageChest(state, mid - 1, floorY - 1, village.id);
-      setBlock(state, mid + 1, floorY, BLOCK.PLANK);
-    } else if (house.profession === 'shepherd') {
-      placeVillageChest(state, mid, floorY - 1, village.id);
-      setBlock(state, mid - 1, floorY, BLOCK.PLANK);
-      setBlock(state, mid + 1, floorY, BLOCK.PLANK);
-    } else if (village.type === 'desert_village') {
-      setBlock(state, mid - 1, floorY, BLOCK.SANDSTONE);
-      setBlock(state, mid + 1, floorY, BLOCK.SANDSTONE);
-    } else if (house.role === 'guard') {
-      setBlock(state, mid - 1, floorY, BLOCK.STONE);
-      setBlock(state, mid + 1, floorY, BLOCK.STONE);
-      placeVillageChest(state, mid, floorY - 1, village.id);
-    }
-  }
-
-  function decorateWorkyard(state, house, village, side) {
-    const baseY = house.groundY;
-    const workX = side < 0 ? house.x0 - 5 : house.x1 + 5;
-    if (house.profession === 'farmer') {
-      for (let dx = -2; dx <= 2; dx += 1) {
-        setBlock(state, workX + dx, baseY, BLOCK.DIRT);
-        if (dx % 2 === 0 && getBlock(state, workX + dx, baseY - 1) === BLOCK.AIR) setBlock(state, workX + dx, baseY - 1, BLOCK.LEAF);
-      }
-      placeLampPost(state, workX, baseY);
-    } else if (house.profession === 'shepherd') {
-      for (let dx = -3; dx <= 3; dx += 1) {
-        setBlock(state, workX + dx, baseY, BLOCK.PATH);
-      }
-      setBlock(state, workX - 3, baseY - 1, BLOCK.PILLAR);
-      setBlock(state, workX + 3, baseY - 1, BLOCK.PILLAR);
-      setBlock(state, workX - 3, baseY - 2, BLOCK.PILLAR);
-      setBlock(state, workX + 3, baseY - 2, BLOCK.PILLAR);
-      if (Math.random() < 0.7) spawnVillageSheep(state, workX - 1, baseY, 1);
-      if (Math.random() < 0.7) spawnVillageSheep(state, workX + 1, baseY, -1);
-    } else if (house.profession === 'lumber') {
-      setBlock(state, workX - 1, baseY - 1, village.type === 'winter_village' ? BLOCK.SPRUCE_WOOD : BLOCK.WOOD);
-      setBlock(state, workX, baseY - 1, village.type === 'winter_village' ? BLOCK.SPRUCE_WOOD : BLOCK.WOOD);
-      setBlock(state, workX + 1, baseY - 1, BLOCK.PLANK);
-      setBlock(state, workX + 2, baseY - 1, BLOCK.PILLAR);
-    } else if (house.profession === 'mason') {
-      setBlock(state, workX - 1, baseY - 1, BLOCK.STONE);
-      setBlock(state, workX, baseY - 1, BLOCK.DEEPSTONE);
-      setBlock(state, workX + 1, baseY - 1, BLOCK.PILLAR);
-      setBlock(state, workX + 2, baseY - 1, BLOCK.STONE);
-    } else if (house.profession === 'miner') {
-      placeVillageChest(state, workX - 1, baseY - 1, village.id);
-      setBlock(state, workX, baseY - 1, BLOCK.LADDER);
-      setBlock(state, workX + 1, baseY - 1, BLOCK.COAL_ORE);
-      state.blockLayers[`${workX + 1},${baseY - 1}`] = 2;
-      if (Math.random() < 0.45) {
-        setBlock(state, workX + 2, baseY - 1, BLOCK.GOLD_ORE);
-        state.blockLayers[`${workX + 2},${baseY - 1}`] = 2;
-      }
-    } else if (house.profession === 'merchant') {
-      placeVillageChest(state, workX - 1, baseY - 1, village.id);
-      setBlock(state, workX, baseY - 1, village.type === 'desert_village' ? BLOCK.SANDSTONE : BLOCK.PLANK);
-      placeVillageChest(state, workX + 1, baseY - 1, village.id);
-      placeLampPost(state, workX, baseY);
-    } else if (village.type === 'desert_village') {
-      setBlock(state, workX - 1, baseY - 1, BLOCK.SANDSTONE);
-      setBlock(state, workX, baseY - 1, BLOCK.CACTUS, 2);
-      if (getBlock(state, workX + 1, baseY - 1) === BLOCK.AIR) setBlock(state, workX + 1, baseY - 1, BLOCK.DRY_BUSH);
-    } else if (village.type === 'winter_village') {
-      setBlock(state, workX - 1, baseY - 1, BLOCK.SPRUCE_WOOD);
-      setBlock(state, workX, baseY - 1, BLOCK.PLANK);
-      setBlock(state, workX + 1, baseY - 1, BLOCK.SPRUCE_LEAF);
-    }
-  }
-
-  function buildVillageTower(state, village, cx, groundY, inward) {
-    const topY = groundY - 10;
-    const style = getVillageStyle(village.type);
-    prepareVillageGround(state, cx - 3, cx + 3, groundY, village.type);
-    for (let tx = cx - 2; tx <= cx + 2; tx += 1) {
-      setBlock(state, tx, groundY, style.tower);
-      setBlock(state, tx, topY, style.tower);
-    }
-    for (let ty = topY; ty <= groundY; ty += 1) {
-      setBlock(state, cx - 2, ty, style.tower);
-      setBlock(state, cx + 2, ty, style.tower);
-      if (ty > topY && ty < groundY) {
-        setBlock(state, cx - 1, ty, BLOCK.AIR);
-        setBlock(state, cx, ty, BLOCK.AIR);
-        setBlock(state, cx + 1, ty, BLOCK.AIR);
-      }
-    }
-    for (let ty = groundY - 1; ty >= topY + 1; ty -= 1) setBlock(state, cx, ty, BLOCK.LADDER);
-    placeDoor(state, cx - 2, groundY - 1, { ownerSettlementId: village.id, tower: true, open: true, height: 2 });
-    placeDoor(state, cx + 2, groundY - 1, { ownerSettlementId: village.id, tower: true, open: true, height: 2 });
-    placeTorchPair(state, cx - 1, topY + 1, 1);
-    placeTorchPair(state, cx + 1, topY + 1, 1);
-    const baseNode = addHumanNode(state, village.id, 'tower_base', cx, groundY - 1);
-    const topNode = addHumanNode(state, village.id, 'tower_top', cx, topY + 1);
+  // Reserve plots and navigation first. Build after vegetation and caves so
+  // later terrain passes cannot put flowers in rooms or cut through a floor.
+  function planTower(state, village, x, groundY, inward) {
+    const baseNode = addHumanNode(state, village.id, 'tower_base', x, groundY - 1);
+    const topNode = addHumanNode(state, village.id, 'tower_top', x, groundY - 11);
     addHumanEdge(state, baseNode, topNode, 'ladder');
-    village.towers.push({
-      x: cx,
-      groundY,
-      doorX: cx + inward,
-      doorY: groundY - 1,
-      doorXs: [cx - 2, cx + 2],
-      baseNodeId: baseNode.id,
-      topNodeId: topNode.id
-    });
+    const guard = planHouse(state, village, x + inward * 4, groundY, 'guard', inward);
+    guard.house.towerNodeId = topNode.id;
+    guard.house.towerX = x;
+    addHumanEdge(state, guard.houseNode, baseNode, 'walk');
+    village.towers.push({ x, groundY, doorX: x + inward * 10, doorY: groundY - 1,
+      doorXs: [guard.house.x0, guard.house.x1], baseNodeId: baseNode.id, topNodeId: topNode.id });
     return { baseNode, topNode };
+  }
+
+  function planHouse(state, village, x, groundY, profession, inward = 0) {
+    const role = inward ? 'guard' : 'villager';
+    const halfW = inward || profession === 'smith' ? 6 : profession === 'merchant' ? 5 : 4;
+    const bedX = inward ? x + inward * 2 : x - 2;
+    const houseNode = addHumanNode(state, village.id, 'house', bedX, groundY - 1, { profession, role });
+    const workX = profession === 'smith' ? x + 3 : x + halfW - 1;
+    const workNode = addHumanNode(state, village.id, 'work', workX, groundY - 1, { profession });
+    addHumanEdge(state, houseNode, workNode, 'walk');
+    const house = {
+      id: `${village.id}-house-${village.houses.length}`, x, x0: x-halfW, x1: x+halfW, halfW,
+      y: groundY-1, groundY, height: 5, spawnX: bedX, spawnY: groundY-1, bedX, bedY: groundY-1,
+      nodeId: houseNode.id, workNodeId: workNode.id, residentId: null, respawnTimer: 0,
+      profession, role, inward, leftDoorX: x-halfW, rightDoorX: x+halfW, doorY: groundY-1,
+      backWallsVersion: 1, workyardLayersVersion: 1, workyardOreLayersVersion: 1,
+    };
+    village.houses.push(house);
+    return { houseNode, workNode, house };
+  }
+
+  function constructHouse(state, village, house) {
+    const { x, x0, x1, groundY: y, profession, inward, towerX, bedX } = house;
+    const B = BLOCK;
+    const style = getVillageStyle(village.type);
+    const timber = village.type === 'winter_village' ? B.SPRUCE_WOOD : B.WOOD;
+    const smith = profession === 'smith';
+    const wall = inward ? style.tower : smith || profession === 'mason' ? B.STONE
+      : profession === 'miner' ? B.DEEPSTONE : timber;
+    const rear = inward || smith ? wall : village.type === 'desert_village' ? B.SANDSTONE : B.PLANK;
+    const put = (tx, h, id, layer = 1) => setBlock(state, tx, y-h, id, layer);
+    const line = (left, right, h, id) => {
+      for (let tx=left; tx<=right; tx++) put(tx,h,id);
+    };
+    line(x0,x1,0,B.PLANK);
+    for (const tx of [x0,x1]) {
+      placeDoor(state, tx, y-1, { ownerSettlementId: village.id, tower: !!inward, open: true, height: 2 });
+      for (let h=3; h<=4; h++) put(tx,h,wall);
+    }
+    put(bedX,1,B.PILLOW,2);
+    if (inward) {
+      // Mirror the same tower and attached room at the two ends of the road.
+      const at = dx => towerX + inward * dx;
+      for (let dx=2; dx<=10; dx++) put(at(dx),5,wall);
+      for (const dx of [-2,2]) {
+        for (let h=3; h<=11; h++) put(at(dx),h,wall);
+        put(at(dx),12,B.TORCH);
+      }
+      for (let h=1; h<=10; h++) {
+        put(towerX,h,B.LADDER);
+        for (const dx of [-1,1]) put(at(dx),h,wall,h===10 ? 1 : 2);
+      }
+      for (const dx of [3,9]) put(at(dx),4,B.TORCH);
+    } else {
+      placeVillageChest(state,smith ? x-4 : x+2,y-1,village.id);
+      put(x0+1,4,B.TORCH);
+      put(smith ? x : x1-1,4,B.TORCH);
+      if (smith) {
+        line(x0-1,x+1,5,B.BLACKSTONE);
+        line(x0,x,6,B.BLACKSTONE);
+        line(x+1,x1,4,B.BLACKSTONE);
+        for (let h=1; h<=3; h++) put(x+1,h,B.PILLAR,2);
+        for (const tx of [x+3,x+4]) {
+          put(tx,1,B.FURNACE,2);
+          Game.furnaceSystem.ensureFurnaceAt(state,tx,y-1);
+          for (let h=5; h<=7; h++) put(tx,h,B.BLACKSTONE);
+        }
+        put(x+5,3,B.TORCH);
+      } else if (profession === 'farmer' || profession === 'lumber') {
+        const roof = profession === 'farmer' ? B.HAY_BALE : timber;
+        line(x0-1,x1+1,5,roof);
+        for (let h=6; h<=9; h++) {
+          const r = 10-h;
+          for (let dx=-r; dx<=r; dx++) {
+            const edge = Math.abs(dx)>=r-1 || h===9;
+            if (profession !== 'farmer' || dx !== 1 || h !== 6) put(x+dx,h,edge ? roof : B.PLANK,edge ? 1 : 2);
+          }
+        }
+        if (profession === 'farmer') {
+          for (let h=1; h<=7; h++) {
+            setBlock(state,x,y-h,B.AIR);
+            put(x,h,B.LADDER);
+          }
+          placeVillageChest(state,x+1,y-6,village.id);
+        } else {
+          for (const dx of [0,1]) put(x+dx,1,timber,2);
+        }
+      } else if (profession === 'merchant') {
+        for (let tx=x0-1; tx<=x1+1; tx++) put(tx,5,tx%2 ? B.HAY_BALE : B.SANDSTONE);
+        line(x0,x1,6,timber);
+        placeVillageChest(state,x+3,y-1,village.id);
+        for (const dx of [-1,0,1]) put(x+dx,1,B.PLANK,2);
+      } else if (profession === 'shepherd') {
+        line(x0-1,x1+1,5,timber);
+        line(x0+1,x1-1,6,B.HAY_BALE);
+        spawnVillageSheep(state,x1+1,y,1);
+        spawnVillageSheep(state,x1+2,y,-1);
+      } else if (profession === 'miner') {
+        line(x0,x1,5,B.DEEPSTONE);
+        line(x0+1,x1-1,6,B.BLACKSTONE);
+        line(x-1,x+1,7,B.DEEPSTONE);
+        put(x,1,B.COAL_ORE,2);
+        put(x+1,1,B.GOLD_ORE,2);
+      } else {
+        line(x0-1,x1+1,5,B.STONE);
+        for (let tx=x0; tx<=x1; tx+=2) put(tx,6,B.STONE);
+        put(x,1,B.STONE,2);
+        put(x+1,1,B.DEEPSTONE,2);
+      }
+    }
+    for (let tx=x0+1; tx<x1; tx++) {
+      if (smith && tx>x) continue;
+      for (let h=1; h<=4; h++) {
+        if (getBlock(state,tx,y-h)===B.AIR) put(tx,h,rear,2);
+      }
+    }
+  }
+
+  function constructVillages(state) {
+    for (const village of state.humanSettlements.villages) {
+      const {x0,x1} = village.bounds;
+      const plots = [...village.houses].sort((a,b) => a.x0-b.x0);
+      for (let i=1; i<plots.length; i++) {
+        if (plots[i].x0 - plots[i-1].x1 < 3) throw new Error('Overlapping village plots');
+      }
+      const y = village.towers[0].groundY;
+      prepareVillageGround(state,x0,x1,y,village.type);
+      for (let tx=x0; tx<=x1; tx++) {
+        if (Game.layers.at(state,tx,y)!==1) setBlock(state,tx,y,BLOCK.AIR);
+        setBlock(state,tx,y,BLOCK.PATH,1);
+      }
+      for (const house of village.houses) {
+        constructHouse(state,village,house);
+        if (house.profession !== 'farmer') continue;
+        const field = (village.fields || [village.field]).filter(Boolean)
+          .sort((a,b) => Math.abs(a.x-house.x)-Math.abs(b.x-house.x))[0];
+        if (!field) continue;
+        // Work from the near bank, never route villagers across an irrigation channel.
+        const side = field.x > house.x ? 1 : -1;
+        const edge = side === 1 ? field.x : field.x+field.width-1;
+        const work = state.humanSettlements.nodes.find(n => n.id === house.workNodeId);
+        work.x = edge;
+        house.fieldSide = side;
+        for (let tx=side===1 ? x1+1 : x0-1; (edge-tx)*side>0; tx+=side) {
+          setBlock(state,tx,y,BLOCK.PATH);
+          setBlock(state,tx,y-1,BLOCK.AIR);
+          setBlock(state,tx,y-2,BLOCK.AIR);
+        }
+      }
+      for (const tx of village.entrances || []) {
+        setBlock(state,tx,y-1,BLOCK.LADDER);
+        for (let ty=y+1; ty<=53; ty++) setBlock(state,tx,ty,BLOCK.LADDER);
+      }
+      // A horizontal two-cell clearance is sufficient for every human route.
+      for (let tx=x0; tx<=x1; tx++) {
+        for (const ty of [y-1,y-2]) {
+          const id = getBlock(state,tx,ty,1);
+          if (id!==BLOCK.DOOR && Game.world.blockSolid(id)) setBlock(state,tx,ty,BLOCK.AIR);
+        }
+      }
+    }
   }
 
   function retrofitVillageWorkyards(state) {
@@ -2593,83 +2621,6 @@
         house.backWallsVersion = 1;
       }
     }
-  }
-
-  function buildVillageHouse(state, village, cx, groundY, profession, role = 'villager', options = {}) {
-    const style = getVillageStyle(village.type);
-    const wallBlock = style.wall;
-    const supportBlock = style.support;
-    const roofBlock = style.roof;
-    const halfW = options.halfW || (role === 'guard' ? 3 : village.type === 'mountain_village' ? Math.floor(rand(4, 6)) : village.type === 'winter_village' ? Math.floor(rand(4, 6)) : Math.floor(rand(4, 6)));
-    const height = options.height || (role === 'guard' ? 4 : Math.floor(rand(5, 7)));
-    const x0 = cx - halfW;
-    const x1 = cx + halfW;
-    const topY = groundY - height;
-    prepareVillageGround(state, x0 - 2, x1 + 2, groundY, village.type);
-
-    for (let tx = x0; tx <= x1; tx += 1) {
-      setBlock(state, tx, groundY, style.subsoil);
-      setBlock(state, tx, topY, roofBlock);
-      if (tx > x0 && tx < x1 && Math.abs(tx - cx) < halfW) setBlock(state, tx, topY - 1, roofBlock);
-    }
-    for (let ty = topY; ty <= groundY; ty += 1) {
-      setBlock(state, x0, ty, wallBlock);
-      setBlock(state, x1, ty, wallBlock);
-      if (ty > topY && ty < groundY) {
-        for (let tx = x0 + 1; tx <= x1 - 1; tx += 1) setBlock(state, tx, ty, BLOCK.AIR);
-      }
-    }
-
-    setBlock(state, x0, groundY - 1, supportBlock);
-    setBlock(state, x1, groundY - 1, supportBlock);
-    setBlock(state, x0 + 1, groundY - 2, BLOCK.AIR);
-    setBlock(state, x1 - 1, groundY - 2, BLOCK.AIR);
-    placeDoor(state, x0, groundY - 1, { ownerSettlementId: village.id, open: true, height: 2 });
-    placeDoor(state, x1, groundY - 1, { ownerSettlementId: village.id, open: true, height: 2 });
-    if (halfW >= 4) {
-      setBlock(state, cx - 1, topY + 2, BLOCK.AIR);
-      setBlock(state, cx + 1, topY + 2, BLOCK.AIR);
-    }
-    placeTorchPair(state, x0 + 1, groundY - 3, 0.7);
-    placeTorchPair(state, x1 - 1, groundY - 3, 0.7);
-
-    const houseNode = addHumanNode(state, village.id, 'house', cx, groundY - 1, { profession, role });
-    const workSide = options.workSide || (Math.random() < 0.5 ? -1 : 1);
-    const workNode = addHumanNode(state, village.id, 'work', cx + workSide * (halfW + 4), groundY - 1, { profession });
-    const house = {
-      id: `${village.id}-house-${village.houses.length}`,
-      x: cx,
-      x0,
-      x1,
-      y: groundY - 1,
-      groundY,
-      halfW,
-      height,
-      spawnX: cx,
-      spawnY: groundY - 1,
-      nodeId: houseNode.id,
-      workNodeId: workNode.id,
-      residentId: null,
-      respawnTimer: 0,
-      profession,
-      role,
-      leftDoorX: x0,
-      rightDoorX: x1,
-      doorY: groundY - 1,
-    };
-    village.houses.push(house);
-    decorateHouseInterior(state, house, village);
-    decorateWorkyard(state, house, village, workSide);
-    return { houseNode, workNode, house };
-  }
-
-  function buildGuardHut(state, village, tower, inward, guardIndex) {
-    const hutX = tower.x + inward * 8;
-    const { houseNode, workNode, house } = buildVillageHouse(state, village, hutX, tower.groundY, 'guard', 'guard', { halfW: 3, height: 4, workSide: inward });
-    house.towerNodeId = guardIndex % 2 === 0
-      ? (tower.topNodeId || (tower.topNode && tower.topNode.id) || null)
-      : (tower.baseNodeId || (tower.baseNode && tower.baseNode.id) || null);
-    return { houseNode, workNode, house };
   }
 
   function findBiomeSegments(state, biome) {
@@ -2731,9 +2682,7 @@
     const roadX0 = startX - 12;
     const roadX1 = startX + totalWidth + 12;
 
-    prepareVillageGround(state, roadX0 - 2, roadX1 + 2, groundY, type);
-    decorateVillageRoad(state, roadX0, roadX1, groundY);
-
+    prepareVillageGround(state, roadX0 - 8, roadX1 + 8, groundY, type);
     for (let i = 0; i < houseCount; i += 1) {
       const x = startX + i * spacing;
       const roadNode = addHumanNode(state, village.id, 'center', x, groundY - 1);
@@ -2741,22 +2690,15 @@
       if (i > 0) addHumanEdge(state, centerNodes[i - 1], roadNode, 'walk');
     }
 
-    const leftTower = buildVillageTower(state, village, roadX0, groundY, 1);
-    const rightTower = buildVillageTower(state, village, roadX1, groundY, -1);
+    const leftTower = planTower(state, village, roadX0 - 6, groundY, 1);
+    const rightTower = planTower(state, village, roadX1 + 6, groundY, -1);
     addHumanEdge(state, leftTower.baseNode, centerNodes[0], 'walk');
     addHumanEdge(state, centerNodes[centerNodes.length - 1], rightTower.baseNode, 'walk');
 
-    const leftGuard = buildGuardHut(state, village, { ...leftTower, x: roadX0, groundY }, 1, 0);
-    const rightGuard = buildGuardHut(state, village, { ...rightTower, x: roadX1, groundY }, -1, 1);
-    addHumanEdge(state, leftGuard.houseNode, leftTower.baseNode, 'walk');
-    addHumanEdge(state, leftGuard.workNode, leftTower.baseNode, 'walk');
-    addHumanEdge(state, rightGuard.houseNode, rightTower.baseNode, 'walk');
-    addHumanEdge(state, rightGuard.workNode, rightTower.baseNode, 'walk');
-
     for (let i = 0; i < houseCount; i += 1) {
       const x = startX + i * spacing;
-      const profession = chooseVillageProfession(village.type);
-      const { houseNode, workNode, house } = buildVillageHouse(state, village, x, groundY, profession, 'villager');
+      const profession = i === houseCount-1 ? 'farmer' : i === 1 ? 'smith' : chooseVillageProfession(village.type);
+      const { houseNode, workNode, house } = planHouse(state, village, x, groundY, profession);
       addHumanEdge(state, houseNode, centerNodes[i], 'walk');
       addHumanEdge(state, workNode, centerNodes[i], 'walk');
     }
@@ -3758,19 +3700,14 @@
       bounds:{x0:leftX-4,x1:rightX+4,y0:groundY-12,y1:groundY+3}};
     state.humanSettlements.villages.push(village);
     prepareVillageGround(state,village.bounds.x0,village.bounds.x1,groundY,type);
-    decorateVillageRoad(state,leftX,rightX,groundY);
-    const towers=[buildVillageTower(state,village,leftX,groundY,1),buildVillageTower(state,village,rightX,groundY,-1)];
-    for(let i=0;i<2;i++) {
-      const tower=towers[i],x=i===0?leftX:rightX,inward=i===0?1:-1;
-      const guard=buildGuardHut(state,village,{...tower,x,groundY},inward,i);
-      addHumanEdge(state,guard.houseNode,tower.baseNode,'walk');
-      addHumanEdge(state,guard.workNode,tower.baseNode,'walk');
-    }
+    const towers=[planTower(state,village,leftX,groundY,1),planTower(state,village,rightX,groundY,-1)];
     let previous=towers[0].baseNode;
     for(let x=leftX+28;x<=rightX-28;x+=18) {
       const road=addHumanNode(state,village.id,'center',x,groundY-1);
       addHumanEdge(state,previous,road,'walk');
-      const house=buildVillageHouse(state,village,x,groundY,chooseVillageProfession(type));
+      const profession = x===leftX+28 || x+18>rightX-28 ? 'farmer'
+        : village.houses.length%8===3 ? 'smith' : chooseVillageProfession(type,false);
+      const house=planHouse(state,village,x,groundY,profession);
       addHumanEdge(state,road,house.houseNode,'walk');
       addHumanEdge(state,road,house.workNode,'walk');
       previous=road;
@@ -3784,10 +3721,7 @@
       if(Game.farming.createField(state,x,groundY,width,channel)) village.fields.push({x,y:groundY,width});
     }
     village.field=village.fields[1];
-    // Entrances sit in the gaps between the guard huts and the first houses.
-    for(const x of [leftX+18,rightX-18]) {
-      for(let y=groundY-1;y<=53;y++) setBlock(state,x,y,BLOCK.LADDER);
-    }
+    village.entrances = [leftX+18,rightX-18];
     for(let x=0;x<WORLD_W;x++) setBlock(state,x,WORLD_H-1,BLOCK.BEDROCK);
     // Choose a clear two-block-high spawn inside the village, near its centre.
     let spawnX=village.centerX;
@@ -6308,8 +6242,7 @@
       Game.biomeCaves.generate(state);
       Game.wildlife?.initialize(state);
       if (state.worldMeta.worldType === 'seasons') Game.seasons.initialize(state);
-      retrofitVillageBackWalls(state);
-      retrofitVillageWorkyards(state);
+      constructVillages(state);
       Game.layers.initialize(state);
       Game.winter?.trees(state);
       placePlayerAtWorldCenter(state);

@@ -251,34 +251,41 @@
   function drawTradePanel(ctx, layout, state, trader) {
     const panel = layout.trade.panel;
     const offers = getTraderOffers(trader);
-    ctx.fillStyle = 'rgba(255,255,255,0.04)';
-    ctx.fillRect(panel.x, panel.y, panel.w, panel.h);
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(panel.x, panel.y, panel.w, panel.h);
-    ctx.fillStyle = '#fff';
-    ctx.font = `bold ${layout.mobile ? 14 : 18}px Arial`;
-    ctx.fillText('Торговля', panel.x + 12, panel.y + 22);
-    ctx.font = `${layout.mobile ? 10 : 12}px Arial`;
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.fillText(getTraderTitle(trader), panel.x + 12, panel.y + 38);
-    const offerHeight = layout.mobile ? 26 : 34;
-    const startX = panel.x + 10;
-    const startY = panel.y + 46;
-    for (let i = 0; i < offers.length; i += 1) {
-      const offer = offers[i];
-      const y = startY + i * (offerHeight + 6);
-      ctx.fillStyle = canAfford(state, offer) ? 'rgba(88,122,88,0.28)' : 'rgba(100,100,100,0.18)';
-      ctx.fillRect(startX, y, panel.w - 20, offerHeight);
-      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
-      ctx.strokeRect(startX, y, panel.w - 20, offerHeight);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(`${offer.cost} мон. -> ${offer.label}`, startX + 8, y + (layout.mobile ? 17 : 22));
-    }
-    if (state.crafting.tradeStatus) {
-      ctx.fillStyle = '#ffd36e';
-      ctx.fillText(state.crafting.tradeStatus, panel.x + 12, panel.y + panel.h - 10);
-    }
+    const rows = Game.crafting.tradeRows(layout, offers);
+    const coins = Game.inventory.countItem(state,Game.items.ITEM.COIN);
+    const small = panel.w < 200;
+    ctx.save();
+    ctx.fillStyle = '#211e19';
+    ctx.fillRect(panel.x,panel.y,panel.w,panel.h);
+    ctx.strokeStyle = '#796342';
+    ctx.strokeRect(panel.x,panel.y,panel.w,panel.h);
+    ctx.textAlign = 'left';
+    ctx.font = 'bold ' + (small ? 12 : 16) + 'px Arial';
+    ctx.fillStyle = '#fff2d6';
+    ctx.fillText(getTraderTitle(trader),panel.x+10,panel.y+19,panel.w-20);
+    ctx.font = (small ? 11 : 13) + 'px Arial';
+    ctx.fillStyle = '#ffd36e';
+    ctx.fillText('Монет у вас: ' + coins,panel.x+10,panel.y+36);
+    offers.forEach((offer,i) => {
+      const r = rows[i], sale = offer.rewardId === Game.items.ITEM.COIN;
+      const enabled = canAfford(state,offer);
+      ctx.fillStyle = !enabled ? '#312e29' : sale ? '#554226' : '#30483d';
+      ctx.fillRect(r.x,r.y,r.w,r.h);
+      const size = Math.min(20,r.h-4);
+      const icon = sale ? offer.costId : offer.rewardId;
+      if (icon) drawItem(ctx,icon,r.x+4,r.y+(r.h-size)/2,size);
+      ctx.fillStyle = enabled ? '#fffaed' : '#bcb6ac';
+      const text = (sale ? 'Продать ' : '') + offer.label;
+      ctx.fillText(text,r.x+size+9,r.y+r.h/2+4,r.w-size-(small ? 45 : 70));
+      ctx.textAlign = 'right';
+      ctx.fillStyle = sale ? '#ffe19a' : '#e4d7b8';
+      const price = sale ? '+' + offer.rewardCount : '−' + offer.cost;
+      ctx.fillText(price + (small ? ' м.' : ' мон.'),r.x+r.w-6,r.y+r.h/2+4);
+      ctx.textAlign = 'left';
+    });
+    ctx.fillStyle = '#ffd36e';
+    ctx.fillText(state.crafting.tradeStatus || 'Выберите сделку',panel.x+9,panel.y+panel.h-5,panel.w-18);
+    ctx.restore();
   }
 
   function drawAchievementIcon(ctx, achievement, x, y, size, unlocked) {

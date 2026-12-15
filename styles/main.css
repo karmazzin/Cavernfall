@@ -32,7 +32,7 @@ body {
   -webkit-overflow-scrolling: touch;
   background:
     linear-gradient(180deg, rgba(28, 16, 10, 0.16) 0%, rgba(14, 12, 10, 0.42) 100%),
-    url("../assets/menu-winter.jpg") center center / cover no-repeat;
+    url("../assets/village-call.png") center center / cover no-repeat;
 }
 
 .menu-root.is-hidden {
@@ -765,7 +765,7 @@ body.menu-open .touch-controls {
 
 /* Мороз и праздники */
 .menu-root.frost {
-  background: linear-gradient(#18649a0d,#12387549),url("../assets/frost-village.png") center/cover no-repeat;
+  background: linear-gradient(#18649a0d,#12387549),url("../assets/village-call.png") center/cover no-repeat;
   isolation:isolate;
 }
 .frost::before,.frost::after {

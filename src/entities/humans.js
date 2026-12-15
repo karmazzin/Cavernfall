@@ -24,7 +24,7 @@
     SLEEP: 'sleep',
   };
 
-  const MAX_HUMANS = 40;
+  const MAX_HUMANS = 60;
   const populationLimit = state => state.worldMeta?.worldType === 'infinite_village' ? Math.ceil(64*Game.constants.WORLD_W/840) : MAX_HUMANS;
 
   // Nested lookups during a tick share its already-normalized settlement data.
@@ -60,7 +60,7 @@
   }
 
   function getNodeById(state, nodeId) {
-    return state.humanSettlements.nodes.find((node) => node.id === nodeId) || null;
+    return Game.mobUtils.navigation(state.humanSettlements).byId.get(nodeId) || null;
   }
 
   function getNearestNode(state, settlementId, x, y, allowedKinds = null) {
@@ -79,36 +79,8 @@
   }
 
   function edgeTypeBetween(state, fromId, toId) {
-    const edge = state.humanSettlements.edges.find((entry) => entry.from === fromId && entry.to === toId);
+    const edge = Game.mobUtils.navigation(state.humanSettlements).outgoing.get(fromId)?.find(entry => entry.to === toId);
     return edge ? edge.type : 'walk';
-  }
-
-  function findPath(state, settlementId, fromId, toId) {
-    if (!fromId || !toId) return [];
-    if (fromId === toId) return [fromId];
-    const queue = [fromId];
-    const prev = new Map([[fromId, null]]);
-    while (queue.length) {
-      const current = queue.shift();
-      for (const edge of state.humanSettlements.edges) {
-        if (edge.from !== current) continue;
-        const next = edge.to;
-        const nextNode = getNodeById(state, next);
-        if (!nextNode || nextNode.settlementId !== settlementId || prev.has(next)) continue;
-        prev.set(next, current);
-        if (next === toId) {
-          const path = [toId];
-          let cursor = current;
-          while (cursor) {
-            path.unshift(cursor);
-            cursor = prev.get(cursor);
-          }
-          return path;
-        }
-        queue.push(next);
-      }
-    }
-    return [];
   }
 
   function createHuman(house, village) {
@@ -163,8 +135,9 @@
       Math.floor((human.y + human.h) / TILE),
       ['center', 'house', 'tower_base', 'tower_top', 'work']
     );
-    const path = findPath(state, human.villageId, startNode ? startNode.id : destinationNode.id, destinationNode.id);
+    const path = Game.mobUtils.settlementPath(state.humanSettlements, human.villageId, startNode ? startNode.id : destinationNode.id, destinationNode.id);
     human.route = path.length ? path : [destinationNode.id];
+    human.harvested = false;
     human.routeIndex = 0;
     human.routeTargetId = destinationNode.id;
     human.state = nextState;
@@ -232,12 +205,12 @@
     const targetNode = nextNode || currentNode;
     if (!targetNode) return;
     const targetPx = targetNode.x * TILE + 2;
-    const targetPy = (targetNode.y - 1) * TILE;
+    const targetPy = (targetNode.y + 1) * TILE - human.h;
     const edgeType = currentNode && nextNode ? edgeTypeBetween(state, currentNode.id, nextNode.id) : 'walk';
     human.vx = 0;
     human.stepUpHeight = TILE;
 
-    if (edgeType === 'ladder') {
+    if (edgeType === 'ladder' || targetNode.kind === 'tower_top') {
       if (Math.abs(targetPx - human.x) > 2) {
         human.vx = Math.sign(targetPx - human.x) * 54;
         human.dir = human.vx < 0 ? -1 : 1;
@@ -262,10 +235,10 @@
   }
 
   function chooseTask(state, human, village) {
-    const centerNodes = state.humanSettlements.nodes.filter((node) => node.settlementId === human.villageId && node.kind === 'center');
-    const towerBaseNodes = state.humanSettlements.nodes.filter((node) => node.settlementId === human.villageId && node.kind === 'tower_base');
-    const workNodes = state.humanSettlements.nodes.filter((node) => node.settlementId === human.villageId && node.kind === 'work');
     const homeNode = getNodeById(state, human.homeNodeId);
+    const nearby = node => node.settlementId === human.villageId &&
+      (!homeNode || Math.abs(node.x-homeNode.x) <= 64);
+    const centerNodes = state.humanSettlements.nodes.filter(node => node.kind==='center' && nearby(node));
     const roll = Math.random();
 
     if (state.celebrating && centerNodes.length) {
@@ -274,11 +247,8 @@
     }
     if (human.role === HUMAN_ROLE.GUARD) {
       const preferredTower = human.towerNodeId ? getNodeById(state, human.towerNodeId) : null;
-      const target = preferredTower && roll < 0.62
-        ? preferredTower
-        : roll < 0.8 && towerBaseNodes.length
-          ? towerBaseNodes[Math.floor(rand(0, towerBaseNodes.length))]
-        : centerNodes[Math.floor(rand(0, centerNodes.length))] || homeNode;
+      const target = preferredTower && roll < 0.35 ? preferredTower
+        : roll < 0.60 ? homeNode : centerNodes[Math.floor(rand(0,centerNodes.length))] || homeNode;
       assignRoute(state, human, target, HUMAN_STATE.GUARD);
       return;
     }
@@ -287,10 +257,9 @@
       assignRoute(state, human, homeNode, HUMAN_STATE.IDLE);
       return;
     }
-    if (roll < 0.72 && workNodes.length) {
-      const filtered = workNodes.filter((node) => !node.profession || node.profession === human.profession);
-      const pool = filtered.length ? filtered : workNodes;
-      assignRoute(state, human, pool[Math.floor(rand(0, pool.length))], HUMAN_STATE.WORK);
+    const workNode = getNodeById(state,human.workNodeId);
+    if (roll < 0.72 && workNode) {
+      assignRoute(state, human, workNode, HUMAN_STATE.WORK);
       return;
     }
     if (centerNodes.length) {
@@ -300,12 +269,13 @@
     if (homeNode) assignRoute(state, human, homeNode, HUMAN_STATE.ROAM);
   }
 
-  function getNearestHumanTrader(state, maxDistance = 80) {
+  function getNearestHumanTrader(state, maxDistance = 80, humanId = null) {
     ensureSettlements(state);
     let best = null;
     let bestDist = maxDistance;
     for (const human of state.humans) {
-      if (human.role !== HUMAN_ROLE.VILLAGER) continue;
+      if (human.role !== HUMAN_ROLE.VILLAGER || !Game.layers.same(state.player,human) ||
+          (humanId && human.id!==humanId)) continue;
       const village = getVillage(state, human.villageId);
       if (!village || (village.alertLevel || 0) > 0) continue;
       const dist = Math.hypot(state.player.x - human.x, state.player.y - human.y);
@@ -343,13 +313,16 @@
       }
     }
 
+    const doorsInUse = new Set();
+    const night = isNightTime(state) && !state.celebrating;
     for (let i = state.humans.length - 1; i >= 0; i -= 1) {
       const human = state.humans[i];
       ensureMobState(human);
       if (!Array.isArray(human.route)) human.route = [];
       const village = getVillage(state, human.villageId);
+      human.atWork = false;
       const threat = nearestThreat(state, human);
-      const night = isNightTime(state) && !state.celebrating;
+
       human.attackCd = Math.max(0, (human.attackCd || 0) - dt);
       human.stateTimer -= dt;
       updateMobMediumState(state, human);
@@ -420,7 +393,11 @@
       } else {
         const house = getHumanHouse(state, human);
         const homeNode = getNodeById(state, human.homeNodeId);
-        if (night && !threat && house && Number.isFinite(house.bedX) && Number.isFinite(house.bedY)) {
+        const watch = night && !threat && house?.towerNodeId && Number.isFinite(house.towerX);
+        if (watch) {
+          if (human.routeTargetId !== house.towerNodeId || !human.route.length || human.state !== HUMAN_STATE.GUARD)
+            assignRoute(state,human,getNodeById(state,house.towerNodeId),HUMAN_STATE.GUARD);
+        } else if (night && !threat && house && Number.isFinite(house.bedX) && Number.isFinite(house.bedY)) {
           const bedPx = house.bedX * TILE + 2;
           const bedPy = house.bedY * TILE - human.h + 10;
           if (Math.abs(human.x - bedPx) < 8 && Math.abs(human.y - bedPy) < 12) {
@@ -432,7 +409,7 @@
             human.sleepBlockX = house.bedX * TILE;
             human.sleepBlockY = house.bedY * TILE;
             setHouseDoors(state, house, false);
-          } else if (homeNode && human.state !== HUMAN_STATE.FLEE && human.state !== HUMAN_STATE.SLEEP) {
+          } else if (homeNode && (human.routeTargetId !== homeNode.id || !human.route.length || human.state === HUMAN_STATE.FLEE)) {
             assignRoute(state, human, homeNode, HUMAN_STATE.IDLE);
           }
         }
@@ -440,18 +417,22 @@
         if (threat && human.role !== HUMAN_ROLE.GUARD) {
           if (homeNode && human.state !== HUMAN_STATE.FLEE) assignRoute(state, human, homeNode, HUMAN_STATE.FLEE);
         } else if (human.stateTimer <= 0 || !human.route.length) {
-          if (!night) chooseTask(state, human, village);
+          if (!night && (!human.route.length || human.routeIndex >= human.route.length-1)) chooseTask(state, human, village);
         }
 
-        moveAlongRoute(state, human, dt);
+        if (!human.sleeping) moveAlongRoute(state, human, dt);
 
         const shouldAutoOpenDoors = !(threat && human.role !== HUMAN_ROLE.GUARD && human.state !== HUMAN_STATE.FLEE);
-        if (shouldAutoOpenDoors) {
+        if (shouldAutoOpenDoors && !human.sleeping) {
           const tx = Math.floor((human.x + human.w / 2) / TILE);
           const ty = Math.floor((human.y + human.h) / TILE);
           for (let yy = ty - 2; yy <= ty + 1; yy += 1) {
             for (let xx = tx - 1; xx <= tx + 1; xx += 1) {
-              if (getBlock(state, xx, yy) === BLOCK.DOOR) setDoorOpen(state, xx, yy, true);
+              if (getBlock(state,xx,yy) !== BLOCK.DOOR) continue;
+              const door = Game.doorSystem.getDoorAt(state,xx,yy);
+              if (!door || door.upper) continue;
+              doorsInUse.add(door);
+              if (!door.open) setDoorOpen(state,xx,yy,true);
             }
           }
         }
@@ -465,14 +446,24 @@
             human.state = HUMAN_STATE.IDLE;
             human.stateTimer = threat ? 1.25 : rand(1.5, 2.5);
           }
-        } else if (!threat && human.role !== HUMAN_ROLE.GUARD && house && human.state !== HUMAN_STATE.FLEE && Math.random() < dt * 0.6) {
-          setHouseDoors(state, house, true);
         }
 
         if (human.state === HUMAN_STATE.WORK && human.route.length) {
           const node = getNodeById(state, human.route[human.route.length - 1]);
           if (node && Math.abs(human.x - (node.x * TILE + 2)) < 8 && Math.abs(human.y - ((node.y - 1) * TILE)) < 12) {
             human.vx = 0;
+            human.atWork = true;
+            if (house?.fieldSide && !human.harvested) {
+              human.harvested = true;
+              const chest = Game.chestSystem.getChestAt(state,house.x+2,house.groundY-1);
+              for (let offset=0; chest && offset<3; offset++) {
+                const tx = node.x + offset*house.fieldSide, ty = node.y+1;
+                const crop = state.farming?.plants?.[tx+','+ty];
+                if (!crop || crop.elapsed<120 || ![BLOCK.WHEAT_FARMLAND,BLOCK.CARROT_FARMLAND].includes(crop.id)) continue;
+                const item = crop.id===BLOCK.WHEAT_FARMLAND ? Game.items.ITEM.WHEAT : Game.items.ITEM.CARROT;
+                if (!Game.inventory.addItemToSlots(chest.slots,item,1)) crop.elapsed=0;
+              }
+            }
           }
         }
       }
@@ -495,7 +486,19 @@
         state.humans.splice(i, 1);
       }
     }
+    // Close only doors used by a passing resident, after everyone has cleared them.
+    for (const door of usedDoors.get(state) || []) {
+      if (doorsInUse.has(door)) continue;
+      const {baseX,baseY} = door;
+      if (Math.abs(state.player.x-baseX*TILE)<TILE*2 && Math.abs(state.player.y-baseY*TILE)<TILE*3) {
+        doorsInUse.add(door);
+      } else if (Game.doorSystem.getDoorAt(state,baseX,baseY)===door) {
+        setDoorOpen(state,baseX,baseY,false);
+      }
+    }
+    usedDoors.set(state,doorsInUse);
   }
 
+  const usedDoors = new WeakMap();
   Game.humansEntity = { updateHumans, getNearestHumanTrader, HUMAN_ROLE };
 })();

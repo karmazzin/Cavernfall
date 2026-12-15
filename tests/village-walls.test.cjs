@@ -17,9 +17,14 @@ for(const biome of ['plains','snow_plains','mountains','desert'])test(`human hou
  for(const h of v.houses){
   let walls=0;
   for(let y=h.groundY-h.height+1;y<h.groundY;y++)for(let x=h.x0+1;x<h.x1;x++){
-   const id=G.world.getBlock(s,x,y);assert.notEqual(id,B.AIR,`unfilled room at ${x},${y}`);
+   const id=G.world.getBlock(s,x,y);
+   if(h.profession==='smith' && x>h.x && y>h.groundY-4 && id===B.AIR) continue; // open workshop
+   assert.notEqual(id,B.AIR,`unfilled room at ${x},${y}`);
    if(G.layers.at(s,x,y)===2){
-    walls++;assert.equal(id,biome==='desert'?B.SANDSTONE:B.PLANK);
+    const rear = h.role==='guard' ? (biome==='desert'?B.SANDSTONE:B.STONE)
+      : h.profession==='smith' ? B.STONE : biome==='desert'?B.SANDSTONE:B.PLANK;
+    if(id===rear) walls++;
+    else assert.ok([B.CHEST,B.PILLOW,B.FURNACE,B.PILLAR,B.WOOD,B.SPRUCE_WOOD,B.PLANK,B.STONE,B.DEEPSTONE,B.COAL_ORE,B.GOLD_ORE].includes(id));
     assert.equal(G.world.isSolidAtPixel(s,x*16+1,y*16+1,s.player),false);
    }
   }

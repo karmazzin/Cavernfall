@@ -85,6 +85,9 @@
 
     for (let ty = maxY; ty >= minY; ty -= 1) {
       for (let tx = minX; tx <= maxX; tx += 1) {
+        // All layers share a single cell. Skip dry tiles before looking up
+        // their layer, especially in the long underground galleries.
+        if (!liquid(state.world[ty][tx])) continue;
         const id = getBlock(state, tx, ty);
         if (!liquid(id)) continue;
 

@@ -93,11 +93,12 @@
     openCrafting(state);
   }
 
-  function openTrade(state, settlementId) {
+  function openTrade(state, settlementId, dwarfId = null) {
     if (isSpectatorMode(state)) return;
     const crafting = ensureCraftingState(state);
     crafting.tab = 'craft';
     crafting.tradeSettlementId = settlementId;
+    crafting.tradeDwarfId = dwarfId;
     crafting.tradeHumanId = null;
     crafting.chestOpenKey = null;
     crafting.tradeStatus = '';
@@ -133,7 +134,7 @@
   function getActiveTrader(state) {
     const crafting = ensureCraftingState(state);
     if (!crafting.tradeSettlementId) return null;
-    const trader = getNearestTrader(state, 86);
+    const trader = getNearestTrader(state, 86, crafting.tradeDwarfId, crafting.tradeSettlementId);
     if (!trader || trader.settlement.id !== crafting.tradeSettlementId) return null;
     return trader;
   }
@@ -141,7 +142,7 @@
   function getActiveHumanTrader(state) {
     const crafting = ensureCraftingState(state);
     if (!crafting.tradeHumanId) return null;
-    const trader = getNearestHumanTrader(state, 86);
+    const trader = getNearestHumanTrader(state, 86, crafting.tradeHumanId);
     if (!trader || trader.human.id !== crafting.tradeHumanId) return null;
     return trader;
   }
@@ -273,8 +274,8 @@
       },
       trade: {
         panel: mobile
-          ? slotRect(side ? stationX : panel.x + 12, panel.y + 70, side ? 160 : panel.w - 24, side ? 260 : 182)
-          : slotRect(panel.x + 828, panel.y + 324, 260, 224),
+          ? slotRect(side ? stationX : panel.x + 12, panel.y + 70, side ? 160 : panel.w - 24, side ? Math.min(244, panel.h-76) : compact ? 164 : 222)
+          : slotRect(panel.x + 828, panel.y + 314, 260, 244),
       },
       creative: {
         area: mobile
@@ -565,6 +566,12 @@
     return { cols, gap, cardW, cardH, pageSize, pageCount: Math.max(1, Math.ceil(totalEntries / pageSize)) };
   }
 
+  function tradeRows(layout, offers) {
+    const p = layout.trade.panel;
+    const step = Math.min(40, Math.floor((p.h-62)/offers.length));
+    return offers.map((_,i) => slotRect(p.x+8,p.y+46+i*step,p.w-16,step-(step<28 ? 2 : 4)));
+  }
+
   function handleCraftingPointer(state, input, canvas) {
     const crafting = ensureCraftingState(state);
     const armor = ensureArmorSlots(state.player);
@@ -785,15 +792,16 @@
 
     if (trader) {
       const offers = getTraderOffers(trader);
-      const offerHeight = layout.mobile ? 26 : 34;
-      const startX = layout.trade.panel.x + 10;
-      const startY = layout.trade.panel.y + 46;
+      const rows = tradeRows(layout,offers);
       for (let i = 0; i < offers.length; i += 1) {
-        const rect = slotRect(startX, startY + i * (offerHeight + 6), layout.trade.panel.w - 20, offerHeight);
-        if (!contains(rect, x, y)) continue;
-        const traded = performTrade(state, trader, offers[i].id);
-        crafting.tradeStatus = traded ? `Получено: ${offers[i].label}`
-          : Game.tradeSystem.canAfford(state, offers[i]) && offers[i].sheepCount ? 'Нет места для овец' : 'Недостаточно монет';
+        if (!contains(rows[i], x, y)) continue;
+        const offer = offers[i];
+        const sale = offer.rewardId === Game.items.ITEM.COIN;
+        const affordable = Game.tradeSystem.canAfford(state, offer);
+        const traded = performTrade(state, trader, offer.id);
+        crafting.tradeStatus = traded ? (sale ? 'Получена 1 монета' : 'Получено: ' + offer.label)
+          : !affordable ? (sale ? 'Не хватает товара' : 'Недостаточно монет')
+          : offer.sheepCount ? 'Нет места для овец' : 'Нет места в инвентаре';
         if (traded && Game.speechSystem && Game.speechSystem.recordTrade) Game.speechSystem.recordTrade(state, trader);
         input.mouse.justPressed = false;
         return true;
@@ -819,6 +827,7 @@
     closeCrafting,
     toggleCrafting,
     getCraftingLayout,
+    tradeRows,
     getActiveChest,
     getActiveTrader,
     getActiveHumanTrader,

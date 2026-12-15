@@ -86,7 +86,11 @@ test('new-world menu exposes only the four village biomes for infinite village',
 
 test('dwarf homes connect to the entrance, storage chests survive and mining sites retain rock',()=>{
   const {G}=loadGame(),s=generate(G),B=G.blocks.BLOCK,C=G.constants;
-  const seen=new Set(),queue=[[50,Math.round(C.SURFACE_BASE)]];
+  const y0=Math.round(C.SURFACE_BASE);
+  assert.equal(s.world[y0][50],B.PATH);
+  assert.equal(s.world[y0-1][50],B.LADDER);
+  assert.equal(s.world[y0+1][50],B.LADDER);
+  const seen=new Set(),queue=[[50,y0+1]];
   for(let i=0;i<queue.length;i++) {
     const [x,y]=queue[i],key=`${x},${y}`;
     if(x<0||x>=C.WORLD_W||y<26||y>=C.WORLD_H-1||seen.has(key)||G.world.blockSolid(G.world.getBlock(s,x,y))) continue;

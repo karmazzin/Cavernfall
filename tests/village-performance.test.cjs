@@ -58,3 +58,18 @@ test('second-layer walls, cacti and winter trees reuse bounded sprites without p
   assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,G.blocks.BLOCK.TORCH,0,0),false);
   assert.equal(canvases,materials.length);
 });
+
+test('navigation reuses adjacency lists and notices graph replacement', () => {
+  const {G}=loadGame();
+  const graph={nodes:[],edges:[]};
+  for(let i=0;i<500;i++){
+    graph.nodes.push({id:'n'+i,settlementId:'v'});
+    if(i)graph.edges.push({from:'n'+(i-1),to:'n'+i,type:'walk'});
+  }
+  const index=G.mobUtils.navigation(graph);
+  assert.equal(G.mobUtils.settlementPath(graph,'v','n0','n499').length,500);
+  assert.equal(G.mobUtils.navigation(graph),index);
+  graph.edges=graph.edges.slice(1);
+  assert.equal(G.mobUtils.settlementPath(graph,'v','n0','n499').length,0);
+  assert.notEqual(G.mobUtils.navigation(graph),index);
+});
