@@ -147,6 +147,12 @@ body {
   color: rgba(255, 248, 236, 0.82);
 }
 
+.menu-version {
+  margin-top: 5px;
+  font: 14px/1.2 monospace;
+  color: #f0cd97;
+}
+
 .menu-actions {
   display: flex;
   flex-direction: column;
@@ -777,7 +783,10 @@ body.menu-open .touch-controls {
 .frost .menu-hero {box-sizing:border-box;width:min(580px,100%);padding:clamp(15px,2.4vh,30px) clamp(16px,3.6vw,46px)}
 .frost .menu-logo {font-size:clamp(34px,min(10vw,8vh),78px);line-height:1;text-shadow:0 2px 0 #e7fbff,0 5px 0 #459bc6,0 8px 0 #174b81}
 .frost .menu-logo span {background-image:linear-gradient(#fff 40%,#87dcff)}
-.frost-title {font:bold clamp(14px,2.4vh,20px) monospace;letter-spacing:.06em;margin:19px auto 0;color:#a6eaff}
+.frost .menu-subtitle {font:bold clamp(14px,2.4vh,20px) monospace;letter-spacing:.06em;margin:19px auto 0;color:#a6eaff;text-transform:none}
+.frost .menu-subtitle::before {content:"❄ "}
+.frost .menu-subtitle::after {content:" ❄"}
+.frost .menu-version {color:#dcfcff}
 .frost .menu-hero .menu-actions {gap:clamp(8px,1.15vh,14px);margin-top:clamp(16px,3vh,28px)}
 .frost .menu-btn:not(.menu-btn-danger),.frost .menu-mode-btn,.frost-panel button {
   position:relative;box-sizing:border-box;cursor:pointer;color:#f5fdff;

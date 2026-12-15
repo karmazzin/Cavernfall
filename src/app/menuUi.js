@@ -1,5 +1,6 @@
 (() => {
   const Game = window.MC2D;
+  const release = { title: 'Мороз и праздники', version: '2.5.0.1' };
   const { biomeLabel, getSelectableSingleBiomes, getVillageBiomes } = Game.world;
 
   function escapeHtml(value) {
@@ -48,7 +49,8 @@
           <span>Cavern</span>
           <span>Fall</span>
         </h1>
-        ${Game.winter?.isWinter() && new Date()<new Date(2027,2,1)?'<div class="frost-title">❄ Мороз и праздники ❄</div>':'<div class="menu-subtitle">Подземное выживание, шахты, озёра, вулканы</div>'}
+        <div class="menu-subtitle">${escapeHtml(release.title)}</div>
+        <div class="menu-version">Версия ${release.version}</div>
         <div class="menu-actions">
           <button class="menu-btn menu-btn-primary" data-menu-action="open-new">Создать Новый Мир</button>
           ${Game.christmas?.isAvailable() ? '<button class="menu-btn menu-btn-christmas" data-menu-action="open-christmas">Рождественский режим</button>' : ''}
