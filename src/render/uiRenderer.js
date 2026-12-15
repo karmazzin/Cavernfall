@@ -11,7 +11,7 @@
 
   function getHotbarLayout(canvas, state) {
     const mobile = isMobileUi(canvas, state);
-    const box = mobile ? 36 : 44;
+    const box = mobile ? Math.min(36, Math.floor((canvas.width - 40) / HOTBAR_SIZE)) : 44;
     const gap = mobile ? 4 : 6;
     const total = HOTBAR_SIZE * box + (HOTBAR_SIZE - 1) * gap;
     const startX = Math.floor((canvas.width - total) / 2);
@@ -22,7 +22,6 @@
   }
 
   function drawHotbar(ctx, canvas, state) {
-    if (state.worldMeta && state.worldMeta.mode === 'mobile') return;
     const layout = getHotbarLayout(canvas, state);
 
     for (let i = 0; i < HOTBAR_SIZE; i += 1) {
@@ -281,7 +280,6 @@
   function drawUI(ctx, canvas, state, phase) {
     const mobile = isMobileUi(canvas, state);
     const creative = !!(state.worldMeta && state.worldMeta.mode === 'creative');
-    const mobileMode = !!(state.worldMeta && state.worldMeta.mode === 'mobile');
     const spectator = !!(state.worldMeta && (state.worldMeta.mode === 'spectator' || state.worldMeta.mode === 'hardcore_spectator'));
     if (spectator) return;
     const showInvisibility = !creative && (state.player.invisibilityTimer || 0) > 0;
@@ -333,8 +331,8 @@
     ctx.font = `${mobile ? 11 : 16}px Arial`;
     if (state.worldMeta.worldType !== 'seasons') ctx.fillText(`Биом: ${biome}`, infoX, infoY1);
     ctx.fillText(`Фаза: ${phaseLabel(phase.phase)}`, infoX, infoY2);
-    if (!creative && !mobileMode) ctx.fillText(`Броня: ${getArmorValue(state)}`, infoX, infoY3);
-    if (!mobile && !creative && !mobileMode) ctx.fillText(`В воде: ${state.player.inWater ? 'Да' : 'Нет'}`, panelX + 148, infoY3);
+    if (!creative) ctx.fillText(`Броня: ${getArmorValue(state)}`, infoX, infoY3);
+    if (!mobile && !creative) ctx.fillText(`В воде: ${state.player.inWater ? 'Да' : 'Нет'}`, panelX + 148, infoY3);
 
     if (!creative) {
       const barW = mobile ? panelW - 24 : 240;

@@ -14,51 +14,90 @@
       settings[k] = typeof saved[k] === 'number' ? Math.max(0, Math.min(100, saved[k])) : saved[k];
     }
   } catch {}
-  let active,
-    context,
-    audio,
-    index = -1,
-    fade = 0,
-    attempt = 0;
-  document.addEventListener?.('visibilitychange', () => {
-    if (document.hidden) audio?.pause();
-  });
+  let active, context, audio, gain;
+  let current, candidate, elapsed = 0, fade = 0, retry = 0;
   const busy = () => !!active?.open;
-  const tracks = '0891 0872 0718 0625 0580 0369 0368 0191 0188 0075 0012 0009'.split(' ');
-  function music(on, dt) {
+  const winterTracks = {
+    snow_plains: ['0891', '0872', '0718', '0625'],
+    snowy_peaks: ['0580', '0369', '0368', '0191'],
+    ice_caves: ['0188', '0075', '0012', '0009'],
+  };
+  const lastTrack = new Map();
+
+  function trackFor(biome) {
+    const tracks = winterTracks[biome];
+    if (!Array.isArray(tracks)) return './assets/audio/biomes/' + biome + '.mp3';
+    const choices = tracks.filter(id => id !== lastTrack.get(biome));
+    const id = choices[Math.floor(Math.random() * choices.length)];
+    lastTrack.set(biome, id);
+    return './assets/audio/winter/' + id + '.mp3';
+  }
+
+  function volume(level) {
+    if (gain) gain.gain.value = level;
+    else audio.volume = level;
+  }
+
+  function stopMusic() {
+    audio?.pause();
+    fade = retry = elapsed = 0;
+    candidate = null;
+  }
+  document.addEventListener?.('visibilitychange', () => {
+    if (document.hidden) stopMusic();
+  });
+
+  function music(on, dt, state) {
     if (typeof Audio === 'undefined') return;
-    const play = on && W.isWinter() && settings.music > 0;
-    if (document.hidden) {
-      audio?.pause();
-      fade = 0;
+    if (!on || document.hidden || !settings.music) {
+      if (audio && (!audio.paused || fade || candidate)) stopMusic();
       return;
     }
-    if (!play && !audio) return;
-    attempt -= dt;
-    if (play && attempt <= 0 && (!audio || audio.ended || audio.error)) {
-      index =
-        index < 0
-          ? Math.floor(Math.random() * tracks.length)
-          : (index + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length;
-      audio = new Audio('./assets/audio/winter/' + tracks[index] + '.mp3');
-      audio.volume = 0;
-      fade = 0;
+    const p = state.player, tile = G.constants.TILE;
+    const { biome } = G.world.getLocationInfo(state,
+      Math.floor((p.x + p.w / 2) / tile), Math.floor((p.y + p.h / 2) / tile));
+    const next = Object.hasOwn(G.world.BIOME_LABELS, biome) ? biome : 'plains';
+    if (next !== candidate) {
+      candidate = next;
+      elapsed = 0;
     }
-    if (!audio) return;
-    if (play && audio.paused && attempt <= 0) {
-      attempt = 1;
+    elapsed += dt;
+    if (!audio) {
+      audio = new Audio();
+      // iOS controls media volume at the system level. Use a gain node for the slider.
+      if (context?.createMediaElementSource && location.protocol !== 'file:') {
+        gain = context.createGain();
+        context.createMediaElementSource(audio).connect(gain);
+        gain.connect(context.destination);
+      }
+    }
+    const changing = current !== next && (elapsed >= 2 || !fade);
+    if (changing) fade = Math.max(0, fade - dt);
+    retry -= dt;
+    if ((changing && !fade) || audio.ended || (audio.error && retry <= 0)) {
+      current = changing ? next : current;
+      volume(0);
+      audio.src = trackFor(current);
+      fade = 0;
+      retry = 0;
+    }
+    if (audio.paused && retry <= 0) {
+      retry = 2;
       audio.play().catch(() => {});
     }
-    fade = Math.min(1, Math.max(0, fade + (play ? dt * 0.6 : -dt * 2)));
+    if (!changing && !audio.paused) fade = Math.min(1, fade + dt * 0.6);
     const tail = Number.isFinite(audio.duration) ? Math.max(0, (audio.duration - audio.currentTime) / 2) : 1;
-    audio.volume = (Math.min(1, fade, tail) * settings.music) / 100;
-    if (!fade && !play && !audio.paused) audio.pause();
+    volume(Math.min(fade, tail) * settings.music / 100);
   }
   window.addEventListener?.(
     'pointerdown',
     () => {
       if (window.AudioContext && !context) context = new AudioContext();
       if (context?.state === 'suspended') context.resume().catch(() => {});
+      // Some mobile browsers require play() inside the gesture itself.
+      if (candidate && audio?.paused && !audio.error && settings.music && !document.hidden) {
+        audio.play().catch(() => {});
+      }
     },
     { passive: true },
   );
@@ -322,9 +361,11 @@
       <label>Громкость салютов <output></output><input type="range" min="0" max="100" data-pref="volume"></label>
       <label><input type="checkbox" data-pref="automatic">Праздничные салюты жителей</label>
       <label><input type="checkbox" data-pref="low">Меньше частиц</label>
-      <small>Музыка — Kevin MacLeod · incompetech.com · CC BY 4.0<br>Список треков в энциклопедии</small>
+      <button type="button" class="calibrate">Калибровка касаний</button>
+      <small>Музыка биомов — SeedSong<br>Зимняя музыка — Kevin MacLeod · incompetech.com · CC BY 4.0<br>Список треков в энциклопедии</small>
       <section></section>`,
     );
+    d.querySelector('.calibrate').onclick = () => G.input.calibrate(text => msg(d, text));
     for (const input of d.querySelectorAll('[data-pref]')) {
       const key = input.dataset.pref,
         range = input.type === 'range';

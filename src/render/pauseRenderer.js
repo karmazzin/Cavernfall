@@ -269,7 +269,7 @@
       w: panelWidth,
       h: Math.min(canvas.height-16,panelHeight),
       x: Math.floor((canvas.width - panelWidth) / 2),
-      y: compactHeight ? 8 : Math.floor((canvas.height - panelHeight) / 2),
+      y: compactHeight ? 8 : Math.max(8, Math.floor((canvas.height - panelHeight) / 2)),
     };
 
     if (state.pause.confirmRestart) {
@@ -295,7 +295,6 @@
       const buttonH = compactHeight ? 36 : 42;
       const startY = compactHeight ? 84 : 96;
       const gap = compactHeight ? 8 : 10;
-      const mobileClient = isMobileClient(state);
       return {
         panel,
         buttons: Game.promoCodes?.requiredMode(state.worldMeta?.promoCode) === 'creative'
@@ -307,12 +306,6 @@
           ? [
               { id: 'mode_survival', label: 'Выживание', x: panel.x + 20, y: panel.y + startY, w: panel.w - 40, h: buttonH },
               { id: 'mode_hardcore', label: 'Хардкор', x: panel.x + 20, y: panel.y + startY + buttonH + gap, w: panel.w - 40, h: buttonH },
-              { id: 'mode_back', label: 'Назад', x: panel.x + 20, y: panel.y + panel.h - (compactHeight ? 48 : 62), w: panel.w - 40, h: buttonH },
-            ]
-          : mobileClient
-          ? [
-              { id: 'mode_mobile', label: 'Мобильный режим', x: panel.x + 20, y: panel.y + startY, w: panel.w - 40, h: buttonH },
-              { id: 'mode_spectator', label: 'Спектатор', x: panel.x + 20, y: panel.y + startY + (buttonH + gap), w: panel.w - 40, h: buttonH },
               { id: 'mode_back', label: 'Назад', x: panel.x + 20, y: panel.y + panel.h - (compactHeight ? 48 : 62), w: panel.w - 40, h: buttonH },
             ]
           : [
@@ -444,10 +437,10 @@
         const step = compactHeight ? 20 : 24;
         ctx.fillText('Телефон:', x, y);
         ctx.fillText('Стик слева — движение и набор высоты', x, y + step);
-        ctx.fillText('Тап по миру — взаимодействие', x, y + step * 2);
+        ctx.fillText('Тап — поставить блок или ударить', x, y + step * 2);
         ctx.fillText('Удержание — копание блока', x, y + step * 3);
         ctx.fillText('Тап по хотбару — выбрать слот', x, y + step * 4);
-        ctx.fillText('Инв. / Еда / Пауза — справа', x, y + step * 5);
+        ctx.fillText('Рюкзак, еда и прыжок — справа', x, y + step * 5);
       } else {
         const x = layout.panel.x + 24;
         const y = layout.panel.y + (compactHeight ? 66 : 74);
@@ -464,7 +457,6 @@
         survival: 'Выживание',
         hardcore: 'Хардкор',
         creative: 'Творческий',
-        mobile: 'Мобильный режим',
         infinite_inventory: 'Бесконечный инвентарь',
         spectator: 'Спектатор',
         hardcore_spectator: 'Хардкорный спектатор',

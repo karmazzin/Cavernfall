@@ -9,6 +9,7 @@ html, body {
 }
 
 #game {
+  height: 100dvh;
   position: fixed;
   inset: 0;
   z-index: 1;
@@ -829,3 +830,29 @@ body.menu-open .touch-controls {
 .frost-panel .feedback {margin:8px 0 0;color:#ffdf89}
 .frost-panel [hidden] {display:none}
 @media (prefers-reduced-motion:reduce) {.frost::before,.frost::after {animation:none}}
+
+.touch-cluster { bottom: max(64px, env(safe-area-inset-bottom)); }
+.touch-right { gap: 5px; }
+.touch-right .touch-btn { padding: 6px; min-height: 36px; height: clamp(36px, 10vh, 48px); }
+.touch-close { display: none; }
+body.touch-mode.inventory-open .touch-close {
+  display: block; position: fixed; bottom: 4px; right: 6px; z-index: 36;
+  border: 1px solid #fcda91; border-radius: 8px; padding: 8px;
+  color: #fff3d3; background: #17273a;
+}
+.tap-calibration {
+  position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  background: #0c1a31; color: #fff; text-align: center;
+  font: 16px system-ui; touch-action: none; user-select: none;
+}
+.tap-calibration i {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 50px; height: 50px; border: 2px solid #7edcf8; border-radius: 50%;
+  background: radial-gradient(circle, #ffdb86 4px, transparent 5px 13px, #7edcf8 14px 15px, transparent 16px);
+}
+.tap-calibration footer { position: absolute; bottom: 5%; width: 100%; pointer-events: none; }
+.tap-calibration button {
+  pointer-events: auto; margin: 0 4px; padding: 10px 14px; color: white;
+  font: inherit; background: #253956; border: 1px solid #6784a2; border-radius: 8px;
+}

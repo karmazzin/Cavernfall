@@ -41,9 +41,6 @@
     return !!(state.worldMeta && (state.worldMeta.mode === 'spectator' || state.worldMeta.mode === 'hardcore_spectator'));
   }
 
-  function isMobileMode(state) {
-    return !!(state.worldMeta && state.worldMeta.mode === 'mobile');
-  }
 
   function getBlockDrop(blockId, state, tx, ty) {
     if (blockId === BLOCK.STALAGMITE) return { id: BLOCK.STALACTITE, count: 1 };
@@ -576,11 +573,6 @@
       return;
     }
 
-    if (isMobileMode(state)) {
-      state.breaking = null;
-      input.mouse.justPressed = false;
-      return;
-    }
 
     Game.christmas?.scanProgress(state);
     const placementLayer = Game.layers.selected(state, input);
@@ -594,7 +586,7 @@
       ty * TILE + TILE / 2 - (state.player.y + state.player.h / 2)
     );
 
-    if (!input.mouse.down || state.gameOver) {
+    if ((!input.mouse.down && !input.mouse.justPressed) || state.gameOver) {
       state._berryHarvestLatch = false;
       state.breaking = null;
       input.mouse.justPressed = false;

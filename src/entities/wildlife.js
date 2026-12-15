@@ -186,7 +186,7 @@
       let target = null;
       const ownerPresent = sameLayer(e,state.player) && state.player.x >= 0 && state.player.y >= 0;
       if (e.tamed && !e.sitting && ownerPresent) target = danger.filter(d => d !== e && !d.tamed && sameLayer(e,d) && d.hp > 0 && !isBoss(state,d) && distance(d,state.player) < 160 && distance(d,e) < 160).sort((a,b) => distance(a,e)-distance(b,e))[0] || null;
-      if (e.angry && !e.tamed && ownerPresent && !['creative','spectator','hardcore_spectator','mobile'].includes(state.worldMeta?.mode)) target = state.player;
+      if (e.angry && !e.tamed && ownerPresent && !['creative','spectator','hardcore_spectator'].includes(state.worldMeta?.mode)) target = state.player;
       if (target && distance(e,target) < 28 && e.attackCd <= 0) {
         e.attackCd = .8;
         if (target === state.player) Game.combat.applyPlayerDamage(state, 2, {attacker:e});

@@ -4,6 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Cavernfall</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/player-32.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./assets/player-512.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/player-180.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Cavernfall" />
+  <meta property="og:description" content="Исследуй пещеры, строй поселения и открывай новые измерения вместе с друзьями." />
+  <meta property="og:image" content="./assets/cover.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Путешественник с фонарём над кристальными пещерами Cavernfall" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Marcellus&display=swap" rel="stylesheet" />
@@ -22,12 +33,15 @@
       </div>
     </div>
     <div class="touch-cluster touch-right">
+      <button type="button" class="touch-btn" data-key="Space">Прыжок</button>
+      <button type="button" class="touch-btn" data-action="craft">Рюкзак</button>
       <button type="button" class="touch-btn" data-action="eat">Еда</button>
       <button type="button" class="touch-btn" data-action="use">Исп.</button>
       <button type="button" class="touch-btn" data-action="pause">Пауза</button>
     </div>
   </div>
 
+  <button class="touch-close" type="button" data-action="craft">Закрыть ×</button>
   <script defer src="./src/core/bootstrap.js"></script>
   <script defer src="./src/data/horrorSounds.js"></script>
   <script defer src="./src/core/audio.js"></script>

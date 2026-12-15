@@ -16,7 +16,6 @@
   function updateKraken(state, dt) {
     const kraken = state.kraken;
     if (!kraken) return;
-    if (state.worldMeta && state.worldMeta.mode === 'mobile') return;
     if (isPlayerUndetectable && isPlayerUndetectable(state)) return;
     if (Game.wildlife?.applyBossFright(state, kraken, dt)) return;
     const playerCx = state.player.x + state.player.w / 2;

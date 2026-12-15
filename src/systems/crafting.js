@@ -46,9 +46,6 @@
     return !!(state.worldMeta && (state.worldMeta.mode === 'spectator' || state.worldMeta.mode === 'hardcore_spectator'));
   }
 
-  function isMobileMode(state) {
-    return !!(state.worldMeta && state.worldMeta.mode === 'mobile');
-  }
 
   function clearSlot(slot) {
     copySlot(slot, null);
@@ -66,7 +63,7 @@
   }
 
   function openCrafting(state) {
-    if (isSpectatorMode(state) || isMobileMode(state)) return;
+    if (isSpectatorMode(state)) return;
     const crafting = ensureCraftingState(state);
     crafting.open = true;
     updateCraftingResult(state);
@@ -86,8 +83,9 @@
   }
 
   function openChest(state, tx, ty) {
-    if (isSpectatorMode(state) || isMobileMode(state)) return;
+    if (isSpectatorMode(state)) return;
     const crafting = ensureCraftingState(state);
+    crafting.tab = 'craft';
     crafting.chestOpenKey = `${tx},${ty}`;
     crafting.tradeSettlementId = null;
     crafting.tradeHumanId = null;
@@ -96,8 +94,9 @@
   }
 
   function openTrade(state, settlementId) {
-    if (isSpectatorMode(state) || isMobileMode(state)) return;
+    if (isSpectatorMode(state)) return;
     const crafting = ensureCraftingState(state);
+    crafting.tab = 'craft';
     crafting.tradeSettlementId = settlementId;
     crafting.tradeHumanId = null;
     crafting.chestOpenKey = null;
@@ -106,8 +105,9 @@
   }
 
   function openHumanTrade(state, humanId) {
-    if (isSpectatorMode(state) || isMobileMode(state)) return;
+    if (isSpectatorMode(state)) return;
     const crafting = ensureCraftingState(state);
+    crafting.tab = 'craft';
     crafting.tradeHumanId = humanId;
     crafting.tradeSettlementId = null;
     crafting.chestOpenKey = null;
@@ -147,7 +147,7 @@
   }
 
   function toggleCrafting(state) {
-    if (isSpectatorMode(state) || isMobileMode(state)) return;
+    if (isSpectatorMode(state)) return;
     if (state.gameOver || (state.pause && state.pause.open)) return;
     if (ensureCraftingState(state).open) closeCrafting(state);
     else openCrafting(state);
@@ -163,13 +163,13 @@
 
   function getCraftingLayout(canvas, state) {
     const mobile = canvas.width < 1152 || !!(Game.uiRenderer && Game.uiRenderer.isMobileUi && Game.uiRenderer.isMobileUi(canvas, state));
-    const compact = mobile && canvas.height < 720;
+    const compact = mobile && canvas.height < 540;
     const slot = mobile ? (compact ? 26 : canvas.width < 420 ? 30 : 34) : 48;
     const gap = mobile ? 4 : 8;
     const panel = mobile
       ? {
           w: Math.min(canvas.width - 16, slot * 9 + gap * 8 + 28),
-          h: Math.min(canvas.height - 20, compact ? 380 : 660),
+          h: Math.min(canvas.height - 20, compact ? 390 : 530),
           x: Math.floor((canvas.width - Math.min(canvas.width - 16, slot * 9 + gap * 8 + 28)) / 2),
           y: 10,
         }
@@ -180,6 +180,10 @@
           y: Math.floor((canvas.height - 560) / 2),
         };
 
+    // Keep storage and the workstation in separate columns on short screens.
+    const side = mobile && canvas.width >= panel.w + 184;
+    if (side) panel.x -= 78;
+    const stationX = side ? panel.x + panel.w + 6 : panel.x + panel.w - 158;
     const tabs = {
       craft: { x: panel.x + 16, y: panel.y + 36, w: mobile ? 82 : 100, h: 28 },
       creative: { x: panel.x + (mobile ? 102 : 124), y: panel.y + 36, w: mobile ? 96 : 118, h: 28 },
@@ -205,7 +209,7 @@
 
     const inventory = [];
     const inventoryStartX = panel.x + (mobile ? 14 : 32);
-    const inventoryStartY = panel.y + (mobile ? (compact ? 234 : 294) : 272);
+    const inventoryStartY = panel.y + (mobile ? (compact ? 245 : 316) : 272);
     for (let row = 0; row < 3; row += 1) {
       for (let col = 0; col < 9; col += 1) {
         inventory.push(slotRect(inventoryStartX + col * (slot + gap), inventoryStartY + row * (slot + gap), slot));
@@ -213,7 +217,7 @@
     }
 
     const hotbar = [];
-    const hotbarY = panel.y + (mobile ? (compact ? 334 : 406) : 438);
+    const hotbarY = panel.y + (mobile ? (compact ? 343 : 450) : 438);
     for (let col = 0; col < 9; col += 1) {
       hotbar.push(slotRect(inventoryStartX + col * (slot + gap), hotbarY, slot));
     }
@@ -221,6 +225,7 @@
     return {
       panel,
       mobile,
+      side,
       compact,
       slot,
       tabs,
@@ -237,7 +242,7 @@
           },
       grid,
       result: mobile
-        ? slotRect(panel.x + panel.w - slot - 18, panel.y + 104, slot + 8)
+        ? slotRect(panel.x + 3 * (slot + gap) + 22, panel.y + 104, slot + 8)
         : slotRect(panel.x + 250, panel.y + 130, 60),
       inventory,
       hotbar,
@@ -249,26 +254,26 @@
       },
       furnace: {
         panel: mobile
-          ? slotRect(panel.x + panel.w - 158, panel.y + 70, 144, 154)
+          ? slotRect(stationX, panel.y + 70, 144, 154)
           : slotRect(panel.x + 828, panel.y + 76, 260, 236),
         input: mobile
-          ? slotRect(panel.x + panel.w - 142, panel.y + 106, slot)
+          ? slotRect(stationX + 16, panel.y + 106, slot)
           : slotRect(panel.x + 852, panel.y + 136, 48),
         fuel: mobile
-          ? slotRect(panel.x + panel.w - 142, panel.y + 152, slot)
+          ? slotRect(stationX + 16, panel.y + 152, slot)
           : slotRect(panel.x + 852, panel.y + 212, 48),
         output: mobile
-          ? slotRect(panel.x + panel.w - 70, panel.y + 128, slot + 6)
+          ? slotRect(stationX + 88, panel.y + 128, slot + 6)
           : slotRect(panel.x + 1008, panel.y + 174, 56),
       },
       chest: {
         panel: mobile
-          ? slotRect(panel.x + panel.w - 158, panel.y + 232, 144, 154)
+          ? slotRect(stationX, panel.y + 70, 144, 154)
           : slotRect(panel.x + 828, panel.y + 326, 260, 180),
       },
       trade: {
         panel: mobile
-          ? slotRect(panel.x + panel.w - 158, panel.y + 394, 144, Math.max(108, panel.h - 404))
+          ? slotRect(side ? stationX : panel.x + 12, panel.y + 70, side ? 160 : panel.w - 24, side ? 260 : 182)
           : slotRect(panel.x + 828, panel.y + 324, 260, 224),
       },
       creative: {
@@ -318,7 +323,7 @@
   function getArmorSlotRects(layout) {
     if (layout.mobile) {
       const startX = layout.panel.x + 14;
-      const y = layout.inventory[0].y - layout.slot - 18;
+      const y = layout.inventory[0].y - layout.slot - 26;
       return ARMOR_SLOT_ORDER.map((slotId, index) => ({
         slotId,
         rect: slotRect(startX + index * (layout.slot + 6), y, layout.slot, layout.slot),
@@ -567,9 +572,10 @@
 
     const layout = getCraftingLayout(canvas, state);
     const { x, y, button } = input.mouse;
-    const activeFurnace = getNearestFurnace(state, 5);
     const activeChest = getActiveChest(state);
     const trader = getActiveTrader(state) || getActiveHumanTrader(state);
+    const activeFurnace = layout.mobile && (activeChest || trader) ? null : getNearestFurnace(state, 5);
+    const showGrid = !(layout.mobile && !layout.side && trader);
     const creative = isCreativeMode(state);
 
     if (contains(layout.tabs.craft, x, y)) {
@@ -702,7 +708,7 @@
       return true;
     }
 
-    for (let i = 0; i < layout.grid.length; i += 1) {
+    for (let i = 0; showGrid && i < layout.grid.length; i += 1) {
       if (contains(layout.grid[i], x, y)) {
         handleSlotClick(crafting, crafting.grid[i], button);
         updateCraftingResult(state);
@@ -738,7 +744,7 @@
       return true;
     }
 
-    if (contains(layout.result, x, y)) {
+    if (showGrid && contains(layout.result, x, y)) {
       handleResultClick(state);
       input.mouse.justPressed = false;
       return true;

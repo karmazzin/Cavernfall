@@ -73,9 +73,6 @@
     return !!(state.ui && state.ui.controlMode === 'touch');
   }
 
-  function isMobileGameMode() {
-    return !!(state.worldMeta && state.worldMeta.mode === 'mobile');
-  }
 
   function isInfiniteInventoryMode() {
     return !!(state.worldMeta && state.worldMeta.mode === 'infinite_inventory');
@@ -167,7 +164,8 @@
     if (playing) window.addEventListener('beforeunload', handleWorldUnload);
     else window.removeEventListener('beforeunload', handleWorldUnload);
     const overlayHidden = !!(playing && (state.pause.open || (state.crafting && state.crafting.open)));
-    document.body.classList.toggle('ui-overlay-hidden', overlayHidden);
+    document.body.classList.toggle('ui-overlay-hidden', overlayHidden || state.gameOver || !!state.carving?.open);
+    document.body.classList.toggle('inventory-open', playing && !!state.crafting?.open && !state.pause.open);
     document.body.classList.toggle('menu-open', !playing);
     assistantUi.setVisible(!isTouchClient() && !!((playing && state.pause.open && state.pause.showAssistant) || (!playing && app.showAssistant)));
   }
@@ -192,9 +190,6 @@
       state.player.creativeFlight = false;
     }
     input.syncUiState();
-    if (!isTouchClient() && state.worldMeta && state.worldMeta.mode === 'mobile') {
-      state.worldMeta.mode = 'survival';
-    }
     syncBodyUiState();
   }
 
@@ -264,7 +259,7 @@
       y: state.player.y,
     };
     state.player.sleepRespawnHistory = [];
-    if (meta.mode !== 'creative' && meta.mode !== 'spectator' && meta.mode !== 'hardcore_spectator' && meta.mode !== 'infinite_inventory' && meta.mode !== 'mobile') seedStarterInventory();
+    if (meta.mode !== 'creative' && meta.mode !== 'spectator' && meta.mode !== 'hardcore_spectator' && meta.mode !== 'infinite_inventory') seedStarterInventory();
     Game.promoCodes.applyChest(state, meta.promoCode);
   }
 
@@ -414,11 +409,6 @@
       state.pause.showModePicker = false;
       return;
     }
-    if (mode === 'mobile' && !isTouchClient()) {
-      state.pause.statusText = 'Мобильный режим доступен только на touch-устройствах.';
-      state.pause.showModePicker = false;
-      return;
-    }
     if (currentMode === 'hardcore_spectator') {
       state.pause.statusText = 'Хардкорный спектатор не может сменить режим.';
       state.pause.showModePicker = false;
@@ -427,7 +417,6 @@
     const modeLabels = {
       survival: 'Выживание',
       hardcore: 'Хардкор',
-      mobile: 'Мобильный режим',
       creative: 'Творческий',
       infinite_inventory: 'Бесконечный инвентарь',
       spectator: 'Спектатор',
@@ -443,11 +432,6 @@
     state.worldMeta.updatedAt = Date.now();
 
     if (mode !== 'creative') state.player.creativeFlight = false;
-    if (mode === 'mobile') {
-      closeCrafting(state);
-      state.pause.showAssistant = false;
-      state.breaking = null;
-    }
 
     if (mode === 'spectator') {
       closeCrafting(state);
@@ -539,7 +523,6 @@
       }
       if (button.id === 'mode_survival') applyWorldMode('survival');
       if (button.id === 'mode_hardcore') applyWorldMode('hardcore');
-      if (button.id === 'mode_mobile') applyWorldMode('mobile');
       if (button.id === 'mode_creative') applyWorldMode('creative');
       if (button.id === 'mode_infinite_inventory') applyWorldMode('infinite_inventory');
       if (button.id === 'mode_spectator') applyWorldMode('spectator');
@@ -573,8 +556,9 @@
   }
 
   function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    const scale = Math.max(1, 360 / window.innerWidth, 420 / window.innerHeight);
+    canvas.width = Math.round(window.innerWidth * scale);
+    canvas.height = Math.round(window.innerHeight * scale);
   }
 
   window.addEventListener('pagehide', () => saveCurrentWorld());
@@ -625,7 +609,6 @@
       if (action === 'open-new') {
         if (['horror', 'christmas'].includes(app.newWorld.worldType)) app.newWorld.worldType = 'normal';
         app.screen = 'new-world';
-        if (isTouchClient()) app.newWorld.mode = app.newWorld.mode === 'spectator' ? 'spectator' : 'mobile';
       }
       if (action === 'open-load') {
         refreshWorldList();
@@ -657,12 +640,6 @@
   const input = setupInput(canvas, state, {
     eatFood: () => {
       if (app.screen !== 'playing' || isSpectatorMode()) return;
-      if (isMobileGameMode()) {
-        state.player.satiety = 100;
-        state.ui.noticeText = 'Сытость восполнена.';
-        state.ui.noticeTimer = 1.5;
-        return;
-      }
       eatFood(state);
     },
     use: () => {
@@ -679,7 +656,7 @@
     unlockAudio: () => Game.audio.unlock(),
     toggleCreativeFlight,
     toggleCrafting: () => {
-      if (app.screen !== 'playing' || isSpectatorMode() || isTouchClient() || isMobileGameMode()) return;
+      if (app.screen !== 'playing' || isSpectatorMode()) return;
       toggleCrafting(state);
       syncBodyUiState();
     },
@@ -822,8 +799,6 @@
 
   function update(dt) {
     syncBodyUiState();
-    Game.audio.updateHorrorMusic(!Game.winter?.isWinter() && app.screen === 'playing' && Game.horror.isWorld(state)
-      && !state.pause.open && !state.gameOver && !state.carving?.open && !document.hidden, dt);
     Game.audio.updateHorrorAmbience(app.screen === 'playing' && Game.horror.isWorld(state) && state.activeDimension === 'overworld'
       && !state.pause.open && !state.gameOver && !state.carving?.open && !document.hidden, state, dt);
 
@@ -1084,7 +1059,7 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    Game.winterUi?.music(app.screen==='playing' && !state.pause.open && !state.gameOver && !document.hidden,dt);
+    Game.winterUi?.music(app.screen==='playing' && !state.pause.open && !state.gameOver && !document.hidden && !state.carving?.open, dt, state);
     if (Game.winterUi?.busy()) {
       input.mouse.down=false; input.mouse.justPressed=false; input.keys?.clear();
       requestAnimationFrame(loop);

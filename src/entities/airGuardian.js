@@ -23,7 +23,6 @@
   function updateAirGuardian(state, dt) {
     const guardian = state.airGuardian;
     if (!guardian) return;
-    if (state.worldMeta && state.worldMeta.mode === 'mobile') return;
     if (isPlayerUndetectable && isPlayerUndetectable(state)) return;
     if (Game.wildlife?.applyBossFright(state, guardian, dt)) return;
     const playerCx = state.player.x + state.player.w / 2;

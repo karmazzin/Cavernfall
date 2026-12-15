@@ -30,7 +30,6 @@
     if (state.activeDimension === 'end') lockSummit(state);
     const trunk = state.evilTrunk;
     if (!trunk) return;
-    if (state.worldMeta && state.worldMeta.mode === 'mobile') return;
     if (isPlayerUndetectable && isPlayerUndetectable(state)) return;
     if (Game.wildlife?.applyBossFright(state, trunk, dt)) return;
     const player = state.player;

@@ -49,7 +49,6 @@
   function updateAirThief(state, dt) {
     const thief = state.airThief;
     if (!thief) return;
-    if (state.worldMeta && state.worldMeta.mode === 'mobile') return;
     if (isPlayerUndetectable && isPlayerUndetectable(state)) return;
     if (Game.wildlife?.applyBossFright(state, thief, dt)) return;
     const player = state.player;

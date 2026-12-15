@@ -1,10 +1,60 @@
 (() => {
   const Game = window.MC2D;
 
+  const calibrationKey = 'cavernfall-touch-offset-v1';
+  let offset = { x: 0, y: 0 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(calibrationKey));
+    if ([saved?.x, saved?.y].every(n => Number.isFinite(n) && Math.abs(n) <= 48)) offset = saved;
+  } catch {}
+
+  function calibrate(report) {
+    const points = [[15, 20], [85, 20], [85, 80], [15, 80], [50, 50]];
+    const taps = [];
+    const panel = document.createElement('dialog');
+    panel.className = 'tap-calibration';
+    panel.innerHTML = '<p></p><i></i><footer><button>Сбросить</button><button>Отмена</button></footer>';
+    const target = panel.querySelector('i');
+    function showTarget() {
+      const [x, y] = points[taps.length];
+      target.style.left = x + '%';
+      target.style.top = y + '%';
+      panel.querySelector('p').textContent = 'Коснись центра круга · ' + (taps.length + 1) + ' из 5';
+    }
+    function finish(x, y) {
+      offset = { x, y };
+      try {
+        localStorage.setItem(calibrationKey, JSON.stringify(offset));
+        report('Поправка сохранена · X ' + x + ' · Y ' + y + ' пикс.');
+      } catch {
+        report('Поправка действует до закрытия страницы.');
+      }
+      panel.close();
+    }
+    panel.querySelector('button').onclick = () => finish(0, 0);
+    panel.querySelector('button:last-child').onclick = () => panel.close();
+    panel.onclose = () => panel.remove();
+    panel.onpointerup = event => {
+      if (!event.isPrimary || event.target.closest('footer')) return;
+      const rect = target.getBoundingClientRect();
+      const x = rect.left + rect.width / 2 - event.clientX;
+      const y = rect.top + rect.height / 2 - event.clientY;
+      if (Math.hypot(x, y) > 48) return;
+      taps.push({ x, y });
+      if (taps.length < points.length) return showTarget();
+      const median = axis => Math.round(taps.map(t => t[axis]).sort((a,b) => a-b)[2]);
+      finish(median('x'), median('y'));
+    };
+    document.body.appendChild(panel);
+    showTarget();
+    panel.showModal();
+  }
+
   function setupInput(canvas, state, actions) {
     const keys = new Set();
     const mouse = { x: 0, y: 0, down: false, justPressed: false, button: 0 };
-    const touchTarget = { x: 0, y: 0, active: false, lastTapAt: 0 };
+    const touchTarget = { x: 0, y: 0, active: false };
+    let finger = null, inventoryPress = null;
     const touchControls = document.getElementById('touchControls');
     const touchStick = document.getElementById('touchStick');
     const touchStickKnob = document.getElementById('touchStickKnob');
@@ -17,7 +67,7 @@
       const ua = navigator.userAgent || '';
       const tabletLike = /iPad|Tablet|Android(?!.*Mobile)|Silk/i.test(ua);
       const smallScreen = Math.min(window.innerWidth, window.innerHeight) <= 1100;
-      return coarse || anyCoarse || touchPoints > 0 || (tabletLike && smallScreen) || window.innerWidth <= 1024;
+      return coarse || anyCoarse || touchPoints > 0 || (tabletLike && smallScreen);
     }
 
     function isTouchMode() {
@@ -65,6 +115,8 @@
       keys.delete('KeyD');
       keys.delete('KeyW');
       keys.delete('KeyS');
+      finger = inventoryPress = null;
+      keys.delete('Space');
       mouse.down = false;
       mouse.justPressed = false;
       touchTarget.active = false;
@@ -93,17 +145,8 @@
 
     function updateMousePosition(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
-      mouse.x = clientX - rect.left;
-      mouse.y = clientY - rect.top;
-    }
-
-    function updateTouchTarget() {
-      if (!isTouchMode()) return null;
-      const verticalOffset = Math.min(52, Math.max(32, canvas.height * 0.08));
-      touchTarget.x = mouse.x;
-      touchTarget.y = mouse.y - verticalOffset;
-      touchTarget.active = true;
-      return { x: touchTarget.x, y: touchTarget.y };
+      mouse.x = (clientX - rect.left) * canvas.width / rect.width;
+      mouse.y = (clientY - rect.top) * canvas.height / rect.height;
     }
 
     function handleSlotNumber(slotNumber) {
@@ -134,7 +177,7 @@
 
       if (event.code === 'KeyE' && !state.gameOver && !event.repeat) actions.use();
       if (event.code === 'KeyF' && !event.repeat) actions.toggleCreativeFlight();
-      if (event.code === 'KeyY' && !event.repeat && !isTouchMode()) actions.toggleCrafting();
+      if (event.code === 'KeyY' && !event.repeat) actions.toggleCrafting();
       if (event.code === 'Escape' && !event.repeat) actions.togglePause();
       if (state.gameOver && !state.hardcoreDeath && event.code === 'KeyR') actions.restart();
 
@@ -155,16 +198,16 @@
     }
 
     function onMouseDown(event) {
-      if (isTouchMode()) return;
       event.preventDefault();
       actions.unlockAudio();
+      updateMousePosition(event.clientX, event.clientY);
+      touchTarget.active = false;
       mouse.down = true;
       mouse.justPressed = true;
       mouse.button = event.button;
     }
 
     function onMouseUp() {
-      if (isTouchMode()) return;
       mouse.down = false;
     }
 
@@ -172,52 +215,49 @@
       event.preventDefault();
     }
 
+    function pointTouch(touch) {
+      updateMousePosition(touch.clientX + offset.x, touch.clientY + offset.y);
+      touchTarget.x = mouse.x;
+      touchTarget.y = mouse.y;
+      touchTarget.active = true;
+    }
+
     function onTouchStart(event) {
-      if (!isTouchMode()) return;
       event.preventDefault();
       actions.unlockAudio();
       const touch = event.changedTouches[0];
-      if (!touch) return;
-      updateMousePosition(touch.clientX, touch.clientY);
-      if (trySelectHotbarSlot()) {
-        mouse.down = false;
-        mouse.justPressed = false;
+      if (!touch || finger != null) return;
+      pointTouch(touch);
+      if (state.gameOver && !state.hardcoreDeath) return actions.restart();
+      if (!state.gameOver && trySelectHotbarSlot()) {
+        touchTarget.active = false;
         return;
       }
-      const prevX = touchTarget.x;
-      const prevY = touchTarget.y;
-      const prevActive = touchTarget.active;
-      const nextTarget = updateTouchTarget();
-      const now = performance.now();
-      const sameTarget = nextTarget && prevActive && Math.abs(prevX - nextTarget.x) <= 14 && Math.abs(prevY - nextTarget.y) <= 14;
-      const recentlySelected = sameTarget && now - touchTarget.lastTapAt <= 700;
-      mouse.button = event.touches.length > 1 ? 2 : 0;
-      if (recentlySelected) {
-        mouse.down = true;
-        mouse.justPressed = true;
-      } else {
-        mouse.down = false;
-        mouse.justPressed = false;
-      }
-      touchTarget.lastTapAt = now;
+      finger = touch.identifier;
+      mouse.button = 0;
+      inventoryPress = state.crafting?.open ? event.timeStamp : null;
+      mouse.down = !(state.pause?.open || state.crafting?.open || state.gameOver || state.endingScene?.active);
+      touchTarget.active = mouse.down;
+      mouse.justPressed = inventoryPress == null;
     }
 
     function onTouchMove(event) {
-      if (!isTouchMode()) return;
       event.preventDefault();
-      const touch = event.changedTouches[0];
-      if (!touch) return;
-      updateMousePosition(touch.clientX, touch.clientY);
-      updateTouchTarget();
+      const touch = Array.from(event.changedTouches).find(t => t.identifier === finger);
+      if (touch && mouse.down) pointTouch(touch);
     }
 
     function onTouchEnd(event) {
-      if (!isTouchMode()) return;
       event.preventDefault();
-      if (event.touches.length === 0) {
-        mouse.down = false;
-        mouse.justPressed = false;
+      if (!Array.from(event.changedTouches).some(t => t.identifier === finger)) return;
+      finger = null;
+      mouse.down = false;
+      if (event.type === 'touchcancel') mouse.justPressed = false;
+      else if (inventoryPress != null && state.crafting?.open) {
+        mouse.button = event.timeStamp - inventoryPress >= 400 ? 2 : 0;
+        mouse.justPressed = true;
       }
+      inventoryPress = null;
     }
 
     function bindHoldButton(button, code) {
@@ -285,7 +325,10 @@
       }
 
       function releaseStick() {
-        clearTouchState();
+        touchState.active = false;
+        touchState.pointerId = null;
+        applyStickVector(0, 0);
+        touchStickKnob.style.transform = 'translate(0px, 0px)';
       }
 
       touchStick.addEventListener('pointerdown', (event) => {
@@ -327,6 +370,9 @@
       for (const button of touchControls.querySelectorAll('[data-key]')) bindHoldButton(button, button.dataset.key);
       for (const button of touchControls.querySelectorAll('[data-action]')) bindActionButton(button, button.dataset.action);
     }
+    const close = document.querySelector?.('.touch-close');
+    if (close) bindActionButton(close, 'craft');
+    window.addEventListener('blur', clearTouchState);
     bindTouchStick();
 
     window.addEventListener('keydown', onKeyDown);
@@ -356,5 +402,5 @@
     };
   }
 
-  Game.input = { setupInput };
+  Game.input = { setupInput, calibrate };
 })();

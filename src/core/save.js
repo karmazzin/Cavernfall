@@ -399,6 +399,7 @@
         ...(data.worldMeta || {}),
         id: worldId,
       };
+      if (state.worldMeta.mode === 'mobile') state.worldMeta.mode = 'survival';
       delete state.worldMeta.modId;
       delete state.worldMeta.modName;
       delete state.worldMeta.modSummary;

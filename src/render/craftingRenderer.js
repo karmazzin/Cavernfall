@@ -378,9 +378,9 @@
     if (!state.crafting || !state.crafting.open) return;
 
     const layout = getCraftingLayout(canvas, state);
-    const activeFurnace = getNearestFurnace(state, 5);
     const activeChest = Game.crafting.getActiveChest(state);
     const trader = Game.crafting.getActiveTrader(state) || Game.crafting.getActiveHumanTrader(state);
+    const activeFurnace = layout.mobile && (activeChest || trader) ? null : getNearestFurnace(state, 5);
     const creative = isCreativeMode(state);
     let tooltipVisible = false;
     ctx.fillStyle = 'rgba(0,0,0,0.62)';
@@ -539,22 +539,25 @@
       return;
     }
 
-    drawSectionTitle(ctx, 'Сетка крафта', layout.panel.x + (layout.mobile ? 16 : 32), layout.panel.y + (layout.mobile ? 52 : 64), layout.mobile);
-    for (let i = 0; i < layout.grid.length; i += 1) drawSlot(ctx, layout.grid[i], state.crafting.grid[i]);
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(layout.mobile ? layout.panel.x + 140 : layout.panel.x + 212, layout.mobile ? layout.panel.y + 122 : layout.panel.y + 158);
-    ctx.lineTo(layout.mobile ? layout.panel.x + 162 : layout.panel.x + 240, layout.mobile ? layout.panel.y + 122 : layout.panel.y + 158);
-    ctx.lineTo(layout.mobile ? layout.panel.x + 156 : layout.panel.x + 232, layout.mobile ? layout.panel.y + 114 : layout.panel.y + 148);
-    ctx.moveTo(layout.mobile ? layout.panel.x + 162 : layout.panel.x + 240, layout.mobile ? layout.panel.y + 122 : layout.panel.y + 158);
-    ctx.lineTo(layout.mobile ? layout.panel.x + 156 : layout.panel.x + 232, layout.mobile ? layout.panel.y + 130 : layout.panel.y + 168);
-    ctx.stroke();
-
-    const resultSlot = state.crafting.result ? state.crafting.result.result : null;
-    drawSlot(ctx, layout.result, resultSlot, !!resultSlot);
-    drawSectionTitle(ctx, 'Результат', layout.result.x - 4, layout.result.y - 10, layout.mobile);
+    const showGrid = !(layout.mobile && !layout.side && trader);
+    const resultSlot = showGrid && state.crafting.result ? state.crafting.result.result : null;
+    if (showGrid) {
+      for (let i = 0; i < layout.grid.length; i += 1) drawSlot(ctx, layout.grid[i], state.crafting.grid[i]);
+      if (!layout.mobile) {
+        drawSectionTitle(ctx, 'Сетка крафта', layout.panel.x + 32, layout.panel.y + 64, false);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(layout.panel.x + 212, layout.panel.y + 158);
+        ctx.lineTo(layout.panel.x + 240, layout.panel.y + 158);
+        ctx.lineTo(layout.panel.x + 232, layout.panel.y + 148);
+        ctx.moveTo(layout.panel.x + 240, layout.panel.y + 158);
+        ctx.lineTo(layout.panel.x + 232, layout.panel.y + 168);
+        ctx.stroke();
+      }
+      drawSlot(ctx, layout.result, resultSlot, !!resultSlot);
+      drawSectionTitle(ctx, layout.mobile ? 'Итог' : 'Результат', layout.result.x, layout.result.y - 10, layout.mobile);
+    }
 
     drawSectionTitle(ctx, 'Инвентарь', layout.panel.x + (layout.mobile ? 14 : 32), layout.inventory[0].y - 12, layout.mobile);
     drawArmorSlots(ctx, layout, state);
@@ -569,7 +572,7 @@
       }
     }
 
-    drawSectionTitle(ctx, 'Хотбар', layout.panel.x + (layout.mobile ? 14 : 32), layout.hotbar[0].y - 10, layout.mobile);
+    if (!layout.mobile) drawSectionTitle(ctx, 'Хотбар', layout.panel.x + (layout.mobile ? 14 : 32), layout.hotbar[0].y - 10, layout.mobile);
     for (let i = 0; i < layout.hotbar.length; i += 1) {
       drawSlot(ctx, layout.hotbar[i], state.player.hotbar[i], i === state.player.selectedSlot);
       if (input.mouse && input.mouse.x >= layout.hotbar[i].x && input.mouse.x <= layout.hotbar[i].x + layout.hotbar[i].w && input.mouse.y >= layout.hotbar[i].y && input.mouse.y <= layout.hotbar[i].y + layout.hotbar[i].h) {
@@ -581,7 +584,7 @@
       }
     }
 
-    if (resultSlot) {
+    if (resultSlot && !layout.mobile) {
       const def = getItemDefinition(resultSlot.id);
       ctx.font = `${layout.mobile ? 11 : 13}px Arial`;
       ctx.fillStyle = '#fff';

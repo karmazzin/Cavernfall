@@ -12,7 +12,7 @@
     for(let i=1;i<n;i++)if(solid(s,x0+(x1-x0)*i/n,y0+(y1-y0)*i/n))return false;
     return true;
   }
-  const vulnerable=s=>!['creative','spectator','hardcore_spectator','mobile'].includes(s.worldMeta.mode)
+  const vulnerable=s=>!['creative','spectator','hardcore_spectator'].includes(s.worldMeta.mode)
     && !G.invisibilitySystem?.isPlayerUndetectable(s) && (s.player.layer||1)===1;
   function hit(s,m,damage) {
     if(m.kind==='bat'||m.hp<=0||m.clickCd>0||(s._interactionLayer||1)!==(m.layer||1))return false;

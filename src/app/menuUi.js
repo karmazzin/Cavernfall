@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const release = { title: 'Мороз и праздники', version: '2.5.0.1' };
+  const release = { title: 'Мороз и праздники', version: '2.5.0.2' };
   const { biomeLabel, getSelectableSingleBiomes, getVillageBiomes } = Game.world;
 
   function escapeHtml(value) {
@@ -13,7 +13,6 @@
   }
 
   function modeLabel(mode) {
-    if (mode === 'mobile') return 'Мобильный режим';
     if (mode === 'creative') return 'Творческий';
     if (mode === 'infinite_inventory') return 'Бесконечный инвентарь';
     if (mode === 'spectator') return 'Спектатор';
@@ -70,7 +69,6 @@
     const model = app.newWorld;
     const horror = model.worldType === 'horror';
     const christmas = model.worldType === 'christmas';
-    const mobileClient = matchMedia('(pointer: coarse)').matches || Math.max(navigator.maxTouchPoints || 0, navigator.msMaxTouchPoints || 0) > 0 || window.innerWidth <= 1024;
     return `
       <div class="menu-card menu-form-card">
         <div class="menu-panel-title">${christmas ? 'Рождественский режим' : horror ? 'Страшный режим' : 'Создание Мира'}</div>
@@ -95,12 +93,7 @@
             ${horror ? `
                 <button class="menu-mode-btn ${model.mode === 'survival' ? 'is-active' : ''}" data-menu-mode="survival">Выживание</button>
                 <button class="menu-mode-btn ${model.mode === 'hardcore' ? 'is-active' : ''}" data-menu-mode="hardcore">Хардкор</button>
-              ` : mobileClient
-              ? `
-                <button class="menu-mode-btn ${model.mode === 'mobile' ? 'is-active' : ''}" data-menu-mode="mobile">Мобильный режим</button>
-                <button class="menu-mode-btn ${model.mode === 'spectator' ? 'is-active' : ''}" data-menu-mode="spectator">Спектатор</button>
-              `
-              : `
+              ` : `
                 <button class="menu-mode-btn ${model.mode === 'survival' ? 'is-active' : ''}" data-menu-mode="survival">Выживание</button>
                 <button class="menu-mode-btn ${model.mode === 'creative' ? 'is-active' : ''}" data-menu-mode="creative">Творческий</button>
                 <button class="menu-mode-btn ${model.mode === 'infinite_inventory' ? 'is-active' : ''}" data-menu-mode="infinite_inventory">Бесконечный инвентарь</button>
@@ -135,8 +128,6 @@
           ? 'Вечная ночь в страшном болоте. Пустой инвентарь, заброшенная хижина и резной верстак. Скелеты и ведьмы охотятся в темноте. Хардкор — одна жизнь. Сохранённый мир доступен круглый год.'
           : model.mode === 'spectator'
               ? 'В режиме спектатора игрок проходит сквозь блоки, не получает урон, не видит HUD и не может ни с чем взаимодействовать.'
-          : model.mode === 'mobile'
-            ? 'Мобильный режим доступен только на touch-устройствах. В нём нет инвентаря, нельзя добывать и строить, а hostile-мобы игнорируют игрока как в творческом.'
           : model.mode === 'infinite_inventory'
             ? 'Это выживание с бесконечным творческим каталогом предметов. При смерти игрок возрождается на месте без экрана поражения.'
             : model.mode === 'creative'
