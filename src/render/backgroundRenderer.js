@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, WORLD_W, WORLD_H } = Game.constants;
+  const { TILE, WORLD_W, WORLD_H, VIEW_ZOOM } = Game.constants;
   const { BLOCK: B } = Game.blocks;
   const CHUNK_TILES = 16;
   const MAX_CHUNKS = 32; // At most 8 MiB of picture pixels, regardless of world size.
@@ -70,8 +70,13 @@
     const firstY = Math.max(0, Math.floor(y0 / CHUNK_TILES));
     const lastX = Math.floor(Math.min(WORLD_W - 1, x1) / CHUNK_TILES);
     const lastY = Math.floor(Math.min(WORLD_H - 1, y1) / CHUNK_TILES);
+    // Adjacent chunks share a device-pixel edge even with fractional camera coordinates.
+    const edge = (index, offset) => Math.round((index * CHUNK_TILES * TILE - offset) * VIEW_ZOOM) / VIEW_ZOOM;
     for (let cy = firstY; cy <= lastY; cy++) for (let cx = firstX; cx <= lastX; cx++) {
-      ctx.drawImage(chunkImage(backdrop, cx, cy), cx * CHUNK_TILES * TILE - camera.x, cy * CHUNK_TILES * TILE - camera.y);
+      const left = edge(cx, camera.x);
+      const top = edge(cy, camera.y);
+      ctx.drawImage(chunkImage(backdrop, cx, cy), left, top,
+        edge(cx + 1, camera.x) - left, edge(cy + 1, camera.y) - top);
     }
   }
 

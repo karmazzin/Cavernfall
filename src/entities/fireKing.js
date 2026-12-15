@@ -33,7 +33,9 @@
   }
 
   function applyKingContactDamage(state, king, damage = 4) {
+    if (king.contactCooldown > 0) return;
     if (!aabb(king.x, king.y, king.w, king.h, state.player.x, state.player.y, state.player.w, state.player.h)) return;
+    king.contactCooldown = 0.6;
     applyPlayerDamage(state, damage, { flash: 0.32 });
   }
 
@@ -74,6 +76,7 @@
     if (!king.awakened) return;
     if (Game.wildlife?.applyBossFright(state, king, dt)) return;
 
+    king.contactCooldown = Math.max(0, (king.contactCooldown || 0) - dt);
     king.attackCd = Math.max(0, (king.attackCd || 0) - dt);
     king.phaseTimer = Math.max(0, (king.phaseTimer || 0) - dt);
 

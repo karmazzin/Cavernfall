@@ -56,7 +56,7 @@ test('normal world wells take priority over villages and their reserved fields',
 test('infinite village never contains the water well, including on reload',()=>{
   const {G}=loadGame(),s=generate(G,{id:'no-well',worldType:'infinite_village',singleBiome:'snow_plains'});
   assert.equal(s.waterWell,null);
-  assert.ok(!s.world.flat().includes(G.blocks.BLOCK.WATER_WELL_FRAME));
+  assert.ok(!s.world.flat().includes(G.blocks.BLOCK.WATER_FRAME));
   G.saveSystem.saveWorld(s);
   const loaded=G.saveSystem.loadWorld('no-well');G.generation.retrofitWorldFeatures(loaded);
   assert.equal(loaded.waterWell,null);
@@ -89,4 +89,14 @@ test('centred spawn uses uneven natural ground and passable tree layers without 
  const s=generate(G,{worldType:'normal'},'no-stone-platform');
  assert.equal((s.player.y+s.player.h)/C.TILE,30);
  assert.equal(JSON.stringify(s.world.map(row=>row.slice(C.WORLD_W/2-2,C.WORLD_W/2+2))),JSON.stringify(before));
+});
+
+test('water structures and creative inventory use a single water frame',()=>{
+  const {G}=loadGame(),B=G.blocks.BLOCK;
+  const water=G.generation.generateWaterDimensionBundle({worldType:'normal'},'frames');
+  assert.ok(water.world.some(row=>row.includes(B.WATER_FRAME)));
+  assert.ok(!water.world.some(row=>row.includes(41)));
+  const entries=G.creativeInventory.getCreativeEntries();
+  assert.equal(entries.filter(item=>item.id===B.WATER_FRAME).length,1);
+  assert.ok(!entries.some(item=>item.id===41));
 });

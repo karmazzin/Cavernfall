@@ -185,7 +185,6 @@
     [BLOCK.SPRUCE_LEAF]: 'Еловая хвоя',
     [BLOCK.WATER_FRAME]: 'Водная рамка',
     [BLOCK.WATER_CRYSTAL]: 'Кристалл воды',
-    [BLOCK.WATER_WELL_FRAME]: 'Рамка водного колодца',
     [BLOCK.WATER_DIMENSION_PORTAL]: 'Портал в водное измерение',
     [BLOCK.GOLDEN_FLOWER]: 'Золотой цветок',
     [BLOCK.GOLDEN_GARDEN_SHELL]: 'Оболочка сада золотых цветков',

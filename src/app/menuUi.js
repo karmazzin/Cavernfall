@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const release = { title: 'Зов деревни', version: '2.6.0.0' };
+  const release = { title: 'Зов деревни', version: '2.6.1.0' };
   const { biomeLabel, getSelectableSingleBiomes, getVillageBiomes } = Game.world;
 
   function escapeHtml(value) {

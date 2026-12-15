@@ -2281,7 +2281,7 @@
     }
 
     const set = (dx, dy, block) => setBlock(state, centerX + dx, baseY + dy, block);
-    const frame = BLOCK.WATER_WELL_FRAME;
+    const frame = BLOCK.WATER_FRAME;
 
     for (let dx = -5; dx <= 5; dx += 1) set(dx, -7, frame);
     for (let dy = -7; dy <= -5; dy += 1) {
@@ -3932,107 +3932,110 @@
     }
   }
 
+  // Coordinates inside a palace are offsets from the throne and heights above the walking surface.
+  function castleBuilder(state, centerX, floorY, radius, height, stone, trim, medium = BLOCK.AIR) {
+    const x0 = centerX - radius;
+    const x1 = centerX + radius;
+    const castle = { x0, x1, centerX, baseY: floorY, floorY, topY: floorY - height,
+      throneX: centerX, throneY: floorY - 1 };
+    function put(x, h, id, layer = 1) {
+      const tx = centerX + x;
+      const ty = floorY - h;
+      if (Game.layers.at(state, tx, ty) !== layer) setBlock(state, tx, ty, BLOCK.AIR);
+      setBlock(state, tx, ty, id, layer);
+    }
+    function row(l, r, h, id, layer) {
+      for (let x = l; x <= r; x++) put(x, h, id, layer);
+    }
+    function column(x, bottom, top, id, layer) {
+      for (let h = bottom; h <= top; h++) put(x, h, id, layer);
+    }
+    // Clear both approaches too, including any plants or rock on the walking layer.
+    for (let x = -radius - 7; x <= radius + 7; x++) {
+      const d = Math.abs(x);
+      column(x, 1, d <= radius ? height : 6, medium);
+      column(x, -2, -1, stone);
+      put(x, 0, d <= radius && d % 6 === 0 ? trim : stone);
+    }
+    function pier(x, h) {
+      column(x, 1, h, stone, 2);
+      for (const y of [1, h - 1]) row(x - 1, x + 1, y, trim, 2);
+      put(x, 4, BLOCK.TORCH);
+    }
+    function throne(back, jewel) {
+      row(-3, 3, 1, trim, 2);
+      for (let x = -2; x <= 2; x++) {
+        const h = 6 - Math.abs(x);
+        column(x, 2, h, back, 2);
+        put(x, h, trim, 3);
+      }
+      put(0, 5, jewel, 3);
+      for (const side of [-1, 1]) {
+        column(side * 2, 1, 2, trim, 3);
+        put(side * 2, 3, BLOCK.TORCH);
+      }
+    }
+    function gallery(side, inner, level, wall, accent) {
+      for (let d = inner; d <= radius; d++) {
+        put(side * d, level, d % 3 ? stone : trim);
+        column(side * d, level + 1, level + 5, wall, 2);
+        if (d === inner || d === radius) column(side * d, level + 1, level + 5, trim);
+        if (d === inner + 2 || d === radius - 2) {
+          column(side * d, level + 2, level + 4, medium);
+          put(side * d, level + 2, BLOCK.TORCH);
+        }
+      }
+      put(side * (inner + 1), level + 1, side < 0 ? BLOCK.PILLOW : accent, 2);
+      put(side * (inner + 2), level + 1, side < 0 ? BLOCK.CHEST : BLOCK.PLANK, 2);
+      const chestX = side * (radius - 1);
+      put(chestX, level + 1, BLOCK.CHEST);
+      const chest = ensureChestAt(state, centerX + chestX, floorY - level - 1);
+      chest.slots[0] = createItemStack(side < 0 ? ITEM.BREAD : ITEM.COAL, 3);
+      column(side * (radius - 3), 1, level + 1, medium === BLOCK.WATER ? medium : BLOCK.LADDER);
+    }
+    return { castle, put, column, pier, throne, gallery };
+  }
+
   function buildFireKingCastle(state, centerX, roadY) {
-    const width = 45;
-    const x0 = centerX - Math.floor(width / 2);
-    const x1 = x0 + width - 1;
-    const baseY = roadY;
-    const leftTowerX1 = x0 + 7;
-    const rightTowerX0 = x1 - 7;
-    const roofY = baseY - 22;
-    const wallTopY = baseY - 15;
-
-    for (let tx = x0; tx <= x1; tx += 1) {
-      for (let ty = baseY - 1; ty <= baseY + 4; ty += 1) setBlock(state, tx, ty, BLOCK.BLACKSTONE);
+    const floor = roadY - 1;
+    const { castle, put, column, pier, throne, gallery } =
+      castleBuilder(state, centerX, floor, 22, 23, BLOCK.BLACKSTONE, BLOCK.BASALT);
+    for (let x = -14; x <= 14; x++) {
+      const h = 14 + Math.floor((14 - Math.abs(x)) / 3);
+      column(x, 1, h - 1, BLOCK.BASALT, 2);
+      put(x, h, BLOCK.RED_EARTH);
+      put(x, h + 1, BLOCK.ASH_STONE);
+      if (Math.abs(x) % 4 === 0) put(x, h + 2, BLOCK.TORCH);
     }
-
-    for (let tx = x0; tx <= x1; tx += 1) {
-      const tower = tx <= leftTowerX1 || tx >= rightTowerX0;
-      const topY = tower ? roofY : wallTopY;
-      for (let ty = topY; ty <= baseY - 2; ty += 1) {
-        if (tx === x0 || tx === x1 || tx === leftTowerX1 || tx === rightTowerX0 || ty === topY || ty === baseY - 2) {
-          setBlock(state, tx, ty, BLOCK.BLACKSTONE);
-        } else if (tx < leftTowerX1 || tx > rightTowerX0) {
-          setBlock(state, tx, ty, BLOCK.AIR);
+    for (const s of [-1, 1]) {
+      for (const d of [6, 11]) {
+        column(s * d, 7, 13, BLOCK.RED_EARTH, 3);
+        column(s * (d + 1), 8, 13, BLOCK.RED_EARTH, 3);
+        put(s * d, 6, BLOCK.TORCH);
+      }
+      pier(s * 14, 7);
+      pier(s * 22, 7);
+      gallery(s, 14, 7, BLOCK.ASH_STONE, BLOCK.FURNACE);
+      for (let d = 14; d <= 22; d++) {
+        const x = s * d;
+        column(x, 13, 14, BLOCK.BLACKSTONE);
+        column(x, 15, 20, BLOCK.RED_EARTH, 2);
+        if (d % 2 === 0) column(x, 21, 22, BLOCK.ASH_STONE);
+        put(x, 20, BLOCK.ASH_STONE);
+        if (d === 14 || d === 22) {
+          column(x, 15, 21, BLOCK.ASH_STONE);
+          put(x, 23, BLOCK.TORCH);
         }
+        if (d === 16 || d === 20) column(x, 16, 18, BLOCK.AIR);
       }
+      column(s * 19, 8, 15, BLOCK.LADDER);
+      column(s * 22, 5, 6, BLOCK.ASH_STONE);
+      put(s * 17, 16, BLOCK.TORCH);
     }
-
-    for (let tx = leftTowerX1; tx <= rightTowerX0; tx += 1) {
-      for (let ty = wallTopY; ty <= baseY - 2; ty += 1) {
-        if (tx === leftTowerX1 || tx === rightTowerX0 || ty === wallTopY || ty === baseY - 2) {
-          setBlock(state, tx, ty, BLOCK.BLACKSTONE);
-        } else {
-          setBlock(state, tx, ty, BLOCK.AIR);
-        }
-      }
-    }
-
-    for (let tx = x0; tx <= x1; tx += 2) {
-      setBlock(state, tx, roofY, BLOCK.BLACKSTONE);
-      setBlock(state, tx, wallTopY, BLOCK.BLACKSTONE);
-    }
-
-    for (let tx = centerX - 18; tx <= centerX + 18; tx += 1) {
-      setBlock(state, tx, baseY - 2, BLOCK.BLACKSTONE);
-    }
-    for (let tx = centerX - 10; tx <= centerX + 10; tx += 1) {
-      setBlock(state, tx, baseY - 7, BLOCK.BLACKSTONE);
-      if (tx <= centerX - 7 || tx >= centerX + 7) setBlock(state, tx, baseY - 8, BLOCK.BLACKSTONE);
-    }
-    for (let tx = centerX - 2; tx <= centerX + 2; tx += 1) {
-      setBlock(state, tx, baseY - 9, BLOCK.BLACKSTONE);
-      setBlock(state, tx, baseY - 10, BLOCK.BLACKSTONE);
-    }
-    setBlock(state, centerX, baseY - 11, BLOCK.BLACKSTONE);
-    setBlock(state, centerX - 8, baseY - 3, BLOCK.TORCH);
-    setBlock(state, centerX + 8, baseY - 3, BLOCK.TORCH);
-    setBlock(state, centerX - 15, baseY - 10, BLOCK.TORCH);
-    setBlock(state, centerX + 15, baseY - 10, BLOCK.TORCH);
-    setBlock(state, x0 + 4, baseY - 4, BLOCK.TORCH);
-    setBlock(state, x1 - 4, baseY - 4, BLOCK.TORCH);
-    setBlock(state, leftTowerX1 - 2, roofY + 2, BLOCK.TORCH);
-    setBlock(state, rightTowerX0 + 2, roofY + 2, BLOCK.TORCH);
-
-    for (let tx = x0 + 3; tx <= x1 - 3; tx += 1) {
-      if ((tx - x0) % 6 === 0) {
-        setBlock(state, tx, wallTopY + 2, BLOCK.BLACKSTONE);
-        setBlock(state, tx, wallTopY + 3, BLOCK.BLACKSTONE);
-      }
-    }
-    for (let tx = x0 + 2; tx <= x0 + 8; tx += 1) setBlock(state, tx, baseY - 9, BLOCK.BLACKSTONE);
-    for (let tx = x1 - 8; tx <= x1 - 2; tx += 1) setBlock(state, tx, baseY - 9, BLOCK.BLACKSTONE);
-
-    for (let tx = centerX - 16; tx <= centerX + 16; tx += 1) {
-      for (let ty = roofY + 2; ty <= baseY - 3; ty += 1) {
-        if (tx >= centerX - 12 && tx <= centerX + 12 && ty >= baseY - 12) setBlock(state, tx, ty, BLOCK.AIR);
-      }
-    }
-
-    const gateY0 = baseY - 6;
-    const gateY1 = baseY - 2;
-    for (let tx = x0; tx <= x0 + 2; tx += 1) {
-      for (let ty = gateY0; ty <= gateY1; ty += 1) setBlock(state, tx, ty, BLOCK.AIR);
-    }
-
-    return {
-      x0,
-      x1,
-      baseY,
-      throneFloorY: baseY - 12,
-      throneX: centerX,
-      throneY: baseY - 12,
-      guardSpots: [
-        { tx: x0 + 4, ty: baseY - 3 },
-        { tx: x0 + 10, ty: baseY - 3 },
-        { tx: centerX - 10, ty: baseY - 3 },
-        { tx: centerX + 10, ty: baseY - 3 },
-        { tx: x1 - 10, ty: baseY - 3 },
-        { tx: x1 - 4, ty: baseY - 3 },
-        { tx: leftTowerX1 - 2, ty: roofY - 1 },
-        { tx: rightTowerX0 + 2, ty: roofY - 1 },
-      ],
-    };
+    throne(BLOCK.RED_EARTH, BLOCK.GOLD_ORE);
+    return { ...castle, baseY: roadY, roofY: floor - 14, throneFloorY: floor,
+      guardSpots: [-18, -10, 10, 18, -17, 17, -16, 16].map((dx, i) =>
+        ({ tx: centerX + dx, ty: floor - (i < 4 ? 0 : i < 6 ? 7 : 14) })) };
   }
 
   function buildFireDungeon(state, centerX, baseY) {
@@ -4385,7 +4388,7 @@
     };
     state.fireKing = {
       x: castle.throneX * TILE - 40,
-      y: (castle.baseY - 10) * TILE,
+      y: (castle.floorY - 10) * TILE,
       w: 5 * TILE,
       h: 10 * TILE,
       vx: 0,
@@ -4411,6 +4414,7 @@
   function generateFireDimensionBundle(worldMeta, seed) {
     const temp = createGameState(worldMeta);
     temp._newLayerWorld = true;
+    temp.activeDimension = 'fire';
     withSeed(`${seed || ''}:fire`, () => generateFireDimension(temp));
     Game.layers.initialize(temp);
     return captureDimensionState(temp);
@@ -4424,7 +4428,7 @@
     for (let tx = x0; tx <= x1; tx += 1) {
       for (let ty = y0; ty <= y1; ty += 1) {
         const border = tx === x0 || tx === x1 || ty === y0 || ty === y1;
-        setBlock(state, tx, ty, border ? BLOCK.WATER_WELL_FRAME : BLOCK.WATER);
+        setBlock(state, tx, ty, border ? BLOCK.WATER_FRAME : BLOCK.WATER);
       }
     }
     const doorX = centerX;
@@ -4441,114 +4445,60 @@
 
   function buildWaterRoad(state, x0, x1, y) {
     for (let tx = x0; tx <= x1; tx += 1) {
-      setBlock(state, tx, y, BLOCK.WATER_WELL_FRAME);
-      if (tx % 7 === 0) {
-        setBlock(state, tx, y - 1, BLOCK.WATER_WELL_FRAME);
+      setBlock(state, tx, y, BLOCK.WATER_FRAME);
+      if (tx % 7 === 0 && tx < x1 - 7) {
+        setBlock(state, tx, y - 1, BLOCK.WATER_FRAME);
       } else {
         setBlock(state, tx, y - 1, BLOCK.WATER);
       }
     }
   }
 
-  function buildWaterTower(state, centerX, baseY, height = 18) {
-    const x0 = centerX - 2;
-    const x1 = centerX + 2;
-    const topY = baseY - height;
-    for (let tx = x0; tx <= x1; tx += 1) {
-      for (let ty = topY; ty <= baseY; ty += 1) {
-        const border = tx === x0 || tx === x1 || ty === topY || ty === baseY;
-        setBlock(state, tx, ty, border ? BLOCK.WATER_WELL_FRAME : BLOCK.WATER);
-      }
-    }
-    for (let ty = baseY - 1; ty >= topY + 1; ty -= 1) {
-      setBlock(state, centerX, ty, BLOCK.LADDER);
-    }
-    for (let tx = x0 - 1; tx <= x1 + 1; tx += 1) {
-      if (tx === x0 - 1 || tx === x1 + 1 || tx === centerX) setBlock(state, tx, topY - 1, BLOCK.WATER_WELL_FRAME);
-    }
-    return { x0, x1, topY, baseY, centerX };
-  }
-
   function buildWaterCastle(state, centerX, baseY) {
-    const width = 58;
-    const x0 = centerX - Math.floor(width / 2);
-    const x1 = x0 + width - 1;
-    const floorY = baseY;
-    const topY = baseY - 18;
-    const hallY = baseY - 9;
-    const throneY = baseY - 4;
+    const { castle, put, column, throne, gallery } =
+      castleBuilder(state, centerX, baseY, 29, 24, BLOCK.WATER_FRAME, BLOCK.CORAL_STONE, BLOCK.WATER);
+    const towers = [];
     const rooms = [];
-
-    for (let tx = x0; tx <= x1; tx += 1) {
-      for (let ty = topY; ty <= floorY; ty += 1) {
-        const border = tx === x0 || tx === x1 || ty === topY || ty === floorY;
-        setBlock(state, tx, ty, border ? BLOCK.WATER_WELL_FRAME : BLOCK.WATER);
+    function dome(x, r, spring, rise) {
+      for (let dx = -r; dx <= r; dx++) {
+        const h = spring + Math.round(rise * Math.sqrt(1 - (dx / r) ** 2));
+        const edge = Math.abs(dx) === r;
+        column(x + dx, edge ? 6 : h - 1, edge ? h + 2 : h, BLOCK.WATER_FRAME);
+        put(x + dx, h + 1, BLOCK.CORAL_STONE);
+        if (dx % 3 === 0) put(x + dx, h - 2, BLOCK.GLOW_ALGAE);
       }
+      put(x, spring + rise + 2, BLOCK.GOLD_CORAL);
     }
-
-    for (let tx = x0 + 6; tx <= x1 - 6; tx += 1) {
-      setBlock(state, tx, hallY, BLOCK.WATER_WELL_FRAME);
+    dome(0, 9, 14, 8);
+    for (const s of [-1, 1]) {
+      for (const [d, r, h] of [[15, 6, 14], [25, 4, 17]]) {
+        const x = s * d;
+        dome(x, r, h, 5);
+        towers.push({ centerX: centerX + x, x0: centerX + x - r, x1: centerX + x + r, topY: baseY - h - 7, baseY });
+        rooms.push({ x0: centerX + x - r + 1, x1: centerX + x + r - 1, y0: baseY - h, y1: baseY - 1 });
+        for (let i = -2; i <= 2; i++) {
+          put(x + i, 1, BLOCK.CORAL_STONE, 2);
+          put(x + i, 2, i % 2 ? BLOCK.PINK_CORAL : BLOCK.BLUE_CORAL, 2);
+        }
+      }
+      gallery(s, 21, 7, BLOCK.CORAL_STONE, BLOCK.GOLD_CORAL);
+      for (let d = 10; d <= 20; d++) {
+        if (d !== 14 && d !== 15) put(s * d, 7, BLOCK.CORAL_STONE);
+        if (d % 4 === 0) put(s * d, 8, BLOCK.GLOW_ALGAE);
+      }
+      for (let d = 1; d <= 4; d++) {
+        put(s * d, 12 + d, BLOCK.CORAL_STONE, 2);
+        put(s * d, 12 - d, BLOCK.CORAL_STONE, 2);
+      }
+      column(s * 6, 7, 15, BLOCK.WATER_FRAME, 2);
+      put(s * 6, 6, BLOCK.GOLD_CORAL);
+      put(s * 6, 5, BLOCK.TORCH);
     }
-    for (let tx = x0 + 20; tx <= x1 - 20; tx += 1) {
-      setBlock(state, tx, topY + 5, BLOCK.WATER_WELL_FRAME);
-    }
-
-    for (let ty = topY + 2; ty <= floorY - 1; ty += 1) {
-      setBlock(state, x0 + 14, ty, BLOCK.WATER_WELL_FRAME);
-      setBlock(state, x1 - 14, ty, BLOCK.WATER_WELL_FRAME);
-    }
-    for (let ty = hallY - 2; ty <= hallY + 1; ty += 1) {
-      setBlock(state, x0 + 14, ty, BLOCK.WATER);
-      setBlock(state, x1 - 14, ty, BLOCK.WATER);
-    }
-    for (let ty = floorY - 4; ty <= floorY - 1; ty += 1) {
-      setBlock(state, x0 + 14, ty, BLOCK.WATER);
-      setBlock(state, x1 - 14, ty, BLOCK.WATER);
-    }
-
-    for (let tx = centerX - 4; tx <= centerX + 4; tx += 1) {
-      for (let ty = floorY - 5; ty <= floorY - 1; ty += 1) setBlock(state, tx, ty, BLOCK.WATER);
-    }
-    for (let ty = floorY - 5; ty <= floorY - 1; ty += 1) {
-      setBlock(state, x0, ty, BLOCK.WATER);
-      setBlock(state, x1, ty, BLOCK.WATER);
-    }
-    for (let ty = floorY - 4; ty <= floorY - 2; ty += 1) {
-      setBlock(state, x0 + 1, ty, BLOCK.WATER);
-      setBlock(state, x1 - 1, ty, BLOCK.WATER);
-    }
-
-    for (let tx = centerX - 5; tx <= centerX + 5; tx += 1) {
-      setBlock(state, tx, throneY + 2, BLOCK.WATER_WELL_FRAME);
-    }
-    for (let tx = centerX - 3; tx <= centerX + 3; tx += 1) {
-      setBlock(state, tx, throneY + 1, BLOCK.WATER_WELL_FRAME);
-    }
-    for (let tx = centerX - 1; tx <= centerX + 1; tx += 1) {
-      setBlock(state, tx, throneY, BLOCK.WATER_WELL_FRAME);
-    }
-    setBlock(state, centerX, throneY - 1, BLOCK.WATER_WELL_FRAME);
-
-    const towers = [
-      buildWaterTower(state, x0 + 5, floorY, 20),
-      buildWaterTower(state, x1 - 5, floorY, 20),
-      buildWaterTower(state, x0 + 18, hallY, 14),
-      buildWaterTower(state, x1 - 18, hallY, 14),
-    ];
-
-    rooms.push({ x0: x0 + 2, x1: x0 + 13, y0: hallY + 1, y1: floorY - 1 });
-    rooms.push({ x0: x1 - 13, x1: x1 - 2, y0: hallY + 1, y1: floorY - 1 });
-    rooms.push({ x0: x0 + 16, x1: centerX - 8, y0: topY + 1, y1: hallY - 1 });
-    rooms.push({ x0: centerX + 8, x1: x1 - 16, y0: topY + 1, y1: hallY - 1 });
-    rooms.push({ x0: centerX - 7, x1: centerX + 7, y0: topY + 1, y1: floorY - 1, throne: true });
-
-    for (let tx = x0 + 2; tx <= x1 - 2; tx += 4) {
-      if (Math.abs(tx - centerX) <= 2) continue;
-      setBlock(state, tx, topY, BLOCK.WATER);
-      setBlock(state, tx, topY + 1, BLOCK.WATER);
-    }
-
-    return { x0, x1, baseY, centerX, throneX: centerX, topY, roadX: x0 + 1, towers, rooms, throneY };
+    column(0, 9, 15, BLOCK.WATER_FRAME, 2);
+    put(0, 12, BLOCK.GOLD_CORAL, 3);
+    throne(BLOCK.BLUE_CORAL, BLOCK.GOLD_CORAL);
+    rooms.push({ x0: centerX - 8, x1: centerX + 8, y0: castle.topY + 2, y1: baseY - 1, throne: true });
+    return { ...castle, roadX: castle.x0 + 1, towers, rooms, throneY: baseY - 2 };
   }
 
   function buildWaterArrivalDome(state, centerX, centerY) {
@@ -4565,7 +4515,7 @@
         const dy = (ty - centerY) / ry;
         const dist = dx * dx + dy * dy;
         if (dist > 1.08) continue;
-        if (dist > 0.74) setBlock(state, tx, ty, BLOCK.WATER_WELL_FRAME);
+        if (dist > 0.74) setBlock(state, tx, ty, BLOCK.WATER_FRAME);
         else setBlock(state, tx, ty, BLOCK.AIR);
       }
     }
@@ -4931,7 +4881,7 @@
       completed: false,
     };
     const roadStartX = portalX + 14;
-    const roadEndX = castle.x0 + 2;
+    const roadEndX = castle.x0 - 1;
     buildWaterRoad(state, roadStartX, roadEndX, floorStart - 1);
     const shipwreck = buildShipwreck(state, 132, floorStart + 1);
     const pirateTreasure = buildPirateTreasure(state, 184, floorStart + 2);
@@ -5069,6 +5019,7 @@
   function generateWaterDimensionBundle(worldMeta, seed) {
     const temp = createGameState(worldMeta);
     temp._newLayerWorld = true;
+    temp.activeDimension = 'water';
     withSeed(`${seed || ''}:water`, () => generateWaterDimension(temp));
     Game.layers.initialize(temp);
     return captureDimensionState(temp);
@@ -5134,67 +5085,73 @@
   }
 
   function buildAirCastle(state, centerX, baseY) {
-    const width = 52;
-    const x0 = centerX - Math.floor(width / 2);
-    const x1 = x0 + width - 1;
-    const topY = baseY - 16;
-    for (let tx = x0; tx <= x1; tx += 1) {
-      for (let ty = topY; ty <= baseY; ty += 1) {
-        const border = tx === x0 || tx === x1 || ty === topY || ty === baseY;
-        setBlock(state, tx, ty, border ? BLOCK.CLOUD : BLOCK.AIR);
+    const { castle, put, column, pier, throne, gallery } =
+      castleBuilder(state, centerX, baseY, 26, 20, BLOCK.CLOUD, BLOCK.SANDSTONE);
+    for (let x = -15; x <= 15; x++) {
+      const h = 10 + Math.floor((15 - Math.abs(x)) / 2);
+      column(x, h, h + 1, BLOCK.CLOUD);
+      if (x % 4 === 0) put(x, h - 1, BLOCK.SANDSTONE);
+    }
+    for (const s of [-1, 1]) {
+      pier(s * 10, 11);
+      pier(s * 16, 6);
+      pier(s * 26, 6);
+      gallery(s, 16, 6, BLOCK.PLANK, BLOCK.PINK_FLOWERS);
+      for (let d = 16; d <= 26; d++) {
+        const h = 12 + 5 - Math.abs(21 - d);
+        column(s * d, 12, h, BLOCK.CLOUD);
+        put(s * d, h + 1, BLOCK.SANDSTONE);
       }
-    }
-    for (let tx = centerX - 4; tx <= centerX + 4; tx += 1) {
-      setBlock(state, tx, baseY, BLOCK.AIR);
-      setBlock(state, tx, baseY - 1, BLOCK.AIR);
-      setBlock(state, tx, baseY - 2, BLOCK.AIR);
-    }
-    for (const towerX of [x0 + 5, x1 - 5]) {
-      for (let tx = towerX - 2; tx <= towerX + 2; tx += 1) {
-        for (let ty = topY - 8; ty <= baseY; ty += 1) {
-          const border = tx === towerX - 2 || tx === towerX + 2 || ty === topY - 8 || ty === baseY;
-          setBlock(state, tx, ty, border ? BLOCK.CLOUD : BLOCK.AIR);
-        }
+      put(s * 21, 19, BLOCK.PILLAR);
+      put(s * 21, 20, BLOCK.TORCH);
+      for (const d of [12, 13, 14]) {
+        put(s * d, 6, BLOCK.MOSS);
+        put(s * d, 7, d === 13 ? BLOCK.PINK_FLOWERS : BLOCK.FERN);
+        column(s * d, d === 13 ? 3 : 5, 5, BLOCK.VINE, 2);
       }
-      for (let ty = baseY - 1; ty >= topY - 7; ty -= 1) setBlock(state, towerX, ty, BLOCK.LADDER);
+      put(s * 5, 10, BLOCK.TORCH);
+      column(s * 5, 11, 14, BLOCK.PILLAR, 2);
+      // A clear landing for the home portal after the wind quest.
+      put(s * 6, 0, BLOCK.CLOUD);
     }
-    const throneX = centerX;
-    const throneY = baseY - 3;
-    for (let tx = throneX - 3; tx <= throneX + 3; tx += 1) setBlock(state, tx, throneY + 1, BLOCK.CLOUD);
-    for (let tx = throneX - 1; tx <= throneX + 1; tx += 1) setBlock(state, tx, throneY, BLOCK.CLOUD);
-    return { x0, x1, baseY, topY, centerX, throneX, throneY };
+    put(0, 19, BLOCK.PILLAR);
+    put(0, 20, BLOCK.TORCH);
+    throne(BLOCK.PLANK, BLOCK.CLOUD);
+    return castle;
   }
 
   function buildUndergroundCastle(state, centerX, baseY) {
-    const width = 46;
-    const x0 = centerX - Math.floor(width / 2);
-    const x1 = x0 + width - 1;
-    const topY = baseY - 18;
-    for (let tx = x0; tx <= x1; tx += 1) {
-      for (let ty = topY; ty <= baseY; ty += 1) {
-        const border = tx === x0 || tx === x1 || ty === topY || ty === baseY;
-        setBlock(state, tx, ty, border ? BLOCK.BLACKSTONE : BLOCK.AIR);
+    const { castle, put, column, pier, throne, gallery } =
+      castleBuilder(state, centerX, baseY, 23, 21, BLOCK.DEEPSTONE, BLOCK.ROOT_STONE);
+    for (let x = -23; x <= 23; x++) {
+      const d = Math.abs(x);
+      const h = d > 13 ? 13 : 19 - 2 * Math.floor(d / 5);
+      column(x, 1, h - 1, BLOCK.STONE, 2);
+      column(x, h, h + 1, BLOCK.DEEPSTONE);
+      put(x, h - 1, BLOCK.ROOT_STONE, 3);
+      if (d % 5 === 0) put(x, h + 2, BLOCK.SMALL_GLOW_MUSHROOM);
+    }
+    for (const s of [-1, 1]) {
+      for (const d of [7, 13, 23]) pier(s * d, d === 7 ? 16 : 7);
+      gallery(s, 13, 7, BLOCK.SPRUCE_WOOD, BLOCK.FURNACE);
+      for (const d of [15, 16, 17]) put(s * d, 1, s > 0 ? BLOCK.FURNACE : BLOCK.IRON_ORE, 2);
+      for (const d of [4, 10, 18]) {
+        column(s * d, 2, 3, BLOCK.MOSSY_STONE, 2);
+        put(s * d, 4, BLOCK.SMALL_GLOW_MUSHROOM, 3);
       }
+      put(s * 10, 6, BLOCK.TORCH);
     }
-    for (let tx = centerX - 5; tx <= centerX + 5; tx += 1) {
-      setBlock(state, tx, baseY, BLOCK.AIR);
-      setBlock(state, tx, baseY - 1, BLOCK.AIR);
-      setBlock(state, tx, baseY - 2, BLOCK.AIR);
+    // A suspended diamond-shaped lantern above the seat.
+    column(0, 15, 17, BLOCK.PILLAR, 2);
+    for (let x = -3; x <= 3; x++) {
+      const r = 3 - Math.abs(x);
+      column(x, 11 - r, 11 + r, BLOCK.GLOW_MUSHROOM_CAP, 2);
+      put(x, 11 - r, BLOCK.ROOT_STONE, 3);
+      put(x, 11 + r, BLOCK.ROOT_STONE, 3);
     }
-    for (const towerX of [x0 + 6, x1 - 6]) {
-      for (let tx = towerX - 2; tx <= towerX + 2; tx += 1) {
-        for (let ty = topY - 7; ty <= baseY; ty += 1) {
-          const border = tx === towerX - 2 || tx === towerX + 2 || ty === topY - 7 || ty === baseY;
-          setBlock(state, tx, ty, border ? BLOCK.BLACKSTONE : BLOCK.AIR);
-        }
-      }
-      for (let ty = baseY - 1; ty >= topY - 6; ty -= 1) setBlock(state, towerX, ty, BLOCK.LADDER);
-    }
-    const throneX = centerX;
-    const throneY = baseY - 3;
-    for (let tx = throneX - 3; tx <= throneX + 3; tx += 1) setBlock(state, tx, throneY + 1, BLOCK.BLACKSTONE);
-    for (let tx = throneX - 1; tx <= throneX + 1; tx += 1) setBlock(state, tx, throneY, BLOCK.BLACKSTONE);
-    return { x0, x1, baseY, topY, centerX, throneX, throneY };
+    put(0, 11, BLOCK.TORCH);
+    throne(BLOCK.SPRUCE_WOOD, BLOCK.GLOW_MUSHROOM_CAP);
+    return castle;
   }
 
   function setMushroomCapBlock(state, tx, ty, blockId) {
@@ -5879,7 +5836,7 @@
 
     state.windfolk.push({
       x: castle.throneX * TILE - 7,
-      y: (castle.throneY - 1) * TILE,
+      y: (castle.throneY - 2) * TILE,
       w: 14,
       h: 20,
       dir: -1,
@@ -5887,7 +5844,7 @@
       timer: 0,
       anchorPhase: 0.4,
       anchorX: castle.throneX * TILE - 7,
-      anchorY: (castle.throneY - 1) * TILE,
+      anchorY: (castle.throneY - 2) * TILE,
       chief: true,
       steamForm: false,
       chestKey: null,
@@ -5932,6 +5889,7 @@
   function generateAirDimensionBundle(worldMeta, seed) {
     const temp = createGameState(worldMeta);
     temp._newLayerWorld = true;
+    temp.activeDimension = 'air';
     withSeed(`${seed || ''}:air`, () => generateAirDimension(temp));
     Game.layers.initialize(temp);
     return captureDimensionState(temp);
@@ -5940,6 +5898,7 @@
   function generateUndergroundDimensionBundle(worldMeta, seed) {
     const temp = createGameState(worldMeta);
     temp._newLayerWorld = true;
+    temp.activeDimension = 'underground';
     withSeed(`${seed || ''}:underground`, () => generateUndergroundDimension(temp));
     Game.layers.initialize(temp);
     return captureDimensionState(temp);

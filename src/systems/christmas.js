@@ -87,9 +87,11 @@
     const festive=isWorld(s);
     scanProgress(s);
     const entries = festive ? mobEntries(s) : (s.christmasMobs||[]).map(mob=>({mob}));
+    const trader = festive && s.crafting?.open && G.crafting.getActiveHumanTrader(s)?.human;
     for (const {mob:m} of entries) {
       G.layers.withLayer(s, m.layer || 1, () => {
         m.attackCd = 1; m.clickCd = 0; m.hostileToPlayer = false; m.target = null;
+        if (m === trader) return G.mobUtils.pauseTrader(s, m, dt);
         m.homeX ??= m.x;
         m.festiveWalkTimer = (m.festiveWalkTimer || 0) - dt;
         if (m.festiveWalkTimer <= 0) {

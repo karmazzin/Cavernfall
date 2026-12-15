@@ -358,6 +358,7 @@
     ensureColony(state);
     const ignorePlayer = ignoresPlayer(state);
 
+    const trader = state.crafting?.open && Game.crafting.getActiveTrader(state)?.dwarf;
     const settlements = new Map();
     const sites = new Map();
     for (const site of state.dwarfColony.worksites || []) {
@@ -384,6 +385,11 @@
       if (!dwarf.role) dwarf.role = Math.random() < 0.32 ? 'guard' : 'miner';
       dwarf.jumpCd = Math.max(0, (dwarf.jumpCd || 0) - dt);
       dwarf.obstacleTimer = dwarf.obstacleTimer || 0;
+      if (dwarf === trader) {
+        Game.mobUtils.pauseTrader(state, dwarf, dt);
+        if (dwarf.hp <= 0) removeDwarf(state, i, false);
+        continue;
+      }
       const settlement = settlements.get(dwarf.settlementId);
       if (!settlement) {
         const threat = nearestThreat(state, dwarf);

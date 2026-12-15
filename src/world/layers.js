@@ -53,6 +53,22 @@
     for (let x = 0; x < WORLD_W; x++) {
       const surface = state.surfaceAt[x];
       const biome = state.biomeAt[x];
+      if (state.activeDimension === 'air' || state.activeDimension === 'water') {
+        columns.push([WORLD_H, 0, WORLD_H, WORLD_H, B.AIR, B.AIR, B.AIR, B.AIR]);
+        continue;
+      }
+      if (state.activeDimension === 'underground') {
+        columns.push([WORLD_H, 0, 0, WORLD_H, B.STONE, B.STONE, B.STONE, B.DEEPSTONE]);
+        continue;
+      }
+      if (state.activeDimension === 'fire') {
+        // surfaceAt follows the ceiling here. A basalt vault sits above a darker volcanic seam.
+        const seam = surface + 12 + Math.round(3 * Math.sin(x / 14) + 2 * Math.sin(x / 7));
+        const vein = biome === 'red_land' ? B.RED_EARTH : B.BLACKSTONE;
+        columns.push([WORLD_H, 0, 0, WORLD_H, B.BASALT, B.BASALT, B.BASALT, B.BASALT,
+          seam, seam + 2 + Math.round(Math.sin(x / 8)), vein]);
+        continue;
+      }
       const drawSurface = surfaceDimension && state.worldMeta.landscape3d && biome !== 'void' && biome !== 'field'
         && !(state.worldMeta.worldType === 'single_biome' && state.worldMeta.singleBiome === 'field');
       const wave = (Math.sin(x / 19 + 2) + Math.sin(x / 43)) / 2;

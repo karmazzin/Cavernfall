@@ -111,3 +111,30 @@ test('each profession and dwarves buy and sell atomically via desktop and touch 
     npc.layer=1;
   }
 });
+
+for (const kind of ['human','dwarf','christmas']) test(kind+' pauses only the selected trader until closing',()=>{
+  const {G}=game(), cr=G.crafting;
+  const s=G.state.createGameState({mode:'survival',worldType:kind==='christmas'?'christmas':'normal'});
+  const dwarf=kind==='dwarf';
+  const graph=dwarf?s.dwarfColony:s.humanSettlements;
+  graph.nodes=[{id:'goal',x:30,y:19,kind:'work',settlementId:'v'}];
+  if(dwarf)graph.settlements=[{id:'v'}];
+  else if(kind==='human')graph.villages=[{id:'v',houses:[]}];
+  s.world[20].fill(G.blocks.BLOCK.STONE);
+  Object.assign(s.player,{x:240,y:296});
+  const trader={id:'chosen',x:304,y:298,w:12,h:22,vx:48,vy:0,hp:5,dir:1,
+    role:dwarf?'miner':'villager',profession:'farmer',settlementId:'v',villageId:'v',
+    state:'roam',stateTimer:10,route:['goal'],routeIndex:0,attackCd:0,
+    festiveWalking:true,festiveWalkTimer:10};
+  const other={...trader,id:'other',x:288};
+  s[dwarf?'dwarves':'humans']=[trader,other];
+  const tick=dwarf?G.dwarvesEntity.updateDwarves:kind==='christmas'?G.christmas.updateMobs:G.humansEntity.updateHumans;
+  if(dwarf)cr.openTrade(s,'v',trader.id);else cr.openHumanTrade(s,trader.id);
+  for(let i=0;i<120;i++)tick(s,1/60);
+  assert.deepEqual([trader.x,trader.y,trader.vx,trader.vy],[304,298,0,0]);
+  assert.ok(other.x>288);
+  assert.equal((dwarf?cr.getActiveTrader(s).dwarf:cr.getActiveHumanTrader(s).human),trader);
+  cr.closeCrafting(s);
+  tick(s,1/60);
+  assert.ok(trader.x>304);
+});

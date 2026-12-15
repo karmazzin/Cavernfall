@@ -219,7 +219,21 @@
       return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, unpack(item)]));
     }
     const expanded = Array.isArray(document.objectSchemas) ? JSON.stringify(unpack(document.snapshot)) : raw;
-    return JSON.parse(expanded, (key, value) => {
+    // Retired block ID 41 is reserved for old saves. Only migrate block
+    // references, never coordinates, stack counts or numeric entity IDs.
+    const waterFrame = Game.blocks.BLOCK.WATER_FRAME;
+    return JSON.parse(expanded, function (key, value) {
+      if (value === 41 && (key === 'itemId' || key === 'originalId' ||
+          (key === 'id' && typeof this.count === 'number'))) return waterFrame;
+      if (typeof value === 'string' && value.startsWith('parcel:[41,') &&
+          (key === 'id' || key === 'itemId' || /^\d+,\d+$/.test(key))) {
+        return value.replace('parcel:[41,', 'parcel:[' + waterFrame + ',');
+      }
+      if (key === 'world' && Array.isArray(value)) {
+        for (const row of value) {
+          for (let x = 0; x < row.length; x++) if (row[x] === 41) row[x] = waterFrame;
+        }
+      }
       if (key === 'background') return undefined;
       if (value && Array.isArray(value.columnRle)) {
         const row = [];
@@ -234,7 +248,8 @@
         const row = [];
         for (let i = 0; i < runs.length; i += 2) {
           if (!Number.isInteger(runs[i + 1]) || runs[i + 1] < 1 || row.length + runs[i + 1] > Game.constants.WORLD_W) throw new Error('Invalid saved grid');
-          for (let n = 0; n < runs[i + 1]; n++) row.push(runs[i]);
+          const id = runs[i] === 41 ? waterFrame : runs[i];
+          for (let n = 0; n < runs[i + 1]; n++) row.push(id);
         }
         return row;
       });

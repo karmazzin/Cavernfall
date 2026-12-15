@@ -369,16 +369,6 @@
       ctx.fill();
       ctx.fillStyle = `rgba(220,255,255,${0.25 + pulse * 0.25})`;
       ctx.fillRect(x + 4, y + 4, 8, 7);
-    } else if (id === BLOCK.WATER_WELL_FRAME) {
-      ctx.fillStyle = '#7ba9bb';
-      ctx.fillRect(x, y, TILE, TILE);
-      ctx.fillStyle = '#c5f0ff';
-      ctx.strokeRect(x + 1.5, y + 1.5, TILE - 3, TILE - 3);
-      ctx.strokeRect(x + 4.5, y + 4.5, TILE - 9, TILE - 9);
-      ctx.fillStyle = '#487384';
-      ctx.fillRect(x + 6, y + 6, TILE - 12, TILE - 12);
-      ctx.fillStyle = '#dff9ff';
-      ctx.fillRect(x + 7, y + 7, TILE - 14, TILE - 14);
     } else if (id === BLOCK.WATER_DIMENSION_PORTAL) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 6 + x * 0.08);
       ctx.fillStyle = '#153a5a';
@@ -1076,7 +1066,9 @@
   const secondLayerMaterials = new Set([BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.STONE, BLOCK.CACTUS,
     BLOCK.SPRUCE_LEAF, BLOCK.FESTIVE_LEAF, BLOCK.TREE_STAR, BLOCK.PILLOW, BLOCK.CHEST,
     BLOCK.FURNACE, BLOCK.PILLAR, BLOCK.DEEPSTONE, BLOCK.WOOD, BLOCK.SPRUCE_WOOD,
-    BLOCK.COAL_ORE, BLOCK.GOLD_ORE]);
+    BLOCK.COAL_ORE, BLOCK.GOLD_ORE, BLOCK.IRON_ORE, BLOCK.BLACKSTONE, BLOCK.BASALT,
+    BLOCK.ROOT_STONE, BLOCK.ASH_STONE, BLOCK.CLOUD, BLOCK.RED_EARTH, BLOCK.CORAL_STONE,
+    BLOCK.WATER_FRAME, BLOCK.MOSSY_STONE, BLOCK.GLOW_MUSHROOM_CAP]);
   const secondLayerSprites = new Map();
   function drawSecondLayerBlock(ctx, id, x, y) {
     if (!secondLayerMaterials.has(id)) return false;

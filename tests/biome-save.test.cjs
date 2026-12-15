@@ -81,3 +81,27 @@ test('compact repeated records reload as independent mutable slots and preserve 
  assert.equal(JSON.stringify(loaded.worldMeta.other),'\u007b"s":0}');
  assert.equal(JSON.stringify(loaded.worldMeta.third),'\u007b"$":[0]}');
 });
+
+for (const compressed of [false,true]) test('retired block 41 migrates across dimensions and stacks, compressed='+compressed,()=>{
+  const {G,storage}=setup(),s=G.state.createGameState({id:'frames'}),B=G.blocks.BLOCK;
+  s.world[12][41]=41;
+  s.blockLayers['41,12']=2;
+  s.dimensions.water=G.state.captureDimensionState(G.state.createGameState());
+  s.dimensions.water.world[15][23]=41;
+  s.player.hotbar[0]={id:41,count:41};
+  s.chests['3,5']={slots:[{id:41,count:2}]};
+  s.foods=[{x:41,y:41,itemId:41,amount:1}];
+  s.player.inventory[0]={id:'parcel:[41,2,null,0,false]',count:1};
+  if(compressed)assert.equal(G.saveSystem.saveWorld(s),true);
+  else storage.set('cavernfall-world-frames',JSON.stringify(s));
+  const loaded=G.saveSystem.loadWorld('frames');
+  assert.equal(loaded.world[12][41],B.WATER_FRAME);
+  assert.equal(loaded.blockLayers['41,12'],2);
+  assert.equal(loaded.dimensions.water.world[15][23],B.WATER_FRAME);
+  assert.equal(loaded.player.hotbar[0].id,B.WATER_FRAME);
+  assert.equal(loaded.player.hotbar[0].count,41);
+  assert.equal(loaded.chests['3,5'].slots[0].id,B.WATER_FRAME);
+  assert.equal(loaded.foods[0].itemId,B.WATER_FRAME);
+  assert.equal(loaded.foods[0].x,41);
+  assert.equal(G.winter.unpack(loaded.player.inventory[0].id).id,B.WATER_FRAME);
+});

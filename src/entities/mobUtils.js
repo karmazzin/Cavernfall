@@ -122,7 +122,15 @@
     return [];
   }
 
+  // Pause the route, but keep environmental damage and death handling active.
+  function pauseTrader(state, mob, dt) {
+    mob.vx = 0;
+    mob.vy = 0;
+    applyMobEnvironmentDamage(state, mob, dt, mob.onGround, 0);
+  }
+
   Game.mobUtils = {
+    pauseTrader,
     navigation,
     settlementPath,
     ensureMobState,

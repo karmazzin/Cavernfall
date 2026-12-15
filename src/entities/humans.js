@@ -277,7 +277,9 @@
       if (human.role !== HUMAN_ROLE.VILLAGER || !Game.layers.same(state.player,human) ||
           (humanId && human.id!==humanId)) continue;
       const village = getVillage(state, human.villageId);
-      if (!village || (village.alertLevel || 0) > 0) continue;
+      // Christmas villagers are generated without settlement records.
+      if (!village && !Game.christmas?.isWorld(state)) continue;
+      if (village?.alertLevel > 0) continue;
       const dist = Math.hypot(state.player.x - human.x, state.player.y - human.y);
       if (dist <= bestDist) {
         best = { kind: 'human', human, village };
@@ -285,6 +287,15 @@
       }
     }
     return best;
+  }
+
+  function removeResident(state, index) {
+    const house = getHumanHouse(state, state.humans[index]);
+    if (house) {
+      house.residentId = null;
+      house.respawnTimer = rand(35, 60);
+    }
+    state.humans.splice(index, 1);
   }
 
   function updateHumans(state, dt) {
@@ -313,6 +324,7 @@
       }
     }
 
+    const trader = state.crafting?.open && Game.crafting.getActiveHumanTrader(state)?.human;
     const doorsInUse = new Set();
     const night = isNightTime(state) && !state.celebrating;
     for (let i = state.humans.length - 1; i >= 0; i -= 1) {
@@ -321,6 +333,11 @@
       if (!Array.isArray(human.route)) human.route = [];
       const village = getVillage(state, human.villageId);
       human.atWork = false;
+      if (human === trader) {
+        Game.mobUtils.pauseTrader(state, human, dt);
+        if (human.hp <= 0) removeResident(state, i);
+        continue;
+      }
       const threat = nearestThreat(state, human);
 
       human.attackCd = Math.max(0, (human.attackCd || 0) - dt);
@@ -474,17 +491,7 @@
       human.stepUpHeight = 0;
       applyMobEnvironmentDamage(state, human, dt, wasOnGround, preMoveVy);
 
-      if (human.hp <= 0) {
-        const villageData = getVillage(state, human.villageId);
-        if (villageData) {
-          const house = (villageData.houses || []).find((entry) => entry.id === human.homeId);
-          if (house) {
-            house.residentId = null;
-            house.respawnTimer = rand(35, 60);
-          }
-        }
-        state.humans.splice(i, 1);
-      }
+      if (human.hp <= 0) removeResident(state, i);
     }
     // Close only doors used by a passing resident, after everyone has cleared them.
     for (const door of usedDoors.get(state) || []) {
