@@ -15,6 +15,19 @@
     if (itemId == null) return;
     const def = Game.items.getItemDefinition(itemId);
     if (!def) return;
+    if (Game.graphics?.enabled) {
+      const tool = !!def.toolType;
+      const side = tool ? 17 : Game.items.isBlockItem(itemId) ? 10 : 13;
+      ctx.save();
+      ctx.translate(x + (dir > 0 ? 11 : 1), y + 15);
+      ctx.scale(dir < 0 ? -1 : 1,1);
+      ctx.rotate(tool ? Math.round(swing*4)*Math.PI/8 : 0);
+      Game.itemRenderer.drawItem(ctx,itemId,tool ? -side/2 : 0,tool ? -side*.74 : -side*.72,side);
+      ctx.fillStyle = '#edbd8c';
+      ctx.fillRect(-1,-1,3,3);
+      ctx.restore();
+      return;
+    }
     const ox = x + (dir > 0 ? 10 : 2);
     const oy = y + 10;
     ctx.save();
@@ -55,6 +68,33 @@
       const oy = 8 + Math.sin(phase + i) * 3;
       ctx.fillRect(x + ox, y + oy, Math.max(1, strength), Math.max(1, strength));
     }
+  }
+
+  function blink(actor,time) {
+    return Game.graphics?.enabled && !Game.graphics.reduced && Math.sin(time*1.8+actor.x*.12)>.994 ? 1 : 2;
+  }
+
+  function tunic(ctx,x,y,dir) {
+    const back=dir<0 ? 8 : 2;
+    ctx.fillStyle='#594039';
+    ctx.fillRect(x+back,y+2,2,4);
+    ctx.fillStyle='#f6c391';
+    ctx.fillRect(x+back,y+5,2,2);
+    ctx.fillStyle='#ad6a50';
+    ctx.fillRect(x+(dir<0?5:6),y+7,2,1);
+    ctx.fillStyle='#8cdace';
+    ctx.fillRect(x+4,y+9,4,2);
+    ctx.fillRect(x+5,y+11,2,1);
+    ctx.fillStyle='#1924395c';
+    ctx.fillRect(x+8,y+9,2,8);
+    ctx.fillRect(x+2,y+15,8,2);
+    ctx.fillStyle='#fff2bf88';
+    ctx.fillRect(x+2,y+9,2,5);
+    ctx.fillRect(x+3,y+3,1,4);
+    ctx.fillStyle='#ffcf73';
+    ctx.fillRect(x+5,y+15,2,1);
+    ctx.fillStyle='#f8e6ab55';
+    ctx.fillRect(x+3,y+1,4,1);
   }
 
   function drawPlayer(ctx, state, camera, time) {
@@ -120,19 +160,21 @@
     ctx.fillRect(x, y + 10 + Math.max(0, -walkPhase * 0.6), 2, 7);
     ctx.fillRect(x + 10, y + 10 + Math.max(0, walkPhase * 0.6), 2, 7);
     ctx.fillStyle = '#1d2638';
-    ctx.fillRect(x + (dir > 0 ? 7 : 3), y + 4 + bodyBob * 0.3, 2, 2);
+    ctx.fillRect(x + (dir > 0 ? 7 : 3), y + 4 + bodyBob * 0.3, 2, blink(player,time));
     if (infection >= 3) {
       ctx.fillStyle = '#2d3d25';
       ctx.fillRect(x + (dir > 0 ? 3 : 7), y + 4 + bodyBob * 0.3, 2, 2);
       ctx.fillRect(x + 4, y + 7 + bodyBob * 0.3, infection - 1, 1);
     }
-    drawHeldTool(ctx, selectedToolId(state) || selectedItemId(state), x, y, dir, swing);
+    if (Game.graphics?.enabled) tunic(ctx,x,y+Math.round(bodyBob),dir);
+    drawHeldTool(ctx, selectedToolId(state) || selectedItemId(state), x, y + (Game.graphics?.enabled ? bodyBob : 0), dir, swing);
     if (state.breaking) drawMiningChips(ctx, x, y, dir, time, 2);
   }
 
   function drawZombie(ctx, zombie, camera, time) {
     const x = zombie.x - camera.x;
     const y = zombie.y - camera.y;
+    if (Game.graphics?.enabled) return Game.mobArt.zombie(ctx,zombie,x,y,time);
     const walk = Math.sin(time * 8 + zombie.x * 0.02) * Math.min(2.3, Math.max(0.4, Math.abs(zombie.vx) / 40));
     const pirate = !!zombie.pirate;
     const ashGuardian = !!zombie.ashGuardian;
@@ -175,6 +217,7 @@
   function drawSpider(ctx, spider, camera, time) {
     const x = spider.x - camera.x;
     const y = spider.y - camera.y;
+    if (Game.graphics?.enabled) return Game.mobArt.spider(ctx,spider,x,y,time);
     const leg = Math.sin(time * 10 + spider.x * 0.1) * 2;
     ctx.strokeStyle = '#1c1c20';
     ctx.lineWidth = 1.5;
@@ -210,6 +253,7 @@
       ctx.fillRect(x+3,hy,2,2); ctx.fillRect(x+6,hy,2,2);
       ctx.fillRect(x+3,hy+2,5,2); ctx.fillRect(x+4,hy+4,3,1); ctx.fillRect(x+5,hy+5,1,1);
     }
+    if (Game.graphics?.enabled) return Game.mobArt.sheep(ctx,animal,x,y,time);
     ctx.fillStyle = '#f3ecd8';
     ctx.fillRect(x + 1, y + 2, 10, 7);
     ctx.fillStyle = '#ffffff';
@@ -249,7 +293,7 @@
     ctx.fillStyle = skin;
     ctx.fillRect(x + 2, y + 2, 8, 7);
     ctx.fillStyle = '#2a2a2d';
-    ctx.fillRect(x + (human.dir > 0 ? 7 : 3), y + 5, 2, 2);
+    ctx.fillRect(x + (human.dir > 0 ? 7 : 3), y + 5, 2, blink(human,time));
     ctx.fillStyle = palette.accent;
     ctx.fillRect(x + 1, y + 18 + Math.max(0, walkPhase), 4, 4 - Math.max(0, walkPhase) * 0.4);
     ctx.fillRect(x + 7, y + 18 + Math.max(0, -walkPhase), 4, 4 - Math.max(0, -walkPhase) * 0.4);
@@ -257,6 +301,9 @@
     ctx.fillRect(x, y + 11 + Math.max(0, -walkPhase * 0.45), 2, 6);
     ctx.fillRect(x + 10, y + 11 + Math.max(0, walkPhase * 0.45), 2, 6);
 
+    if (Game.graphics?.enabled) tunic(ctx,x,y,human.dir);
+    const workSwing = Game.graphics?.enabled && human.state==='work' && !Game.graphics.reduced
+      ? .45 + .45*Math.sin(time*5+human.x*.08) : null;
     if (human.role === 'guard') {
       ctx.fillStyle = '#565861';
       ctx.fillRect(x + 2, y, 8, 3);
@@ -297,7 +344,7 @@
       ctx.fillRect(x + 3, y + 10, 6, 2);
       ctx.fillStyle = '#5b3f24';
       ctx.fillRect(x + 2, y + 13, 8, 2);
-      drawHeldTool(ctx, ITEM.STONE_AXE, x, y, human.dir, 0.1);
+      drawHeldTool(ctx, ITEM.STONE_AXE, x, y, human.dir, workSwing ?? 0.1);
     } else if (human.profession === 'mason') {
       ctx.fillStyle = '#6c6f78';
       ctx.fillRect(x + 2, y, 8, 3);
@@ -305,7 +352,7 @@
       ctx.fillRect(x + 3, y + 9, 6, 2);
       ctx.fillStyle = '#50545d';
       ctx.fillRect(x + 2, y + 13, 8, 2);
-      drawHeldTool(ctx, ITEM.STONE_PICKAXE, x, y, human.dir, human.state === 'work' ? 0.22 : 0);
+      drawHeldTool(ctx, ITEM.STONE_PICKAXE, x, y, human.dir, workSwing ?? (human.state === 'work' ? 0.22 : 0));
     } else if (human.profession === 'miner') {
       ctx.fillStyle = '#403a34';
       ctx.fillRect(x + 2, y, 8, 3);
@@ -315,7 +362,7 @@
       ctx.fillRect(x + 3, y + 9, 6, 2);
       ctx.fillStyle = '#3d4048';
       ctx.fillRect(x + 2, y + 13, 8, 2);
-      drawHeldTool(ctx, ITEM.STONE_PICKAXE, x, y, human.dir, human.state === 'work' ? 0.28 : 0);
+      drawHeldTool(ctx, ITEM.STONE_PICKAXE, x, y, human.dir, workSwing ?? (human.state === 'work' ? 0.28 : 0));
     } else if (human.profession === 'merchant') {
       ctx.fillStyle = '#6c4a78';
       ctx.fillRect(x + 2, y, 8, 3);
@@ -355,7 +402,7 @@
     ctx.fillStyle = '#a3ecff';
     ctx.fillRect(x + 3, y + 2 + swim * 0.12, 8, 7);
     ctx.fillStyle = '#174b69';
-    ctx.fillRect(x + (waterfolk.dir > 0 ? 8 : 4), y + 5 + swim * 0.12, 2, 2);
+    ctx.fillRect(x + (waterfolk.dir > 0 ? 8 : 4), y + 5 + swim * 0.12, 2, blink(waterfolk,time));
     ctx.fillStyle = '#69d0ff';
     ctx.beginPath();
     ctx.moveTo(x + 12, y + 12);
@@ -365,6 +412,12 @@
     ctx.fill();
     ctx.fillRect(x + 4, y + 17, 3, 4);
     ctx.fillRect(x + 8, y + 17, 3, 4);
+    if(Game.graphics?.enabled) {
+      ctx.fillStyle='#dafbff';
+      const rise=Game.graphics.reduced ? 0 : Math.floor((time*6+waterfolk.x)%13);
+      ctx.fillRect(x+13,y+8-rise,2,2);
+      ctx.fillRect(x+16,y+5-rise,1,1);
+    }
     if (waterfolk.chief) {
       ctx.fillStyle = '#d8f7ff';
       ctx.fillRect(x + 4, y + 1, 6, 1);
@@ -405,10 +458,16 @@
     ctx.fillStyle = '#f7fdff';
     ctx.fillRect(x + 3, y + 2 + drift * 0.12, 8, 7);
     ctx.fillStyle = '#7eb4cc';
-    ctx.fillRect(x + (windy.dir > 0 ? 8 : 4), y + 5 + drift * 0.12, 2, 2);
+    ctx.fillRect(x + (windy.dir > 0 ? 8 : 4), y + 5 + drift * 0.12, 2, blink(windy,time));
     ctx.fillStyle = '#9fdaf0';
     ctx.fillRect(x + 4, y + 17, 3, 4);
     ctx.fillRect(x + 8, y + 17, 3, 4);
+    if(Game.graphics?.enabled) {
+      ctx.fillStyle='#ffffff';
+      const trail=Game.graphics.reduced ? 0 : Math.round(Math.sin(time*3)*2);
+      ctx.fillRect(x-3+trail,y+10,9,1);
+      ctx.fillRect(x+7-trail,y+14,11,1);
+    }
     if (windy.chief) {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(x + 4, y + 1, 6, 1);
@@ -431,7 +490,7 @@
     ctx.fillRect(x + 3, y + 20, 4, 4);
     ctx.fillRect(x + 9, y + 20, 4, 4);
     ctx.fillStyle = '#2a2a2d';
-    ctx.fillRect(x + 8, y + 5 + drift * 0.1, 2, 2);
+    ctx.fillRect(x + 8, y + 5 + drift * 0.1, 2, blink(king,time));
     ctx.fillStyle = '#d2b356';
     ctx.fillRect(x + 4, y + 1, 8, 2);
     ctx.fillRect(x + 5, y, 1, 2);
@@ -454,7 +513,7 @@
     ctx.fillRect(x + 3, y + 20, 3, 4);
     ctx.fillRect(x + 8, y + 20, 3, 4);
     ctx.fillStyle = '#24242a';
-    ctx.fillRect(x + (keeper.dir > 0 ? 7 : 4), y + 5, 2, 2);
+    ctx.fillRect(x + (keeper.dir > 0 ? 7 : 4), y + 5, 2, blink(keeper,time));
     if (crystal) {
       ctx.fillStyle = '#d7f0ff';
       ctx.fillRect(x + 1, y + 8, 2, 6);
@@ -603,7 +662,8 @@
     ctx.fillRect(x + 2, y + 16 + Math.max(0, walkPhase), 3, 4 - Math.max(0, walkPhase) * 0.6);
     ctx.fillRect(x + 7, y + 16 + Math.max(0, -walkPhase), 3, 4 - Math.max(0, -walkPhase) * 0.6);
     ctx.fillStyle = '#2a2a2d';
-    ctx.fillRect(x + (dwarf.dir > 0 ? 7 : 3), y + 5, 2, 2);
+    ctx.fillRect(x + (dwarf.dir > 0 ? 7 : 3), y + 5, 2, blink(dwarf,time));
+    if (Game.graphics?.enabled) tunic(ctx,x,y,dwarf.dir);
     drawHeldTool(ctx, ITEM.STONE_PICKAXE, x, y, dwarf.dir, swing);
     if (dwarf.state === 'mine') drawMiningChips(ctx, x, y + 1, dwarf.dir, time + dwarf.x * 0.01, 2);
     if (settlement && settlement.hostileToPlayer) {
@@ -868,5 +928,50 @@
     ctx.restore();
   }
 
-  Game.entityRenderer = { drawPlayer, drawZombie, drawSpider, drawSheep, drawHuman, drawDwarf, drawFireGuard, drawFireBoss, drawFireKing, drawFriendlyFireKing, drawKraken, drawWaterfolk, drawWindfolk, drawUndergroundKing, drawUndergroundKeeper, drawGoldenFlowerGuardian, drawAirGuardian, drawAirThief, drawEvilTrunk, drawBossHealthBar };
+  function animated(draw,kind) {
+    return function(ctx,actor,camera,time) {
+      if (!Game.graphics?.enabled) return draw(ctx,actor,camera,time);
+      ctx.save();
+      if(draw!==drawZombie && draw!==drawSheep && draw!==drawSpider)
+        Game.graphics.pose(ctx,actor,camera,time);
+      draw(ctx,actor,camera,time);
+      if(kind) Game.mobArt.details(ctx,kind,actor,actor.x-camera.x,actor.y-camera.y,time);
+      ctx.restore();
+    };
+  }
+
+  Game.entityRenderer = {
+    drawPlayer(ctx,state,camera,time) {
+      if (!Game.graphics?.enabled) return drawPlayer(ctx,state,camera,time);
+      ctx.save();
+      Game.graphics?.pose(ctx,state.player,camera,time);
+      drawPlayer(ctx,state,camera,time);
+      ctx.restore();
+    },
+    drawDwarf(ctx,state,dwarf,camera,time) {
+      if (!Game.graphics?.enabled) return drawDwarf(ctx,state,dwarf,camera,time);
+      ctx.save();
+      Game.graphics?.pose(ctx,dwarf,camera,time);
+      drawDwarf(ctx,state,dwarf,camera,time);
+      ctx.restore();
+    },
+    drawZombie: animated(drawZombie),
+    drawSpider: animated(drawSpider),
+    drawSheep: animated(drawSheep),
+    drawHuman: animated(drawHuman),
+    drawFireGuard: animated(drawFireGuard,'guard'),
+    drawFireBoss: animated(drawFireBoss,'fireBoss'),
+    drawFireKing: animated(drawFireKing,'fireKing'),
+    drawFriendlyFireKing: animated(drawFriendlyFireKing,'friendly'),
+    drawKraken: animated(drawKraken,'kraken'),
+    drawWaterfolk: animated(drawWaterfolk),
+    drawWindfolk: animated(drawWindfolk),
+    drawUndergroundKing: animated(drawUndergroundKing,'king'),
+    drawUndergroundKeeper: animated(drawUndergroundKeeper,'keeper'),
+    drawGoldenFlowerGuardian: animated(drawGoldenFlowerGuardian,'flower'),
+    drawAirGuardian: animated(drawAirGuardian,'air'),
+    drawAirThief: animated(drawAirThief,'thief'),
+    drawEvilTrunk: animated(drawEvilTrunk,'trunk'),
+    drawBossHealthBar,
+  };
 })();

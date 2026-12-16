@@ -74,6 +74,19 @@
 
   function drawItem(ctx, itemId, x, y, size = 24) {
     if (itemId == null) return;
+    if (!Game.graphics?.enabled) return paintItem(ctx,itemId,x,y,size);
+    const def=getItemDefinition(itemId);
+    if (!def) return;
+    const image = Game.graphics.sprite('item:'+itemId,16,16,c=>{
+      if(!Game.pixelItems.paint(c,itemId,def)) paintItem(c,itemId,0,0,16);
+    });
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(image,Math.round(x),Math.round(y),size,size);
+    ctx.restore();
+  }
+
+  function paintItem(ctx,itemId,x,y,size) {
 
     const def = getItemDefinition(itemId);
     if (!def) return;

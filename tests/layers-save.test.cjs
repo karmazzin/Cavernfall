@@ -185,3 +185,41 @@ test('mobs collide only with their own layer in every direction',()=>{
   }
  }
 });
+
+test('sand continues behind a beach in either style without changing collision layers',()=>{
+ const {G}=game(),B=G.blocks.BLOCK;
+ for(const landscape3d of [false,true]) {
+   const s=G.state.createGameState({landscape3d}), x=20, y=s.surfaceAt[x];
+   s.world[y][x]=B.SAND;
+   s._newLayerWorld=true;
+   G.layers.initialize(s);
+   for(const enabled of [false,true]) {
+     G.graphics.set(enabled);
+     assert.equal(G.backgroundRenderer.materialAt(s.backdrop,x,y+1),B.SAND);
+     assert.equal(G.backgroundRenderer.materialAt(s.backdrop,x,y+5),B.STONE);
+     assert.equal(s.world[y][x],B.SAND);
+   }
+ }
+});
+
+test('graphics preference survives reloading and does not change player inventory',()=>{
+ const {G,context}=game(),s=G.state.createGameState();
+ assert.equal(G.graphics.enabled,false);
+ G.graphics.set(true);
+ vm.runInContext(fs.readFileSync('src/render/graphics.js','utf8'),context);
+ assert.equal(G.graphics.enabled,true);
+ const calls=[];
+ G.itemRenderer.drawItem=(_,id)=>calls.push(id);
+ const ctx=new Proxy({}, {get:()=>()=>{}});
+ for(const id of [G.blocks.BLOCK.LILY,G.items.ITEM.IRON_PICKAXE,null]) {
+   s.player.hotbar[0]={id,count:id==null?0:1};
+   s.player.selectedSlot=0;
+   const before=JSON.stringify(s.player);
+   G.entityRenderer.drawPlayer(ctx,s,{x:0,y:0},1);
+   assert.equal(JSON.stringify(s.player),before);
+ }
+ assert.deepEqual(calls,[G.blocks.BLOCK.LILY,G.items.ITEM.IRON_PICKAXE]);
+ G.graphics.set(false);
+ vm.runInContext(fs.readFileSync('src/render/graphics.js','utf8'),context);
+ assert.equal(G.graphics.enabled,false);
+});

@@ -527,6 +527,7 @@
       if (button.id === 'mode_infinite_inventory') applyWorldMode('infinite_inventory');
       if (button.id === 'mode_spectator') applyWorldMode('spectator');
       if (button.id === 'winter') Game.winterUi.options(state,()=>saveCurrentWorld(false,true));
+      if (button.id === 'graphics') Game.graphics.set(!Game.graphics.enabled);
       if (button.id === 'toggle_speech') {
         if (!state.settings) state.settings = {};
         state.settings.ambientNpcSpeech = state.settings.ambientNpcSpeech === false;

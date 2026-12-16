@@ -46,6 +46,10 @@
     for(const m of s.christmasMobs || []) {
       if(m.hp<=0)continue;
       const x=Math.round(m.x-camera.x),y=Math.round(m.y-camera.y);
+      if (G.graphics?.enabled) {
+        ctx.save();
+        G.graphics.pose(ctx,m,camera,time);
+      }
       if(m.kind==='snowman')snowman(ctx,x,y,m.w,m.h);
       else if(m.winterType)G.winter.drawSnow(ctx,m,x,y);
       else if(m.kind==='santa') {
@@ -65,6 +69,10 @@
         ctx.fillStyle='#523d30';ctx.fillRect(x+20,y,2,7);ctx.fillRect(x+25,y-2,2,8);ctx.fillRect(x+17,y,5,2);ctx.fillRect(x+25,y,5,2);
         ctx.fillStyle='#243740';ctx.fillRect(x+24,y+7,2,2);ctx.fillStyle='#c4404e';ctx.fillRect(x+18,y+13,8,3);
       }
+      if (G.graphics?.enabled) {
+        G.mobArt.details(ctx,m.winterType?'winter':m.kind,m,x,y,time);
+        ctx.restore();
+      }
     }
     if(G.christmas.isWorld(s)) for(const {mob} of G.christmas.mobEntries(s)) {
       if(!mob.christmasGifts)continue;
@@ -80,7 +88,7 @@
   const terrainSprites = new Map();
   function drawTerrainBlock(ctx, id, x, y, shaded) {
     if (!terrainMaterials.has(id)) return false;
-    const key = id * 2 + (shaded ? 1 : 0);
+    const key = (G.graphics?.enabled ? 100000 : 0) + id * 2 + (shaded ? 1 : 0);
     let sprite = terrainSprites.get(key);
     if (!sprite) {
       sprite = document.createElement('canvas');

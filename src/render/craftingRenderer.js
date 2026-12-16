@@ -16,6 +16,7 @@
     ctx.strokeStyle = highlighted ? '#ffffff' : 'rgba(255,255,255,0.28)';
     ctx.lineWidth = highlighted ? 3 : 2;
     ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+    if (Game.graphics?.enabled) Game.graphics.frame(ctx, rect, highlighted);
 
     if (!slot || slot.id == null || slot.count <= 0) return;
     const itemSize = Math.max(18, rect.w - 20);
@@ -118,6 +119,7 @@
     for (const [rect, label, enabled] of [[nav.prev, '‹', page > 0], [nav.next, '›', page < pageCount - 1]]) {
       ctx.fillStyle = enabled ? 'rgba(227,155,86,0.25)' : 'rgba(255,255,255,0.03)';
       ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+      if (enabled && Game.graphics?.enabled) Game.graphics.frame(ctx,rect);
       ctx.fillStyle = enabled ? '#fff' : '#777';
       ctx.font = '22px Arial';
       ctx.fillText(label, rect.x + 12, rect.y + 21);
@@ -244,6 +246,7 @@
     for (const entry of entries) {
       drawSlot(ctx, entry.rect, armor[entry.slotId]);
       if (layout.mobile) continue;
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
       ctx.fillText(armorSlotLabel(entry.slotId), entry.rect.x + 60, entry.rect.y + 28);
     }
   }
@@ -259,6 +262,7 @@
     ctx.fillRect(panel.x,panel.y,panel.w,panel.h);
     ctx.strokeStyle = '#796342';
     ctx.strokeRect(panel.x,panel.y,panel.w,panel.h);
+    if (Game.graphics?.enabled) Game.graphics.frame(ctx,panel,false,true);
     ctx.textAlign = 'left';
     ctx.font = 'bold ' + (small ? 12 : 16) + 'px Arial';
     ctx.fillStyle = '#fff2d6';
@@ -271,6 +275,7 @@
       const enabled = canAfford(state,offer);
       ctx.fillStyle = !enabled ? '#312e29' : sale ? '#554226' : '#30483d';
       ctx.fillRect(r.x,r.y,r.w,r.h);
+      if (enabled && Game.graphics?.enabled) Game.graphics.frame(ctx,r,sale);
       const size = Math.min(20,r.h-4);
       const icon = sale ? offer.costId : offer.rewardId;
       if (icon) drawItem(ctx,icon,r.x+4,r.y+(r.h-size)/2,size);
@@ -365,6 +370,7 @@
     ctx.fillRect(prev.x, prev.y, prev.w, prev.h);
     ctx.fillStyle = state.crafting.achievementsPage < pageCount - 1 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)';
     ctx.fillRect(next.x, next.y, next.w, next.h);
+    if (Game.graphics?.enabled) for (const button of [prev,next]) Game.graphics.frame(ctx,button);
     ctx.strokeStyle = 'rgba(255,255,255,0.2)';
     ctx.strokeRect(prev.x, prev.y, prev.w, prev.h);
     ctx.strokeRect(next.x, next.y, next.w, next.h);
@@ -398,6 +404,7 @@
     ctx.strokeStyle = 'rgba(255,255,255,0.2)';
     ctx.lineWidth = 2;
     ctx.strokeRect(layout.panel.x, layout.panel.y, layout.panel.w, layout.panel.h);
+    if (Game.graphics?.enabled) Game.graphics.frame(ctx, layout.panel, false, true);
 
     ctx.fillStyle = '#fff';
     ctx.font = `bold ${layout.mobile ? 16 : 24}px Arial`;
@@ -412,6 +419,7 @@
       ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
       ctx.fillStyle = '#fff';
       ctx.font = `${layout.mobile ? 12 : 14}px Arial`;
+      if (Game.graphics?.enabled) Game.graphics.frame(ctx,rect,activeTab === tabId);
       const label = tabId === 'creative' ? 'Творческий' : tabId === 'spawn_eggs' ? 'Яйца призыва' : tabId === 'achievements' ? 'Достижения' : tabId === 'recipes' ? 'Книга рецептов' : 'Крафт';
       ctx.fillText(label, rect.x + 6, rect.y + 18, rect.w - 12);
     }
@@ -472,6 +480,7 @@
       ctx.fillStyle = 'rgba(255,255,255,0.08)';
       ctx.fillRect(prev.x, prev.y, prev.w, prev.h);
       ctx.fillRect(next.x, next.y, next.w, next.h);
+      if (Game.graphics?.enabled) for (const button of [prev,next]) Game.graphics.frame(ctx,button);
       ctx.strokeStyle = 'rgba(255,255,255,0.2)';
       ctx.strokeRect(prev.x, prev.y, prev.w, prev.h);
       ctx.strokeRect(next.x, next.y, next.w, next.h);
@@ -528,6 +537,7 @@
       ctx.fillStyle = 'rgba(255,255,255,0.08)';
       ctx.fillRect(prev.x, prev.y, prev.w, prev.h);
       ctx.fillRect(next.x, next.y, next.w, next.h);
+      if (Game.graphics?.enabled) for (const button of [prev,next]) Game.graphics.frame(ctx,button);
       ctx.strokeStyle = 'rgba(255,255,255,0.2)';
       ctx.strokeRect(prev.x, prev.y, prev.w, prev.h);
       ctx.strokeRect(next.x, next.y, next.w, next.h);
@@ -551,7 +561,7 @@
     if (showGrid) {
       for (let i = 0; i < layout.grid.length; i += 1) drawSlot(ctx, layout.grid[i], state.crafting.grid[i]);
       if (!layout.mobile) {
-        drawSectionTitle(ctx, 'Сетка крафта', layout.panel.x + 32, layout.panel.y + 64, false);
+        drawSectionTitle(ctx, 'Сетка крафта', layout.panel.x + 32, layout.grid[0].y - 12, false);
         ctx.strokeStyle = 'rgba(255,255,255,0.45)';
         ctx.lineWidth = 4;
         ctx.beginPath();

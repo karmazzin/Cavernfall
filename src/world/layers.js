@@ -86,6 +86,9 @@
         const rockAtSurface = i < 2 && [B.STONE, B.DEEPSTONE, B.BLACKSTONE, B.BASALT, B.SANDSTONE, B.PODZOL, B.MUD, B.ASH_STONE, B.CORAL_STONE].includes(id);
         return terrain.has(id) && (rocky || !rockAtSurface) ? id : fallback[i];
       }) : fallback;
+      if (surfaceDimension && state.world[surface]?.[x] === B.SAND) {
+        materials[0] = materials[1] = B.SAND;
+      }
       // A visual column profile, not a grid of simulated blocks:
       // hill top, hill bottom, cave top, deep top, grass/soil/rock, cave rock.
       columns.push([hill, surface + 5, noCaves ? WORLD_H : surface + 1, deep,

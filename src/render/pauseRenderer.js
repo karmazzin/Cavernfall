@@ -380,6 +380,7 @@
     addButton('fullscreen', state.pause.fullscreenLabel || 'Полный экран');
     addButton('restart', 'Перезапустить');
     addButton('exit_to_menu', 'Выйти');
+    addButton('graphics', (Game.graphics?.enabled ? '☑ ' : '☐ ') + 'Новая графика');
     if (buttons.at(-1).y + buttonH > panel.y + panel.h - 20) {
       const row = (panel.h-startY-20)/buttons.length;
       buttons.forEach((b,i)=>{ b.y=panel.y+startY+i*row; b.h=Math.max(16,row-4); });
@@ -393,10 +394,11 @@
     ctx.strokeStyle = 'rgba(255,255,255,0.18)';
     ctx.lineWidth = 2;
     ctx.strokeRect(button.x, button.y, button.w, button.h);
+    if (Game.graphics?.enabled) Game.graphics.frame(ctx, button, button.id === 'continue');
     ctx.fillStyle = '#fff';
-    ctx.font = `bold ${button.h <= 36 ? 16 : 18}px Arial`;
+    ctx.font = `bold ${Math.min(button.h <= 36 ? 16 : 18, button.h - 3)}px Arial`;
     ctx.textAlign = 'center';
-    ctx.fillText(button.label, button.x + button.w / 2, button.y + (button.h <= 36 ? 24 : 27));
+    ctx.fillText(button.label, button.x + button.w / 2, button.y + button.h / 2 + Math.min(6,button.h*.28));
     ctx.textAlign = 'left';
   }
 
@@ -413,6 +415,7 @@
     ctx.strokeStyle = 'rgba(255,255,255,0.22)';
     ctx.lineWidth = 2;
     ctx.strokeRect(layout.panel.x, layout.panel.y, layout.panel.w, layout.panel.h);
+    if (Game.graphics?.enabled) Game.graphics.frame(ctx, layout.panel, false, true);
 
     ctx.fillStyle = '#fff';
     ctx.font = `bold ${compactHeight ? 24 : 28}px Arial`;

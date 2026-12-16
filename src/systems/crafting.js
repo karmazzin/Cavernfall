@@ -201,7 +201,8 @@
 
     const grid = [];
     const gridStartX = panel.x + (mobile ? 16 : 32);
-    const gridStartY = panel.y + (mobile ? 70 : 76);
+    const renewed = !mobile && Game.graphics?.enabled;
+    const gridStartY = panel.y + (mobile ? 70 : renewed ? 98 : 76);
     for (let row = 0; row < 3; row += 1) {
       for (let col = 0; col < 3; col += 1) {
         grid.push(slotRect(gridStartX + col * (slot + gap), gridStartY + row * (slot + gap), slot));
@@ -210,7 +211,7 @@
 
     const inventory = [];
     const inventoryStartX = panel.x + (mobile ? 14 : 32);
-    const inventoryStartY = panel.y + (mobile ? (compact ? 245 : 316) : 272);
+    const inventoryStartY = panel.y + (mobile ? (compact ? 245 : 316) : renewed ? 310 : 272);
     for (let row = 0; row < 3; row += 1) {
       for (let col = 0; col < 9; col += 1) {
         inventory.push(slotRect(inventoryStartX + col * (slot + gap), inventoryStartY + row * (slot + gap), slot));
@@ -218,7 +219,7 @@
     }
 
     const hotbar = [];
-    const hotbarY = panel.y + (mobile ? (compact ? 343 : 450) : 438);
+    const hotbarY = panel.y + (mobile ? (compact ? 343 : 450) : renewed ? 502 : 438);
     for (let col = 0; col < 9; col += 1) {
       hotbar.push(slotRect(inventoryStartX + col * (slot + gap), hotbarY, slot));
     }
@@ -335,7 +336,7 @@
     const startY = layout.panel.y + 96;
     return ARMOR_SLOT_ORDER.map((slotId, index) => ({
       slotId,
-      rect: slotRect(x, startY + index * 58, 48, 48),
+      rect: slotRect(x, startY + index * (Game.graphics?.enabled ? 52 : 58), 48, 48),
     }));
   }
 

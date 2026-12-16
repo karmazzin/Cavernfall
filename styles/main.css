@@ -856,3 +856,69 @@ body.touch-mode.inventory-open .touch-close {
   pointer-events: auto; margin: 0 4px; padding: 10px 14px; color: white;
   font: inherit; background: #253956; border: 1px solid #6784a2; border-radius: 8px;
 }
+
+.graphics-choice {
+  display:inline-flex; align-items:center; gap:10px; cursor:pointer;
+  margin-top:12px; min-height:32px; font:bold 16px system-ui;
+}
+.graphics-choice input {width:20px;height:20px;accent-color:#619f68;cursor:pointer}
+.renewed .menu-root {
+  background:linear-gradient(#1424390a,#05142344),var(--village) center/cover no-repeat;
+  image-rendering:pixelated;
+}
+.renewed .menu-root .menu-card,.renewed .frost-panel {
+  background:#112939f5;
+  border:3px solid #79d7b4;
+  box-shadow:0 0 0 4px #0e222a,inset 0 0 0 4px #27534e,0 10px 0 #071922;
+  border-radius:0;backdrop-filter:none;color:#f4faff;
+}
+.renewed .menu-root .menu-hero {
+  box-sizing:border-box;width:min(516px,100%);padding:clamp(12px,2.4vh,30px) clamp(16px,3vw,34px);
+}
+.renewed .menu-logo {
+  display:block;margin:auto;width:min(92%,42vh);aspect-ratio:35/12;
+  background:var(--pixel-logo) center/contain no-repeat;image-rendering:pixelated;
+}
+.renewed .menu-logo span {display:none}
+.renewed .menu-subtitle {color:#d3ffe4;font:bold clamp(14px,2.2vh,20px) system-ui;text-transform:none;margin-top:14px}
+.renewed .menu-subtitle::before,.renewed .menu-subtitle::after {content:none}
+.renewed .menu-version {color:#bbd9cc}
+.renewed .menu-hero .menu-actions {gap:clamp(7px,1.15vh,12px);margin-top:clamp(10px,2vh,24px)}
+.renewed .menu-root :is(.menu-btn,.menu-mode-btn,button),.renewed .frost-panel button {
+  border:2px solid #729989;border-radius:0;
+  background:#2c5365;color:#f4faff;
+  box-shadow:inset 0 3px #ffffff18,inset 0 -4px #102f38,0 2px #071a20;
+  text-shadow:0 2px #10282b;transition:filter .12s;
+}
+.renewed .menu-root .menu-hero .menu-btn {
+  box-sizing:border-box;min-height:clamp(34px,5vh,48px);padding:7px;
+  font:bold clamp(13px,1.9vh,17px) system-ui;
+}
+.renewed .menu-root .menu-btn::before {content:none}
+.renewed .menu-root :is(.menu-btn.menu-btn-primary,.menu-mode-btn.is-active),.renewed .frost-panel button.go {
+  background:#39734b;border-color:#b8ed83;color:#fff9dd;
+}
+.renewed .menu-root .menu-btn.menu-btn-danger {background:#803f42;border-color:#da8c75}
+.renewed .menu-root :is(button,.menu-btn):hover,.renewed .frost-panel button:hover {filter:brightness(1.2)}
+.renewed .menu-root :is(button,.menu-btn):active {transform:translateY(2px)}
+.renewed .graphics-choice {color:#c3efaa}
+@media (prefers-reduced-motion:reduce) {
+  .renewed .frost::before,.renewed .frost::after {animation:none}
+}
+.renewed :is(.touch-btn,.tap-calibration button,.touch-close) {
+  border-radius:0;border:2px solid #93b7a3;background:#153b40dc;color:#f4faff;
+  box-shadow:inset 0 -3px #0e222a;
+}
+.renewed .touch-btn.is-active {background:#548547;border-color:#b8ed83}
+.renewed .touch-stick {border-color:#79d7b4;background:#163d42aa}
+.renewed .touch-stick-knob {background:#8ac090}
+.renewed .menu-root :is(input:not([type=checkbox]),select,textarea),.renewed .frost-panel :is(select,textarea) {
+  background:#0b242c;border-color:#729989;color:#f4faff;border-radius:0;
+}
+.renewed :is(.assistant-panel,.item-tooltip,.assistant-bubble) {
+  background:#102830f7;border:2px solid #77cdb9;border-radius:0;color:#f4faff;
+}
+.renewed .assistant-root :is(button,input),.renewed .assistant-message-user .assistant-bubble {
+  background:#23494a;border:2px solid #79a793;border-radius:0;color:#f4faff;
+}
+.renewed .assistant-root button:hover {background:#366758}

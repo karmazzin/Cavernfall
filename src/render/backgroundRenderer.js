@@ -4,7 +4,7 @@
   const { BLOCK: B } = Game.blocks;
   const CHUNK_TILES = 16;
   const MAX_CHUNKS = 32; // At most 8 MiB of picture pixels, regardless of world size.
-  const tiles = new Map();
+  let newStyle = false;
   const chunks = new Map();
   let activeBackdrop = null;
 
@@ -16,6 +16,8 @@
       const protectedRegion=backdrop.regions.some(r=>x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1);
       if(!protectedRegion)return c[10];
     }
+    // A sandy surface continues below beaches and dunes in older profiles too.
+    if (c[4] === B.SAND && y >= Math.min(c[0],c[2]) && y < c[1]) return B.SAND;
     if (y >= c[0] && y < c[1]) return y === c[0] ? c[4] : y < c[0] + 5 ? c[5] : c[6];
     if (y < c[2]) return B.AIR;
     if (y < c[1]) return c[5];
@@ -25,19 +27,35 @@
     return y >= c[3] ? B.DEEPSTONE : c[7];
   }
 
-  function tileImage(id) {
-    if (!tiles.has(id)) {
-      const image = document.createElement('canvas');
-      image.width = image.height = TILE;
-      const ctx = image.getContext('2d');
-      Game.worldRenderer.drawBlock(ctx, id, 0, 0, 0);
-      ctx.globalCompositeOperation = 'source-atop';
-      const shade = id === B.BLACKSTONE || id === B.BASALT ? 0.34 : 0.24;
-      ctx.fillStyle = `rgba(0,0,0,${shade})`;
-      ctx.fillRect(0, 0, TILE, TILE);
-      tiles.set(id, image);
+  // Paint sediment in world pixels. A stratum continues across tile and chunk edges.
+  function paintStrata(ctx, id, x, y, wx, wy) {
+    const grass = id === B.GRASS || id === B.AUTUMN_GRASS;
+    const base = grass ? B.DIRT : id;
+    ctx.fillStyle = newStyle && base===B.STONE ? '#706e80' : Game.blocks.BLOCK_COLORS[base] || '#736959';
+    ctx.fillRect(x,y,TILE,TILE);
+    const sand = base===B.SAND;
+    const noise = Game.graphics.noise;
+    for(let i=0;i<TILE;i+=2) {
+      const u=wx+i;
+      const wave=Math.round(3*Math.sin(u/21)+2*Math.sin(u/9));
+      const spacing=sand ? 7 : 11;
+      for(let j=0;j<TILE;j++) {
+        const v=wy+j+wave;
+        if(v%spacing===0) {
+          ctx.fillStyle = newStyle ? '#21153524' : '#241c2614';
+          ctx.fillRect(x+i,y+j,2,1);
+        } else if(noise(u,v) < (sand ? .08 : .035)) {
+          ctx.fillStyle = newStyle ? '#fff1be38' : '#fff6db20';
+          ctx.fillRect(x+i,y+j,sand ? 1 : 2,1);
+        }
+      }
+      if(grass) {
+        ctx.fillStyle=Game.blocks.BLOCK_COLORS[id];
+        ctx.fillRect(x+i,y,2,3+Math.floor(noise(u,wy)*3));
+      }
     }
-    return tiles.get(id);
+    ctx.fillStyle = newStyle ? '#131a385c' : '#00000040';
+    ctx.fillRect(x,y,TILE,TILE);
   }
 
   function chunkImage(backdrop, cx, cy) {
@@ -53,7 +71,8 @@
     const ctx = image.getContext('2d');
     for (let dy = 0; dy < CHUNK_TILES; dy++) for (let dx = 0; dx < CHUNK_TILES; dx++) {
       const id = materialAt(backdrop, cx * CHUNK_TILES + dx, cy * CHUNK_TILES + dy);
-      if (id !== B.AIR) ctx.drawImage(tileImage(id), dx * TILE, dy * TILE);
+      if (id !== B.AIR) paintStrata(ctx,id,dx*TILE,dy*TILE,
+        (cx*CHUNK_TILES+dx)*TILE,(cy*CHUNK_TILES+dy)*TILE);
     }
     if (chunks.size >= MAX_CHUNKS) chunks.delete(chunks.keys().next().value);
     chunks.set(key, image);
@@ -62,7 +81,8 @@
 
   function draw(ctx, backdrop, camera, x0, y0, x1, y1) {
     if (!backdrop) return;
-    if (activeBackdrop !== backdrop) {
+    if (activeBackdrop !== backdrop || newStyle !== Game.graphics.enabled) {
+      newStyle = Game.graphics.enabled;
       chunks.clear();
       activeBackdrop = backdrop;
     }

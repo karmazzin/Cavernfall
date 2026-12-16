@@ -251,6 +251,7 @@
       const x = Math.round(e.x - (camera.x || 0)), y = Math.round(e.y - (camera.y || 0));
       if (Game.ambientNature?.drawEntity(ctx,state,e,camera)) continue;
       ctx.save();
+      Game.graphics?.pose(ctx,e,camera,e.age || 0);
       if (e.kind === 'firefly') {
         ctx.globalAlpha = .7 + Math.sin(e.age * 5) * .25;
         ctx.fillStyle = '#eaff73'; ctx.shadowColor = '#d9ff65'; ctx.shadowBlur = 9;
@@ -258,6 +259,7 @@
         ctx.shadowBlur = 0; ctx.fillStyle = '#d8eedc';
         const wing = Math.sin(e.age * 25) > 0 ? 0 : 1;
         ctx.fillRect(x-1,y+wing,2,2);ctx.fillRect(x+4,y+wing,2,2);
+        if(Game.graphics?.enabled) Game.mobArt.details(ctx,e.kind,e,x,y,e.age);
         ctx.restore(); continue;
       }
       if (e.kind === 'spirit') {
@@ -266,6 +268,7 @@
         ctx.fillRect(x+1,y+10,3,3);ctx.fillRect(x+5,y+10,3,4);ctx.fillRect(x+9,y+10,2,2);
         ctx.shadowBlur=0;ctx.fillStyle='#345f5c';ctx.fillRect(x+3,y+4,2,3);ctx.fillRect(x+8,y+4,2,3);
         ctx.fillStyle='#7aac7c';ctx.fillRect(x-2,y+7,3,2);ctx.fillRect(x+11,y+5,3,2);
+        if(Game.graphics?.enabled) Game.mobArt.details(ctx,e.kind,e,x,y,e.age);
         ctx.restore(); continue;
       }
       normalizeHealth(e);
@@ -275,6 +278,7 @@
       }
       // Canonical quadruped drawing scales with each species' actual hitbox.
       ctx.translate(x,y);ctx.scale(e.w/22,e.h/14);
+      if(Game.graphics?.enabled) { Game.mobArt.beast(ctx,e); ctx.restore(); continue; }
       const h = e.sitting ? 10 : 14;
       const gait = !e.sitting && Math.abs(e.vx) > 1 ? Math.sin(e.age * 12) * 1.5 : 0;
       ctx.fillStyle = e.kind === 'tiger' ? '#eaa03f' : e.kind === 'fox' ? '#d97432' : '#929ba2';

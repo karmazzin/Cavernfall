@@ -151,6 +151,7 @@
       ctx.fillStyle='#e6b05d';ctx.fillRect(x+(e.dir>0?11:-2),y+2,2,1);
       ctx.fillStyle='#1b292c';ctx.fillRect(x+head+(e.dir>0?2:1),y+1,1,1);
     }
+    if(G.graphics?.enabled) G.mobArt.details(ctx,e.kind,e,x,y,e.age);
     return true;
   }
   G.ambientNature={decorate,prepare,updateEntity,drawEntity};

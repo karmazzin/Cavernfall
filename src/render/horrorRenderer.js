@@ -5,6 +5,7 @@
       const x=Math.round(m.x-camera.x),y=Math.round(m.y-camera.y);
       if(m.hp<=0||x < -80 || x > 2200 || y < -100 || y > 1600)continue;
       ctx.save();
+      G.graphics?.pose(ctx,m,camera,s.horror?.time || 0);
       if(m.kind==='bat') {
         const wing=Math.sin((s.horror?.time||0)*20+m.phase)*5;
         ctx.fillStyle='#241d32';ctx.fillRect(x+4,y+2,5,5);
@@ -27,6 +28,7 @@
         ctx.fillStyle='#daee92';ctx.fillRect(x+4,y+3,2,2);ctx.fillRect(x+8,y+3,2,2);
         ctx.fillStyle='#ad64d5';ctx.fillRect(x+(m.dir>0?13:-5),y+13,4,5);
       }
+      if(G.graphics?.enabled) G.mobArt.details(ctx,m.kind,m,x,y,s.horror?.time);
       ctx.restore();
     }
     for(const shot of s.horrorShots||[]) {

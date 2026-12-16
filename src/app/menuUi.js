@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const release = { title: 'Зов деревни', version: '2.6.1.0' };
+  const release = { title: 'Дыши и обновляйся', version: '3.0.0.0' };
   const { biomeLabel, getSelectableSingleBiomes, getVillageBiomes } = Game.world;
 
   function escapeHtml(value) {
@@ -61,6 +61,7 @@
           ${mobileClient ? '' : '<button class="menu-btn" data-menu-action="open-assistant">Спросить у чат-бота</button>'}
           <a class="menu-btn menu-link-btn" href="https://karmazzin.github.io/cub-dep/">Cub dep</a>
         </div>
+        <label class="graphics-choice"><input type="checkbox" data-graphics ${Game.graphics?.enabled ? 'checked' : ''}> Новая графика</label>
       </div>
     `;
   }
@@ -190,7 +191,9 @@
   }
 
   function createMenuUi(root, handlers) {
+    if (Game.graphics) Game.graphics.apply(Game.graphics.enabled);
     function render(app) {
+      if (Game.graphics?.enabled && app.screen !== 'playing') Game.menuRenderer.prepareVillage();
       const playing = app.screen === 'playing';
       root.classList.toggle('is-hidden', playing);
       root.classList.toggle('frost',!!Game.winter?.isWinter());
@@ -233,6 +236,10 @@
     });
 
     root.addEventListener('input', (event) => {
+      if (event.target.matches('[data-graphics]')) {
+        Game.graphics.set(event.target.checked);
+        return;
+      }
       const input = event.target.closest('[data-menu-input]');
       if (!input) return;
       handlers.onInput(input.dataset.menuInput, input.type === 'checkbox' ? input.checked : input.value);

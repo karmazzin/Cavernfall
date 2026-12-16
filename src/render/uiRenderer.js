@@ -32,6 +32,7 @@
       ctx.lineWidth = i === state.player.selectedSlot ? 3 : 2;
       ctx.strokeStyle = i === state.player.selectedSlot ? '#ffffff' : 'rgba(255,255,255,0.35)';
       ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+    if (Game.graphics?.enabled) Game.graphics.frame(ctx, rect, i === state.player.selectedSlot);
       ctx.fillStyle = '#fff';
       ctx.font = `${layout.mobile ? 10 : 12}px Arial`;
       ctx.fillText(String(i + 1), rect.x + 4, rect.y + (layout.mobile ? 11 : 13));
@@ -49,12 +50,12 @@
     }
   }
 
-  function drawBreath(ctx, canvas, state) {
+  function drawBreath(ctx, canvas, state, top) {
     if (!state.player.inWater) return;
     const mobile = isMobileUi(canvas, state);
     const fullCells = Math.ceil(state.player.breath / BREATH_CELL_SECONDS);
     const x0 = 24;
-    const y = mobile ? 118 : 180;
+    const y = top ?? (mobile ? 118 : 180);
     const cellSize = mobile ? 10 : 12;
     const step = mobile ? 14 : 16;
 
@@ -282,86 +283,82 @@
     const creative = !!(state.worldMeta && state.worldMeta.mode === 'creative');
     const spectator = !!(state.worldMeta && (state.worldMeta.mode === 'spectator' || state.worldMeta.mode === 'hardcore_spectator'));
     if (spectator) return;
-    const showInvisibility = !creative && (state.player.invisibilityTimer || 0) > 0;
-    const showRootActive = !creative && (state.player.rootHeartTimer || 0) > 0;
-    const showRootCooldown = !creative && !showRootActive && (state.player.rootHeartCooldown || 0) > 0;
-    const extraStatusLines = (showInvisibility ? 1 : 0) + (showRootActive || showRootCooldown ? 1 : 0);
-    const panelW = mobile ? Math.min(canvas.width - 24, 252) : 280;
-    const panelH = creative ? (mobile ? 54 : 72) : (mobile ? 82 : 110) + extraStatusLines * (mobile ? 14 : 18);
     const panelX = 12;
-    const panelY = mobile ? 12 : 12;
-
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fillRect(panelX, panelY, panelW, panelH);
-
-    ctx.fillStyle = '#fff';
-    ctx.font = `${mobile ? 12 : 16}px Arial`;
+    const panelY = 12;
+    const padding = 12;
+    const fontSize = mobile ? 12 : 14;
+    const lineHeight = mobile ? 19 : 22;
     const maxHealth = getMaxHealth(state);
-    if (!creative) {
-      ctx.fillText(`Жизни: ${Math.ceil(state.player.health)}/${maxHealth}`, panelX + 12, panelY + 20);
-      ctx.fillText(`Сытость: ${Math.ceil(state.player.satiety)}/100`, panelX + 12, panelY + 38);
-      let statusY = panelY + 56;
-      if (showInvisibility) {
-        ctx.fillStyle = '#dff6ff';
-        ctx.fillText(`Невидимость: ${Math.ceil(state.player.invisibilityTimer)}с`, panelX + 12, statusY);
-        statusY += mobile ? 14 : 18;
-        ctx.fillStyle = '#fff';
-      }
-      if (showRootActive) {
-        ctx.fillStyle = '#d8ffd7';
-        ctx.fillText(`Сила корней: ${Math.ceil(state.player.rootHeartTimer)}с`, panelX + 12, statusY);
-        ctx.fillStyle = '#fff';
-      } else if (showRootCooldown) {
-        ctx.fillStyle = '#c7e7b6';
-        ctx.fillText(`Сердце корней: ${Math.ceil(state.player.rootHeartCooldown)}с`, panelX + 12, statusY);
-        ctx.fillStyle = '#fff';
-      }
-    } else {
-      const flight = (mobile || state.player.creativeFlight) ? 'вкл' : 'выкл';
-      ctx.fillText(`Творческий • Полет: ${flight}`, panelX + 12, panelY + 26);
-    }
-
     const tx = Math.floor((state.player.x + state.player.w / 2) / TILE);
     const ty = Math.floor((state.player.y + state.player.h / 2) / TILE);
     const biome = biomeLabel(getLocationInfo(state, tx, ty).biome);
-    const infoX = mobile ? panelX + 132 : panelX + 148;
-    const infoY1 = mobile ? panelY + 20 : panelY + 24;
-    const infoY2 = mobile ? panelY + (creative ? 36 : 38) : panelY + (creative ? 46 : 46);
-    const infoY3 = mobile ? panelY + 56 : panelY + 68;
-    ctx.font = `${mobile ? 11 : 16}px Arial`;
-    if (state.worldMeta.worldType !== 'seasons') ctx.fillText(`Биом: ${biome}`, infoX, infoY1);
-    ctx.fillText(`Фаза: ${phaseLabel(phase.phase)}`, infoX, infoY2);
-    if (!creative) ctx.fillText(`Броня: ${getArmorValue(state)}`, infoX, infoY3);
-    if (!mobile && !creative) ctx.fillText(`В воде: ${state.player.inWater ? 'Да' : 'Нет'}`, panelX + 148, infoY3);
-
+    const rows = [];
+    if (creative) {
+      const flight = (mobile || state.player.creativeFlight) ? 'вкл' : 'выкл';
+      rows.push({ text: `Творческий • Полет: ${flight}` });
+    } else {
+      rows.push({ text: `Жизни: ${Math.ceil(state.player.health)}/${maxHealth}`, color: '#ffb3ac' });
+      rows.push({ text: `Сытость: ${Math.ceil(state.player.satiety)}/100`, color: '#ffda80' });
+    }
+    if (state.worldMeta.worldType !== 'seasons') rows.push({ text: `Биом: ${biome}` });
+    rows.push({ text: `Фаза: ${phaseLabel(phase.phase)}` });
     if (!creative) {
-      const barW = mobile ? panelW - 24 : 240;
-      const healthBarY = panelY + (mobile ? 52 : 118);
-      const satietyBarY = panelY + (mobile ? 66 : 136);
-      ctx.fillStyle = '#444';
-      ctx.fillRect(panelX + 12, healthBarY, barW, 10);
-      ctx.fillStyle = '#e53935';
-      ctx.fillRect(panelX + 12, healthBarY, barW * Math.max(0, Math.min(1, state.player.health / maxHealth)), 10);
-
-      ctx.fillStyle = '#444';
-      ctx.fillRect(panelX + 12, satietyBarY, barW, 10);
-      ctx.fillStyle = '#ffb300';
-      ctx.fillRect(panelX + 12, satietyBarY, barW * (state.player.satiety / 100), 10);
+      rows.push({ text: `Броня: ${getArmorValue(state)} • В воде: ${state.player.inWater ? 'Да' : 'Нет'}` });
+    }
+    if (!creative) {
+      if ((state.player.invisibilityTimer || 0) > 0) {
+        rows.push({ text: `Невидимость: ${Math.ceil(state.player.invisibilityTimer)}с`, color: '#dff6ff' });
+      }
+      if ((state.player.rootHeartTimer || 0) > 0) {
+        rows.push({ text: `Сила корней: ${Math.ceil(state.player.rootHeartTimer)}с`, color: '#d8ffd7' });
+      } else if ((state.player.rootHeartCooldown || 0) > 0) {
+        rows.push({ text: `Сердце корней: ${Math.ceil(state.player.rootHeartCooldown)}с`, color: '#c7e7b6' });
+      }
     }
 
-    const fpsBoxW = mobile ? 54 : 60;
-    const fpsBoxH = mobile ? 22 : 24;
-    const fpsBoxX = panelX + panelW + 10;
-    const fpsBoxY = panelY;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(fpsBoxX, fpsBoxY, fpsBoxW, fpsBoxH);
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.strokeRect(fpsBoxX, fpsBoxY, fpsBoxW, fpsBoxH);
-    ctx.fillStyle = '#fff';
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `${fontSize}px Arial`;
+    const contentWidth = Math.max(200, ...rows.map(row => ctx.measureText(row.text).width));
+    const panelW = Math.min(canvas.width - panelX * 2, contentWidth + padding * 2);
+    const barSpace = creative ? 0 : 30;
+    const panelH = padding * 2 + (rows.length + 1) * lineHeight + barSpace;
+    ctx.fillStyle = 'rgba(12,18,24,0.78)';
+    ctx.fillRect(panelX, panelY, panelW, panelH);
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(panelX + 0.5, panelY + 0.5, panelW - 1, panelH - 1);
+    if (Game.graphics?.enabled) Game.graphics.frame(ctx,{x:panelX,y:panelY,w:panelW,h:panelH},false,true);
+    const textX = panelX + padding;
+    const availableWidth = panelW - padding * 2;
+    let rowY = panelY + padding + fontSize;
+    for (const row of rows) {
+      ctx.fillStyle = row.color || '#f3f6fa';
+      ctx.fillText(row.text, textX, rowY, availableWidth);
+      rowY += lineHeight;
+    }
+    if (!creative) {
+      for (const [value, color] of [[state.player.health / maxHealth, '#e85b55'], [state.player.satiety / 100, '#eebc50']]) {
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(textX, rowY - fontSize + 2, availableWidth, 8);
+        ctx.fillStyle = color;
+        ctx.fillRect(textX, rowY - fontSize + 2, availableWidth * Math.max(0, Math.min(1, value)), 8);
+        if (Game.graphics?.enabled) {
+          ctx.fillStyle = '#fff6cc66';
+          ctx.fillRect(textX,rowY-fontSize+2,availableWidth*Math.max(0,Math.min(1,value)),2);
+          ctx.fillStyle = '#102830';
+          for (let i=1;i<10;i++) ctx.fillRect(textX+Math.floor(i*availableWidth/10),rowY-fontSize+2,2,8);
+        }
+        rowY += 15;
+      }
+    }
     ctx.font = `${mobile ? 10 : 11}px Arial`;
-    ctx.fillText(`FPS ${Math.round(state.ui.fps || 0)}`, fpsBoxX + 8, fpsBoxY + (mobile ? 14 : 16));
+    ctx.fillStyle = '#aebbc8';
+    ctx.fillText(`FPS ${Math.round(state.ui.fps || 0)}`, textX, rowY, availableWidth);
+    ctx.restore();
 
-    if (!creative) drawBreath(ctx, canvas, state);
+    if (!creative) drawBreath(ctx, canvas, state, panelY + panelH + 30);
     drawHotbar(ctx, canvas, state);
     drawTrackedCompass(ctx, canvas, state);
 

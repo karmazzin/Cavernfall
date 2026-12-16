@@ -808,7 +808,7 @@
     const size = 16;
     for (let y0=startY-startY%size; y0<=endY; y0+=size) {
       for (let x0=startX-startX%size; x0<=endX; x0+=size) {
-        const key = y0*WORLD_W+x0;
+        const key = (Game.graphics?.enabled ? WORLD_W*WORLD_H : 0) + y0*WORLD_W+x0;
         let chunk = masonryChunks.get(key);
         if (!chunk) {
           const image = document.createElement('canvas');
@@ -826,7 +826,7 @@
             if (chunk.ids[i]===tile) continue;
             chunk.ids[i]=tile;
             chunk.ctx.clearRect(dx*TILE,dy*TILE,TILE,TILE);
-            if (tile) drawBlock(chunk.ctx,tile,dx*TILE,dy*TILE);
+            if (tile) drawBlock(chunk.ctx,tile,dx*TILE,dy*TILE,0,0,(dx & 3) + 4*(dy & 3));
           }
         }
         ctx.drawImage(chunk.image,x0*TILE-camera.x,y0*TILE-camera.y);
@@ -836,6 +836,7 @@
 
   function draw(ctx, canvas, state, camera, input) {
     const time = performance.now() / 1000;
+    ctx.imageSmoothingEnabled = !Game.graphics?.enabled;
     const quake = state.quake;
     const quakeStrength = quake ? Math.max(0, quake.strength || 0) * Math.min(1, (quake.timer || 0) / 1.1) : 0;
     const renderCamera = quakeStrength > 0.01
@@ -871,6 +872,7 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (!inFireDimension) drawNightStars(ctx, canvas, phase, weather, time);
 
+    if (Game.graphics?.enabled && !inFireDimension && !location.inCave) Game.graphics.sky(ctx,canvas,renderCamera,phase.phase,time);
     const tint = weatherTint(weather.type, weather.intensity);
     if (tint) {
       ctx.fillStyle = tint;
@@ -902,6 +904,7 @@
 
     const cachedTerrain = state.worldMeta.worldType === 'infinite_village' && state.activeDimension === 'overworld';
     if (cachedTerrain) drawMasonry(ctx,state,renderCamera,startX,startY,endX,endY);
+    const details = Game.graphics?.enabled;
     const christmasTerrain = Game.christmas?.isWorld(state);
     for (let y = startY; y <= endY; y += 1) {
       for (let x = startX; x <= endX; x += 1) {
@@ -929,7 +932,8 @@
         } else {
           if (!Game.caveRenderer.drawOre(ctx, state, id, x, y, sx, sy) &&
               !Game.caveRenderer.drawFormation(ctx, state, id, x, y, sx, sy))
-            drawBlock(ctx, id, sx, sy, time, state.farming?.plants?.[`${x},${y}`]?.elapsed || 0);
+            drawBlock(ctx, id, sx, sy, time, state.farming?.plants?.[`${x},${y}`]?.elapsed || 0, (x & 3) + 4*(y & 3));
+          if (details) Game.graphics.particles(ctx,id,sx,sy,x,y,time);
           if(state.carvedPumpkins?.[`${x},${y}`]) Game.carving?.drawFace(ctx,state.carvedPumpkins[`${x},${y}`],sx,sy,TILE);
         }
         ctx.restore();
@@ -1104,6 +1108,7 @@
         ctx.fillRect(button.x, button.y, button.w, button.h);
         ctx.strokeStyle = 'rgba(255,255,255,0.2)';
         ctx.strokeRect(button.x, button.y, button.w, button.h);
+        if (details) Game.graphics.frame(ctx,button);
         ctx.fillStyle = '#fff';
         ctx.font = `bold ${touchMode ? 18 : 20}px Arial`;
         ctx.fillText(button.label, button.x + button.w / 2, button.y + button.h / 2 + 6);

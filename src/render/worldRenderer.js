@@ -4,6 +4,26 @@
   const { BLOCK, BLOCK_COLORS } = Game.blocks;
 
   function drawDoor(ctx, x, y, open = false, upper = false) {
+    if (Game.graphics?.enabled) {
+      const door = Game.graphics.sprite(`door:${open}:${upper}`,16,16,c=>{
+        paintDoor(c,0,0,open,upper);
+        c.fillStyle='#ffce80';
+        if(open) c.fillRect(11,3,1,7);
+        else if(upper) {
+          c.fillStyle='#42788d';c.fillRect(4,3,8,7);
+          c.fillStyle='#9ce1dc';c.fillRect(5,4,3,4);c.fillRect(9,4,2,2);
+        } else {
+          c.fillRect(4,2,1,9);c.fillRect(9,6,3,2);
+          c.fillStyle='#553748';c.fillRect(3,12,10,2);
+        }
+      });
+      ctx.drawImage(door,x,y);
+      return;
+    }
+    paintDoor(ctx,x,y,open,upper);
+  }
+
+  function paintDoor(ctx,x,y,open,upper) {
     if (open) {
       ctx.fillStyle = '#6f4a27';
       ctx.fillRect(x + 11, y + 1, 3, TILE - 1);
@@ -46,6 +66,16 @@
   }
 
   function drawDungeonSeal(ctx, x, y, time = 0) {
+    if (Game.graphics?.enabled) {
+      const frame = Game.graphics.reduced ? 0 : Math.floor(time*6)%8;
+      const seal = Game.graphics.sprite('seal:'+frame,16,16,c=>paintSeal(c,0,0,frame/6));
+      ctx.drawImage(seal,x,y);
+      return;
+    }
+    paintSeal(ctx,x,y,time);
+  }
+
+  function paintSeal(ctx,x,y,time) {
     const pulse = 0.5 + 0.5 * Math.sin(time * 5 + x * 0.06);
     ctx.fillStyle = '#3a1412';
     ctx.fillRect(x, y, TILE, TILE);
@@ -145,7 +175,12 @@
     return true;
   }
 
-  function drawBlock(ctx, id, x, y, time = 0, growth = 0) {
+  function drawBlock(ctx, id, x, y, time = 0, growth = 0, variant = 0) {
+    if (Game.graphics?.enabled) return Game.graphics.block(ctx,id,x,y,time,growth,paintBlock,variant);
+    paintBlock(ctx,id,x,y,time,growth);
+  }
+
+  function paintBlock(ctx, id, x, y, time, growth) {
     if (Game.caveRenderer?.drawBlock(ctx, id, x, y)) return;
     if (Game.christmasRenderer?.drawBlock(ctx, id, x, y, time)) return;
     if (id === BLOCK.SCARECROW_HEAD) {
@@ -1072,7 +1107,8 @@
   const secondLayerSprites = new Map();
   function drawSecondLayerBlock(ctx, id, x, y) {
     if (!secondLayerMaterials.has(id)) return false;
-    let sprite = secondLayerSprites.get(id);
+    const key = Game.graphics?.enabled ? ~id : id;
+    let sprite = secondLayerSprites.get(key);
     if (!sprite) {
       sprite = document.createElement('canvas');
       sprite.width = TILE;
@@ -1083,7 +1119,7 @@
       tileCtx.globalCompositeOperation = 'source-atop';
       tileCtx.fillStyle = 'rgba(0,0,0,0.35)';
       tileCtx.fillRect(0, 0, TILE, TILE);
-      secondLayerSprites.set(id, sprite);
+      secondLayerSprites.set(key, sprite);
     }
     ctx.drawImage(sprite, x, y);
     return true;
