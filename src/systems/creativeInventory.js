@@ -51,6 +51,7 @@
     ['tools', 'Инструменты', ITEM.IRON_PICKAXE],
     ['food', 'Еда', ITEM.BREAD],
     ['resources', 'Ресурсы', ITEM.GOLD_INGOT],
+    ['portals', 'Порталы', BLOCK.FIRE_PORTAL],
     ['eggs', 'Яйца призыва', ITEM.SPAWN_EGG_TIGER],
   ];
   const blockNames = new Map(Object.entries(BLOCK).map(([key, id]) => [id, key]));
@@ -68,7 +69,8 @@
     if (decor.has(def.blockId)) return 'decor';
     const name = blockNames.get(def.blockId);
     if (name?.endsWith('_ORE')) return 'resources';
-    if (/STONE$|PLANK$|FRAME$|PORTAL$|PLATFORM$|^(DOOR|PATH|PILLAR|LADDER|BASALT|INVISIBLE_BLOCK|END_GATE)$/.test(name)) return 'building';
+    if (name?.endsWith('_PORTAL') || name?.endsWith('_FRAME') || id === BLOCK.END_GATE) return 'portals';
+    if (/STONE$|PLANK$|PLATFORM$|^(DOOR|PATH|PILLAR|LADDER|BASALT|INVISIBLE_BLOCK)$/.test(name)) return 'building';
     return 'nature';
   }
 

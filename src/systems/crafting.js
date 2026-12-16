@@ -230,6 +230,9 @@
       compact,
       slot,
       tabs,
+      discard: isCreativeMode(state) && ['craft', 'creative'].includes(state.crafting?.tab || 'craft')
+        ? (mobile ? slotRect(tabs.recipes.x - 42, panel.y + 4, 28) : slotRect(panel.x + 450, panel.y + 14, 44))
+        : null,
       creativeNav: mobile
         ? {
             prev: slotRect(panel.x + 14, panel.y + panel.h - 46, 34, 28),
@@ -280,9 +283,10 @@
       creative: {
         filters: categories.map(([id, label, icon], i) => {
           const step = (panel.w - 28) / categories.length;
+          const row = Math.floor(452 / categories.length);
           const rect = mobile
             ? slotRect(panel.x + 15 + i * step, panel.y + 72, step - 2, 32)
-            : slotRect(panel.x + 32, panel.y + 76 + i * 50, 500, 44);
+            : slotRect(panel.x + 32, panel.y + 76 + i * row, 500, row - 5);
           return { ...rect, id, label, icon };
         }),
         header: mobile ? 74 : 48,
@@ -565,6 +569,12 @@
     return offers.map((_,i) => slotRect(p.x+8,p.y+46+i*step,p.w-16,step-(step<28 ? 2 : 4)));
   }
 
+  function discardTarget(state) {
+    return isSlotEmpty(state.crafting.cursor)
+      ? state.player.hotbar[state.player.selectedSlot]
+      : state.crafting.cursor;
+  }
+
   function handleCraftingPointer(state, input, canvas) {
     const crafting = ensureCraftingState(state);
     const armor = ensureArmorSlots(state.player);
@@ -577,6 +587,23 @@
     const activeFurnace = layout.mobile && (activeChest || trader) ? null : getNearestFurnace(state, 5);
     const showGrid = !(layout.mobile && !layout.side && trader);
     const creative = isCreativeMode(state);
+
+    if (layout.discard && contains(layout.discard, x, y)) {
+      const shift = input.mouse.shiftKey ?? (input.keys?.has('ShiftLeft') || input.keys?.has('ShiftRight'));
+      if (button === 0 && shift) {
+        for (const slot of getStorageSlots(state)) clearSlot(slot);
+        for (const id of ARMOR_SLOT_ORDER) clearSlot(armor[id]);
+        for (const slot of crafting.grid) clearSlot(slot);
+        clearSlot(crafting.cursor);
+        updateCraftingResult(state);
+        Game.combat.clampPlayerHealthToMax(state);
+      } else if (button === 0) {
+        const target = discardTarget(state);
+        if (!isSlotEmpty(target)) clearSlot(target);
+      }
+      input.mouse.justPressed = false;
+      return true;
+    }
 
     if (contains(layout.tabs.craft, x, y)) {
       crafting.tab = 'craft';
@@ -796,6 +823,7 @@
     getActiveTrader,
     getActiveHumanTrader,
     openHumanTrade,
+    discardTarget,
     handleCraftingPointer,
     getArmorSlotRects,
     getCreativePagination,

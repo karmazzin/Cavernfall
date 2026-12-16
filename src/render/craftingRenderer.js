@@ -436,6 +436,26 @@
     }
   }
 
+  function drawDiscard(ctx, canvas, state, rect, mouse) {
+    if (!rect) return false;
+    const { x, y, w, h } = rect;
+    const hover = mouse && mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h;
+    drawSlot(ctx, rect, null, hover);
+    ctx.fillStyle = hover ? '#ff756a' : '#dc9989';
+    const unit = Math.floor(w / 9);
+    for (let i = -2; i <= 2; i++) {
+      for (const sign of [-1, 1]) {
+        ctx.fillRect(x + w / 2 + i * unit - unit / 2, y + h / 2 + sign * i * unit - unit / 2, unit, unit);
+      }
+    }
+    if (hover) {
+      const tip = slotTooltipText(Game.crafting.discardTarget(state));
+      const action = tip ? 'Удалить стопку: ' + tip.title + ' · ' + tip.subtitle : 'Стопка не выбрана';
+      showTooltip(canvas, rect, action, 'Shift + ЛКМ — очистить весь инвентарь, включая броню');
+    }
+    return !!hover;
+  }
+
   function drawCraftingOverlay(ctx, canvas, state, input) {
     if (search && !(state.crafting?.open && state.crafting.tab === 'creative' &&
         state.crafting.category === 'search' && isCreativeMode(state))) search.hidden = true;
@@ -462,7 +482,7 @@
 
     ctx.fillStyle = '#fff';
     ctx.font = `bold ${layout.mobile ? 16 : 24}px Arial`;
-    ctx.fillText(layout.mobile ? 'Инвентарь' : 'Крафт и инвентарь', layout.panel.x + (layout.mobile ? 16 : 32), layout.panel.y + 26);
+    ctx.fillText(layout.mobile ? 'Инвентарь' : 'Крафт и инвентарь', layout.panel.x + (layout.mobile ? 16 : 32), layout.panel.y + 26, layout.mobile && layout.discard ? layout.discard.x - layout.panel.x - 20 : 320);
 
     const activeTab = state.crafting.tab || 'craft';
     for (const [tabId, rect] of Object.entries(layout.tabs)) {
@@ -495,6 +515,9 @@
       }
       return;
     }
+
+    const overDiscard = drawDiscard(ctx, canvas, state, layout.discard, input.mouse);
+    tooltipVisible = overDiscard;
 
     if (creative && activeTab === 'creative') {
       const area = layout.creative.area;
@@ -549,7 +572,7 @@
       ctx.fillText(`Страница ${state.crafting.creativePage + 1} / ${pageCount}`, layout.creativeNav.label.x + layout.creativeNav.label.w / 2, layout.creativeNav.label.y + 15);
       ctx.textAlign = 'left';
 
-      if (state.crafting.cursor && state.crafting.cursor.id != null && state.crafting.cursor.count > 0) {
+      if (!overDiscard && state.crafting.cursor && state.crafting.cursor.id != null && state.crafting.cursor.count > 0) {
         const cursorRect = { x: input.mouse.x - 20, y: input.mouse.y - 20, w: 40, h: 40 };
         drawSlot(ctx, cursorRect, state.crafting.cursor, true);
       }
@@ -612,7 +635,7 @@
     if (activeChest) drawChestPanel(ctx, layout, state, activeChest);
     if (trader) drawTradePanel(ctx, layout, state, trader);
 
-    if (state.crafting.cursor && state.crafting.cursor.id != null && state.crafting.cursor.count > 0) {
+    if (!overDiscard && state.crafting.cursor && state.crafting.cursor.id != null && state.crafting.cursor.count > 0) {
       const cursorRect = { x: input.mouse.x - 20, y: input.mouse.y - 20, w: 40, h: 40 };
       drawSlot(ctx, cursorRect, state.crafting.cursor, true);
     }
