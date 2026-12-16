@@ -32,7 +32,7 @@ body {
   -webkit-overflow-scrolling: touch;
   background:
     linear-gradient(180deg, rgba(28, 16, 10, 0.16) 0%, rgba(14, 12, 10, 0.42) 100%),
-    url("../assets/village-call.png") center center / cover no-repeat;
+    url("../assets/interworld.png") center center / cover no-repeat;
 }
 
 .menu-root.is-hidden {
@@ -765,7 +765,7 @@ body.menu-open .touch-controls {
 
 /* Мороз и праздники */
 .menu-root.frost {
-  background: linear-gradient(#18649a0d,#12387549),url("../assets/village-call.png") center/cover no-repeat;
+  background: linear-gradient(#18649a0d,#12387549),url("../assets/interworld.png") center/cover no-repeat;
   isolation:isolate;
 }
 .frost::before,.frost::after {
@@ -863,7 +863,7 @@ body.touch-mode.inventory-open .touch-close {
 }
 .graphics-choice input {width:20px;height:20px;accent-color:#619f68;cursor:pointer}
 .renewed .menu-root {
-  background:linear-gradient(#1424390a,#05142344),var(--village) center/cover no-repeat;
+  background:linear-gradient(#1424390a,#05142344),url("../assets/interworld.png") center/cover no-repeat;
   image-rendering:pixelated;
 }
 .renewed .menu-root .menu-card,.renewed .frost-panel {
@@ -937,3 +937,67 @@ body.touch-mode.inventory-open .touch-close {
   touch-action: auto;
 }
 #catalogueSearch:focus { outline: 1px solid #ffdc93; }
+
+/* Междумирье. The settlement stays visible in both graphics modes. */
+.menu-root:has(.menu-card) {
+  background-image:linear-gradient(#1b10131a,#1e101630),url("../assets/interworld.png");
+  image-rendering:pixelated;
+}
+.menu-root.frost:has(.menu-card)::before,
+.menu-root.frost:has(.menu-card)::after,
+.menu-root .menu-hero .menu-subtitle::before,
+.menu-root .menu-hero .menu-subtitle::after,
+.menu-root .menu-hero .menu-btn::before {content:none}
+.menu-root .menu-card.menu-hero {
+  box-sizing:border-box;width:min(482px,100%);padding:clamp(14px,2.4vh,28px) clamp(16px,3vw,34px);
+}
+:root body .menu-root .menu-card,:root body dialog.frost-panel,:root body .assistant-root .assistant-panel {
+  box-sizing:border-box;font-family:system-ui;accent-color:#ed8e44;
+  color:#fff1dc;border:2px solid #bc7850;
+  background:linear-gradient(165deg,#36282afa,#211d26f7 50%,#251c22fa);
+  box-shadow:0 0 0 4px #18141c, inset 0 0 0 3px #553631,0 8px #110f16b0;
+  backdrop-filter:none;
+}
+.menu-root .menu-hero .menu-logo {
+  font-size:clamp(30px,min(9vw,7.3vh),68px);line-height:1;
+  text-shadow:0 2px #ffc071,0 5px #a84624,0 8px #401d23;
+}
+.menu-root .menu-hero .menu-logo span {background-image:linear-gradient(#fff4d2 40%,#ffc26c)}
+.menu-root .menu-hero .menu-subtitle {
+  margin:16px auto 0;color:#ffbb69;font:bold clamp(15px,2.45vh,21px) system-ui;
+  letter-spacing:.065em;text-transform:none;
+}
+.menu-root .menu-hero .menu-version {color:#ebcdb1}
+.menu-root .menu-hero .menu-actions {gap:clamp(7px,1.15vh,13px);margin-top:clamp(11px,2vh,22px)}
+:root body .menu-root .menu-card :is(.menu-btn,.menu-mode-btn):not(.menu-btn-danger),
+:root body dialog.frost-panel button,:root body .assistant-root .assistant-panel button {
+  box-sizing:border-box;
+  min-height:clamp(36px,5.4vh,49px);padding:7px 8px;
+  font:bold clamp(13px,1.9vh,17px) system-ui;color:#fff2df;text-shadow:0 2px #1c1319;
+  background:linear-gradient(#504045,#392f36);border:2px solid #95674e;
+  box-shadow:inset 0 2px #ffffff18,inset 0 -3px #271e25,0 2px #130e15;
+  transition:filter .12s;
+}
+:root body .menu-root .menu-card :is(.menu-btn.menu-btn-primary,.menu-mode-btn.is-active),
+:root body dialog.frost-panel button.go {
+  background:linear-gradient(#ffc166,#f38c36);border-color:#ffdc8a;
+  color:#361916;text-shadow:none;box-shadow:inset 0 2px #ffe2a2,inset 0 -4px #b44923,0 2px #180f13;
+}
+:root body .menu-root .menu-card :is(.menu-btn,.menu-mode-btn):is(:hover,:focus-visible) {
+  border-color:#ffd486;filter:brightness(1.15);outline-color:#ffb456;
+}
+.menu-root .menu-hero .graphics-choice {color:#f3dcc3}
+.menu-root .menu-hero .graphics-choice input {accent-color:#ed8e44}
+
+:root body .menu-root .menu-card :is(input:not([type=checkbox]),textarea,select),
+:root body dialog.frost-panel :is(input:not([type=checkbox],[type=range]),textarea,select),
+:root body .assistant-root .assistant-panel input {
+  box-sizing:border-box;min-width:0;background:#19151c;color:#fff1dc;
+  border:1px solid #95674e;outline-color:#ffc166;
+}
+.menu-root .menu-card input::placeholder {color:#bfaeac}
+.menu-root .menu-card .menu-field>span:has(input[type=checkbox]) {display:flex;align-items:center;gap:9px}
+.menu-root .menu-card .menu-field input[type=checkbox] {width:18px;height:18px;min-height:0;margin:0;padding:0}
+:root body dialog.frost-panel input {accent-color:#ed8e44}
+:root body dialog.frost-panel small {color:#ebcdb1}
+:root body dialog.frost-panel fieldset {border-color:#95674e}

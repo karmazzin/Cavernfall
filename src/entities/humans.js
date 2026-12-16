@@ -273,6 +273,13 @@
     ensureSettlements(state);
     let best = null;
     let bestDist = maxDistance;
+    const locals=state.undergroundWorldMeta?.residents ||
+      (state.fireWorldMeta?.defeated && state.friendlyFireKing?.freed ? state.fireGuards : []);
+    for(const human of locals){
+      if(!human.profession||human.anger||!Game.layers.same(state.player,human)||(humanId&&human.id!==humanId))continue;
+      const distance=Math.hypot(state.player.x-human.x,state.player.y-human.y);
+      if(distance<=bestDist){bestDist=distance;best={kind:'human',human};}
+    }
     for (const human of state.humans) {
       if (human.role !== HUMAN_ROLE.VILLAGER || !Game.layers.same(state.player,human) ||
           (humanId && human.id!==humanId)) continue;

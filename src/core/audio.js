@@ -246,7 +246,21 @@
     }
   }
 
+  function realmSound(kind) {
+    withContext(ctx=>{
+      if(kind==='chains'||kind==='crown'||kind==='heal'){
+        const notes=kind==='chains'?[89,940,1470]:kind==='heal'?[330,494,660]:[262,392,523];
+        for(const from of notes)playOscillator(ctx,{from,to:from*1.01,duration:1.55,peak:.028});
+      }else if(kind==='end'||kind==='underground'){
+        playOscillator(ctx,{from:kind==='end'?164:98,to:71,type:'triangle',duration:1.3,peak:.014});
+      }
+      playNoise(ctx,{frequency:{air:1270,water:380,fire:134,chains:2300}[kind]||490,
+        duration:1.2,peak:kind==='chains'?.06:.011,filterType:'bandpass'});
+    });
+  }
+
   Game.audio = {
+    realmSound,
     updateHorrorAmbience,
     stopHorrorAmbience,
     playHorrorThunder,

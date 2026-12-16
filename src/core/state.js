@@ -118,6 +118,7 @@
   function createGameState(worldMeta = null) {
     return {
       worldMeta: {
+        interworld: !!worldMeta?.interworld,
         id: worldMeta && worldMeta.id ? worldMeta.id : null,
         name: worldMeta && worldMeta.name ? worldMeta.name : 'Новый мир',
         seed: worldMeta && worldMeta.seed ? worldMeta.seed : '',

@@ -58,6 +58,18 @@
     for (let x = 0; x < WORLD_W; x++) {
       const surface = state.surfaceAt[x];
       const biome = state.biomeAt[x];
+      if (state.worldMeta.interworld) {
+        const dim = state.activeDimension;
+        const garden = state.waterWorldMeta?.goldenGarden || state.undergroundWorldMeta?.garden;
+        if (dim === 'end' || (garden && x >= garden.x0 && x <= garden.x1)) {
+          columns.push([WORLD_H,0,WORLD_H,WORLD_H,0,0,0,0]);
+          continue;
+        }
+        if (dim === 'water') {
+          columns.push([WORLD_H,0,0,WORLD_H,B.SAND,B.SAND,B.SAND,B.SAND]);
+          continue;
+        }
+      }
       if (state.activeDimension === 'air' || state.activeDimension === 'water') {
         columns.push([WORLD_H, 0, WORLD_H, WORLD_H, B.AIR, B.AIR, B.AIR, B.AIR]);
         continue;

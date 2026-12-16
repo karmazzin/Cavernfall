@@ -78,6 +78,10 @@
       setBlock(state, tx, dungeon.cageY0, BLOCK.AIR);
       setBlock(state, tx, dungeon.cageY1, BLOCK.AIR);
     }
+    if(state.worldMeta.interworld){
+      state.quake={timer:.8,strength:3};
+      Game.audio.realmSound('chains');
+    }
     state.friendlyFireKing.freed = true;
     state.friendlyFireKing.state = 'awakening';
     state.friendlyFireKing.stateTimer = 1.1;
@@ -578,7 +582,8 @@
   }
 
   function humanAtPointer(state, { worldX, worldY }) {
-    return state.humans.find(h => worldX >= h.x && worldX <= h.x + h.w &&
+    const merchants=state.undergroundWorldMeta?.residents||[];
+    return (merchants.length?merchants:state.humans).find(h => worldX >= h.x && worldX <= h.x + h.w &&
       worldY >= h.y && worldY <= h.y + h.h && Game.layers.same(state.player, h));
   }
 
@@ -596,6 +601,11 @@
     const pointer = resolvePointerTarget(state, input, camera);
     const human = humanAtPointer(state, pointer);
     if (human) return canTradeWithHuman(state, human) ? [['ПКМ', 'Торговать']] : [];
+    const merchant=state.fireWorldMeta?.defeated&&getNearestHumanTrader(state,86);
+    if(merchant?.human?.profession&&['basalt','cinder'].includes(merchant.human.profession)){
+      const g=merchant.human;
+      if(Math.abs(g.x-pointer.worldX)<17&&Math.abs(g.y-pointer.worldY)<25)return [['ПКМ','Торговать']];
+    }
     if (id === ITEM.SNOWBALL) return [['ЛКМ', 'Бросить снежок']];
     if (Game.shows?.parse(id)) return [['ЛКМ', 'Запустить салют']];
     const { tx, ty, wx, wy } = pointer;
@@ -717,6 +727,16 @@
 
     if (state._berryHarvestLatch && !input.mouse.justPressed) {state.breaking=null;return;}
     state._berryHarvestLatch=false;
+    if(input.mouse.justPressed&&(rightClick||state.ui.controlMode==='touch')){
+      const over=n=>n&&pointer.worldX>=n.x&&pointer.worldX<=n.x+n.w&&pointer.worldY>=n.y&&pointer.worldY<=n.y+n.h;
+      const guard=state.fireGuards.find(over);
+      if(guard?.id&&getNearestHumanTrader(state,86,guard.id)){
+        Game.crafting.openHumanTrade(state,guard.id);input.mouse.justPressed=false;state.breaking=null;return;
+      }
+      if(state.friendlyFireKing?.state==='returned'&&over(state.friendlyFireKing)&&dist<100){
+        state.ui.noticeText='Король: Мой дом открыт для тебя, друг.';state.ui.noticeTimer=4;input.mouse.justPressed=false;return;
+      }
+    }
     const human = humanAtPointer(state, pointer);
     if (human) {
       if (input.mouse.justPressed && (rightClick || state.ui.controlMode === 'touch') &&
@@ -837,6 +857,8 @@
           return;
         }
         if (!guard.clickCd || guard.clickCd <= 0) {
+          if(state.fireWorldMeta?.defeated)for(const g of state.fireGuards)
+            if(Math.hypot(g.x-guard.x,g.y-guard.y)<150)g.anger=15;
           guard.hp -= getAttackDamage(selectedToolId(state));
           guard.clickCd = 0.25;
           audio.playHit();

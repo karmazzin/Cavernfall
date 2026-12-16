@@ -13,7 +13,13 @@
     { id: 'd_crystal', label: '1 глубинный кристалл', costId: ITEM.COIN, cost: 6, rewardId: ITEM.DEEP_CRYSTAL, rewardCount: 1 },
   ];
 
+  const materials=(prefix,rows)=>rows.map(([rewardId,label,rewardCount,cost],i)=>({
+    id:prefix+i,label,costId:ITEM.COIN,cost,rewardId,rewardCount
+  }));
   const HUMAN_OFFERS = {
+    deep: DWARF_TRADE_OFFERS,
+    basalt: materials('basalt',[[BLOCK.BASALT,'8 базальта',8,2],[BLOCK.BLACKSTONE,'6 чёрного камня',6,2],[BLOCK.RED_EARTH,'8 красной земли',8,1],[BLOCK.ASH_STONE,'6 пепельного камня',6,2]]),
+    cinder: materials('cinder',[[BLOCK.ASH,'8 пепла',8,1],[BLOCK.EMBER_FLOWER,'2 огненных цветка',2,3],[BLOCK.EMBER_SHRUB,'2 огненных куста',2,2],[ITEM.FIRE_CRYSTAL,'Огненный кристалл',1,12]]),
     smith: [
       { id: 'h_iron', label: '1 железный слиток', costId: ITEM.COIN, cost: 3, rewardId: ITEM.IRON_INGOT, rewardCount: 1 },
       { id: 'h_pick', label: 'Железная кирка', costId: ITEM.COIN, cost: 9, rewardId: ITEM.IRON_PICKAXE, rewardCount: 1 },
@@ -53,6 +59,7 @@
   };
 
   const HUMAN_PROFESSION_LABELS = {
+    deep: 'Подземник', basalt: 'Огненный страж', cinder: 'Огненный страж',
     smith: 'Кузнец',
     farmer: 'Фермер',
     shepherd: 'Пастух',

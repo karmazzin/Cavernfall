@@ -10,12 +10,53 @@
     return current + Math.sign(delta) * Math.min(Math.abs(delta), speed * dt);
   }
 
+  function returnHome(s,k,d,m,dt){
+    if(!k.freed||k.state==='returned')return;
+    if(k.state==='awakening'){
+      k.stateTimer-=dt;
+      if(k.stateTimer>0)return;
+      if(!d.giftGiven&&!addToInventory(s,BLOCK.FRIENDSHIP_AMULET,1)){
+        s.ui.noticeText='Освободи место для Амулета дружбы.';s.ui.noticeTimer=2;return;
+      }
+      d.giftGiven=true;
+      s.ui.noticeText='Спасибо за свободу! Прими Амулет дружбы. Я возвращаюсь на трон.';
+      s.ui.noticeTimer=6;
+      k.state='walk_to_shaft';
+    }
+    const shaft=d.access.shaftX*TILE, top=m.castle.floorY*TILE-k.h;
+    const goal=m.castle.throneX*TILE-k.w/2;
+    k.stepUpHeight=TILE;
+    k.vx=0;
+    k.vy=(k.vy||0)+Game.constants.GRAVITY*dt;
+    if(k.state==='climbing'){
+      const ladder=Game.world.getBlock(s,d.access.shaftX,Math.floor((k.y+k.h-1)/TILE),1);
+      if(ladder===BLOCK.LADDER)k.vy=-Math.min(70,(k.y-top)/dt);
+      if(k.y<=top+.05)k.state='return_to_castle';
+    }
+    if(k.state!=='climbing'){
+      const returning=k.state==='return_to_castle';
+      const dx=(returning?goal:shaft)-k.x;
+      k.dir=Math.sign(dx);
+      k.vx=k.dir*Math.min(82,Math.abs(dx)/dt);
+      if(Math.abs(dx)<.1){
+        if(!returning)k.state='climbing';
+        else if(k.onGround){
+          k.state='returned';Game.audio.realmSound('crown');
+          s.ui.noticeText='Добрый огненный король вернулся на трон.';s.ui.noticeTimer=5;
+        }
+      }
+      if(returning&&k.x<shaft+3*TILE&&k.y<=top+1)k.vy=0;
+    }
+    Game.physics.moveEntity(s,k,dt);
+  }
+
   function updateFriendlyFireKing(state, dt) {
     if (state.activeDimension !== 'fire' || !state.friendlyFireKing) return;
     const king = state.friendlyFireKing;
     const dungeon = state.fireDungeon;
     const fireMeta = state.fireWorldMeta;
     if (!dungeon) return;
+    if(state.worldMeta.interworld&&fireMeta)return returnHome(state,king,dungeon,fireMeta,dt);
 
     if (king.state === 'awakening') {
       king.stateTimer = Math.max(0, (king.stateTimer || 0) - dt);

@@ -317,7 +317,7 @@
   function createWorldMeta(data) {
     const now = Date.now();
     return {
-      id: generateWorldId(),
+      id: generateWorldId(), interworld: true,
       name: data.name || 'Новый мир',
       seed: data.seed || '',
       mode: data.mode || 'survival',
@@ -682,8 +682,7 @@
       if (!raw) return;
       const data = JSON.parse(raw);
       const meta = createWorldMeta({ name: 'Старый мир', seed: '', mode: 'survival', preview: null });
-      if (!data.worldMeta) data.worldMeta = meta;
-      data.worldMeta = { ...meta, ...(data.worldMeta || {}), id: meta.id };
+      data.worldMeta = { ...meta, ...(data.worldMeta || {}), interworld: false, id: meta.id };
       localStorage.setItem(worldStorageKey(meta.id), JSON.stringify(data));
       upsertIndexMeta(data.worldMeta);
       localStorage.removeItem(LEGACY_SAVE_KEY);

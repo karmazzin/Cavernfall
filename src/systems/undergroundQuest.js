@@ -516,6 +516,16 @@
 
   function updateUndergroundQuest(state, dt) {
     const meta = state.activeDimension === 'underground' ? ensureUndergroundMeta(state) : null;
+    for(const npc of meta?.residents||[]){
+      npc.sleeping=Game.dayCycle.phaseInfo(state).phase==='night';
+      const near=Math.abs(state.player.x-npc.x)<80;
+      npc.phase=(npc.phase||0)+dt;
+      const goal=(npc.home+(npc.sleeping?-4:3*Math.sin(npc.phase*.4+npc.outfit)))*TILE;
+      if(!near||npc.sleeping){
+        npc.dir=Math.sign(goal-npc.x);
+        npc.x+=npc.dir*Math.min(18*dt,Math.abs(goal-npc.x));
+      }else npc.dir=Math.sign(state.player.x-npc.x);
+    }
     if (meta && meta.kingIntroDelay > 0) {
       meta.kingIntroDelay = Math.max(0, meta.kingIntroDelay - dt);
       if (meta.kingIntroDelay <= 0) meta.kingIntroPending = false;

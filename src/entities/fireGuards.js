@@ -18,7 +18,7 @@
   }
 
   function updateFireGuards(state, dt) {
-    const ignorePlayer = !!(state.worldMeta && (state.worldMeta.mode === 'creative' || state.worldMeta.mode === 'spectator' || state.worldMeta.mode === 'hardcore_spectator')) || !!(isPlayerUndetectable && isPlayerUndetectable(state));
+    const hidden = !!(state.worldMeta && (state.worldMeta.mode === 'creative' || state.worldMeta.mode === 'spectator' || state.worldMeta.mode === 'hardcore_spectator')) || !!(isPlayerUndetectable && isPlayerUndetectable(state));
     for (let i = state.fireGuards.length - 1; i >= 0; i -= 1) {
       const guard = state.fireGuards[i];
       if (guard.hp <= 0) { state.fireGuards.splice(i, 1); continue; }
@@ -31,7 +31,13 @@
 
       const playerDist = Math.hypot((state.player.x + state.player.w / 2) - (guard.x + guard.w / 2), (state.player.y + state.player.h / 2) - (guard.y + guard.h / 2));
       let targetDir = 0;
-      const destroyer = guard.role === 'destroyer';
+      const peace = state.fireWorldMeta?.defeated;
+      guard.anger=Math.max(0,(guard.anger||0)-dt);
+      const neutral=peace&&!guard.anger;
+      const ignorePlayer=hidden||neutral;
+      const king=state.friendlyFireKing;
+      guard.bowing=neutral&&king?.state==='return_to_castle'&&Math.abs(guard.x-king.x)<65;
+      const destroyer = !peace && guard.role === 'destroyer';
       if (!ignorePlayer && !destroyer && playerDist < 180) targetDir = state.player.x < guard.x ? -1 : 1;
       else {
         if (guard.patrolTimer <= 0) {
@@ -42,7 +48,13 @@
       }
 
       const speed = destroyer ? 24 : playerDist < 180 ? 58 : 34;
-      guard.vx = targetDir * speed;
+      if(guard.home && (neutral || playerDist>=180)){
+        const delta=guard.home*TILE-guard.x;
+        const night=Game.dayCycle.phaseInfo(state).phase==='night';
+        if(Math.abs(delta)> (night?2:120))targetDir=Math.sign(delta);
+        else if(night)targetDir=0;
+      }
+      guard.vx = guard.bowing?0:targetDir * speed;
       if (guard.vx !== 0) guard.dir = guard.vx < 0 ? -1 : 1;
 
       const frontX = guard.vx >= 0 ? guard.x + guard.w + 1 : guard.x - 1;

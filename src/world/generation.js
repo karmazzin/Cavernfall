@@ -1524,6 +1524,7 @@
     const centerX = Math.floor(rand(WORLD_W * 0.62, WORLD_W - 28));
     const baseY = 10;
     stampAirEntrance(state, centerX, baseY);
+    if(state.worldMeta.interworld) Game.interworld.shrine(state,centerX,baseY,"sky");
     state.airCaves.entrance = {
       centerX,
       baseY,
@@ -2300,6 +2301,7 @@
       for (let dy = -2; dy <= -1; dy += 1) set(dx, dy, BLOCK.WATER);
     }
 
+    if(state.worldMeta.interworld) Game.interworld.shrine(state,centerX,baseY,"well");
     state.waterWell = {
       centerX,
       baseY,
@@ -4256,8 +4258,13 @@
     state.fluidTick = 0;
 
     const lavaLakeStart = Math.floor(WORLD_H * 0.56);
-    const ashRange = { x0: 92, x1: 152 };
-    const gardenRange = { x0: 518, x1: 586 };
+    const modern = state.worldMeta.interworld;
+    const origin = Math.floor(WORLD_W / 2);
+    const ashX = modern ? origin - Math.floor(rand(240,275)) : 92;
+    const gardenX = modern ? origin + Math.floor(rand(141,168)) : 518;
+    const ashRange = { x0: ashX, x1: ashX + (modern ? Math.floor(rand(62,78)) : 60) };
+    const gardenRange = { x0: gardenX, x1: gardenX + (modern ? Math.floor(rand(61,74)) : 68) };
+    const offset = modern ? rand(0,500) : 0;
     const lavaSegments = [];
     let x = 20;
     while (x < WORLD_W - 24) {
@@ -4275,8 +4282,8 @@
     const ceil = Array(WORLD_W).fill(8);
     const floor = Array(WORLD_W).fill(lavaLakeStart - 24);
     for (let tx = 0; tx < WORLD_W; tx += 1) {
-      const ceiling = Math.round(8 + Math.sin(tx / 21) * 1.8 + Math.sin(tx / 9) * 1.1);
-      let floorY = Math.round(40 + Math.sin(tx / 31) * 4 + Math.sin(tx / 14) * 2.3);
+      const ceiling = Math.round(8 + Math.sin((tx+offset) / 21) * 1.8 + Math.sin(tx / 9) * 1.1);
+      let floorY = Math.round(40 + Math.sin((tx+offset) / 31) * 4 + Math.sin(tx / 14) * 2.3);
       if (state.biomeAt[tx] === 'lava_lake') floorY += 3;
       ceil[tx] = clamp(ceiling, 6, 13);
       floor[tx] = clamp(floorY, 32, lavaLakeStart - 6);
@@ -4312,11 +4319,12 @@
       }
     }
 
+    if (modern) Game.interworld.landscape(state, floor, ceil, ashRange, gardenRange);
     decorateAshFields(state, ashRange.x0, ashRange.x1, floor);
     decorateBlazingGardens(state, gardenRange.x0, gardenRange.x1, floor);
 
     const portalX = Math.floor(WORLD_W / 2);
-    const portalY = Math.floor((ceil[portalX] + floor[portalX]) / 2);
+    const portalY = modern ? 32 : Math.floor((ceil[portalX] + floor[portalX]) / 2);
     carveFireArrivalChamber(state, portalX, portalY);
     for (let tx = portalX - 18; tx <= portalX + 18; tx += 1) {
       if (tx < 2 || tx >= WORLD_W - 2) continue;
@@ -4326,16 +4334,16 @@
       if (getBlock(state, tx, portalY + 5) === BLOCK.AIR) setBlock(state, tx, portalY + 5, BLOCK.BASALT);
     }
 
-    const castleCenterX = WORLD_W - 72;
-    const roadY = Math.min(lavaLakeStart - 10, Math.max(portalY + 9, floor[Math.min(WORLD_W - 1, castleCenterX)] - 2));
+    const castleCenterX = modern ? portalX + Math.floor(rand(288,350)) : WORLD_W - 72;
+    const roadY = modern ? 35 : Math.min(lavaLakeStart - 10, Math.max(portalY + 9, floor[Math.min(WORLD_W - 1, castleCenterX)] - 2));
     carveFireCastleRoad(state, portalX + 12, castleCenterX - 23, roadY);
     const castle = buildFireKingCastle(state, castleCenterX, roadY);
     const dungeonCenterX = Math.max(52, portalX - 132);
-    const dungeonBaseY = Math.min(lavaLakeStart - 10, Math.max(roadY + 18, floor[dungeonCenterX] + 10));
+    const dungeonBaseY = modern ? 65 : Math.min(lavaLakeStart - 10, Math.max(roadY + 18, floor[dungeonCenterX] + 10));
     const fireDungeon = buildFireDungeon(state, dungeonCenterX, dungeonBaseY);
     const dungeonAccess = carveFireDungeonAccess(state, fireDungeon, roadY);
-    const burnedTower = buildBurnedTower(state, 124, floor[124]);
-    const ashCache = buildAshCache(state, 146, floor[146]);
+    const burnedTower = buildBurnedTower(state, ashX+32, floor[ashX+32]);
+    const ashCache = buildAshCache(state, ashX+54, floor[ashX+54]);
 
     for (const spot of castle.guardSpots) {
       spawnFireGuard(state, spot.tx, spot.ty, spot.tx < castleCenterX ? 1 : -1);
@@ -4416,6 +4424,7 @@
     temp._newLayerWorld = true;
     temp.activeDimension = 'fire';
     withSeed(`${seed || ''}:fire`, () => generateFireDimension(temp));
+    if (temp.worldMeta.interworld) Game.interworld.finish(temp);
     Game.layers.initialize(temp);
     return captureDimensionState(temp);
   }
@@ -4803,6 +4812,7 @@
       setBlock(state, x1, ty, BLOCK.WATER);
       setBlock(state, x1 - 1, ty, BLOCK.WATER);
     }
+    if(state.worldMeta.interworld) Game.interworld.shrine(state,centerX,floorY,"main");
   }
 
   function generateWaterDimension(state) {
@@ -4867,9 +4877,11 @@
     const portalX = Math.floor(WORLD_W / 2);
     const portalY = 18;
     const arrivalDome = buildWaterArrivalDome(state, portalX, portalY);
-    const goldenGarden = buildGoldenGarden(state, 56, floorStart);
-    const castle = buildWaterCastle(state, WORLD_W - 74, floorStart - 1);
-    const mainWellCenterX = Math.round((goldenGarden.centerX + castle.centerX) / 2);
+    const goldenGarden = buildGoldenGarden(state, state.worldMeta.interworld ? portalX-55 : 56, floorStart);
+    const castle = buildWaterCastle(state, state.worldMeta.interworld ? portalX+Math.floor(rand(256,295)) : WORLD_W - 74, floorStart - 1);
+    // Keep the entire 19-block well west of the two palace houses.
+    const mainWellCenterX = state.worldMeta.interworld ? castle.x0 - 64
+      : Math.round((goldenGarden.centerX + castle.centerX) / 2);
     const mainWell = {
       centerX: mainWellCenterX,
       baseY: floorStart - 1,
@@ -5021,6 +5033,7 @@
     temp._newLayerWorld = true;
     temp.activeDimension = 'water';
     withSeed(`${seed || ''}:water`, () => generateWaterDimension(temp));
+    if (temp.worldMeta.interworld) Game.interworld.finish(temp);
     Game.layers.initialize(temp);
     return captureDimensionState(temp);
   }
@@ -5288,16 +5301,16 @@
     state.fluidTick = 0;
 
     const baseY = 48;
-    const lakeX0 = Math.floor(WORLD_W * 0.03);
+    const lakeX0 = state.worldMeta.interworld ? 328 : Math.floor(WORLD_W * 0.03);
     const lakeX1 = Math.floor(WORLD_W * 0.11);
-    const lavaX0 = Math.floor(WORLD_W * 0.23);
-    const lavaX1 = Math.floor(WORLD_W * 0.31);
-    const crystalX0 = Math.floor(WORLD_W * 0.34);
-    const crystalX1 = Math.floor(WORLD_W * 0.5);
-    const rootsX0 = Math.floor(WORLD_W * 0.54);
-    const rootsX1 = Math.floor(WORLD_W * 0.61);
-    const gardenX0 = Math.floor(WORLD_W * 0.62);
-    const gardenX1 = Math.floor(WORLD_W * 0.82);
+    const lavaX0 = state.worldMeta.interworld ? 665 : Math.floor(WORLD_W * 0.23);
+    const lavaX1 = state.worldMeta.interworld ? 704 : Math.floor(WORLD_W * 0.31);
+    const crystalX0 = state.worldMeta.interworld ? 446 : Math.floor(WORLD_W * 0.34);
+    const crystalX1 = state.worldMeta.interworld ? 530 : Math.floor(WORLD_W * 0.5);
+    const rootsX0 = state.worldMeta.interworld ? 746 : Math.floor(WORLD_W * 0.54);
+    const rootsX1 = state.worldMeta.interworld ? 808 : Math.floor(WORLD_W * 0.61);
+    const gardenX0 = state.worldMeta.interworld ? 812 : Math.floor(WORLD_W * 0.62);
+    const gardenX1 = state.worldMeta.interworld ? 1012 : Math.floor(WORLD_W * 0.82);
     const mushroomX0 = Math.floor(WORLD_W * 0.84);
     const mushroomX1 = Math.floor(WORLD_W * 0.97);
     let gardenGroundY = baseY;
@@ -5894,6 +5907,7 @@
     temp._newLayerWorld = true;
     temp.activeDimension = 'air';
     withSeed(`${seed || ''}:air`, () => generateAirDimension(temp));
+    if (temp.worldMeta.interworld) Game.interworld.finish(temp);
     Game.layers.initialize(temp);
     return captureDimensionState(temp);
   }
@@ -5903,6 +5917,7 @@
     temp._newLayerWorld = true;
     temp.activeDimension = 'underground';
     withSeed(`${seed || ''}:underground`, () => generateUndergroundDimension(temp));
+    if (temp.worldMeta.interworld) Game.interworld.finish(temp);
     Game.layers.initialize(temp);
     return captureDimensionState(temp);
   }
@@ -6122,7 +6137,9 @@
   function generateEndDimensionBundle(worldMeta, seed) {
     const temp = createGameState(worldMeta);
     temp._newLayerWorld = true;
+    if (temp.worldMeta.interworld) temp.activeDimension = 'end';
     withSeed(`${seed || ''}:end`, () => generateEndDimension(temp));
+    if (temp.worldMeta.interworld) Game.interworld.finish(temp);
     Game.layers.initialize(temp);
     return captureDimensionState(temp);
   }
@@ -6194,6 +6211,20 @@
       if (Game.christmas?.isWorld(state)) { Game.christmasWorld.generate(state); return; }
       if (Game.horror?.isWorld(state)) { Game.horrorWorld.generate(state); return; }
       generateWorld(state);
+      if (state.worldMeta.interworld && ['normal','seasons'].includes(state.worldMeta.worldType)) {
+        // Reserve fallback ground before fields and structures are finished.
+        const reserve = start => {
+          for (let x=start;x<WORLD_W-24;x+=23) {
+            if (state.surfaceAt[x]<13 || state.surfaceAt[x]>WORLD_H-14) continue;
+            if (state.humanSettlements.villages.some(v=>x>=v.bounds.x0-16&&x<=v.bounds.x1+16)) continue;
+            if ([state.firePyramid,state.waterWell].some(v=>v&&Math.abs(v.centerX-x)<36)) continue;
+            return x;
+          }
+          return start;
+        };
+        if(!state.firePyramid) stampFirePyramid(state,reserve(95));
+        if(!state.waterWell) stampWaterWell(state,reserve(275));
+      }
       Game.farming.generateFields(state);
       if (state.worldMeta.worldType === 'single_biome' && state.worldMeta.singleBiome === 'field') Game.farming.generateFieldBiome(state);
       Game.farming.refreshFieldGround(state);

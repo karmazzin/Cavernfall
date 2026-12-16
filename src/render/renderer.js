@@ -731,7 +731,7 @@
   // Keep static masonry in bounded 16x16 chunks. Compare actual cells so
   // mining, layer changes and world loads are visible on the very next frame.
   const masonry = new Set([BLOCK.STONE, BLOCK.DEEPSTONE, BLOCK.BLACKSTONE, BLOCK.DIRT,
-    BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.SAND, BLOCK.PATH, BLOCK.BEDROCK]);
+    BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.SAND, BLOCK.PATH, BLOCK.BEDROCK, BLOCK.BASALT, BLOCK.ASH_STONE, BLOCK.RED_EARTH]);
   const masonryChunks = new Map();
   function drawMasonry(ctx,state,camera,startX,startY,endX,endY) {
     const size = 16;
@@ -808,16 +808,23 @@
     gradient.addColorStop(1, skyBottom);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    if (!inFireDimension) drawNightStars(ctx, canvas, phase, weather, time);
+    if(state.activeDimension==='end'&&state.worldMeta.interworld){
+      ctx.fillStyle=state.endWorldMeta.bossDefeated?'#183453':'#100f2b';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      for(let i=0;i<280;i++){
+        ctx.fillStyle=i%4?'#a698d6':'#fff7cd';
+        ctx.fillRect((i*179.34)%canvas.width,(i*i*31+canvas.height-renderCamera.y*.08)%canvas.height,2,2);
+      }
+    }else if (!inFireDimension) drawNightStars(ctx, canvas, phase, weather, time);
 
-    if (Game.graphics?.enabled && !inFireDimension && !location.inCave) Game.graphics.sky(ctx,canvas,renderCamera,phase.phase,time);
+    if (Game.graphics?.enabled && !inFireDimension && !location.inCave && state.activeDimension!=='end') Game.graphics.sky(ctx,canvas,renderCamera,phase.phase,time);
     const tint = weatherTint(weather.type, weather.intensity);
     if (tint) {
       ctx.fillStyle = tint;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    if (!inFireDimension) {
+    if (!inFireDimension && state.activeDimension!=='end') {
       const skyProgress = (state.cycleTime % CYCLE) / CYCLE;
       const celestialX = canvas.width * skyProgress;
       const celestialY = 80 + Math.sin(skyProgress * Math.PI) * -140;
@@ -840,21 +847,37 @@
 
     Game.backgroundRenderer.draw(ctx, state.backdrop, renderCamera, startX, startY, endX, endY);
 
-    const cachedTerrain = state.worldMeta.worldType === 'infinite_village' && state.activeDimension === 'overworld';
+    const cachedTerrain = (state.worldMeta.worldType === 'infinite_village' && state.activeDimension === 'overworld') || (Game.graphics?.enabled && !Game.christmas?.isWorld(state) && !Game.horror?.isWorld(state));
     if (cachedTerrain) drawMasonry(ctx,state,renderCamera,startX,startY,endX,endY);
     const details = Game.graphics?.enabled;
     const christmasTerrain = Game.christmas?.isWorld(state);
     const mountedLights = [];
+    const hiddenDungeon=inFireDimension&&state.fireDungeon&&!hasFireDungeonKey(state);
+    const art=state.worldMeta.interworld&&Game.interworldArt;
     for (let y = startY; y <= endY; y += 1) {
       for (let x = startX; x <= endX; x += 1) {
-        const id = getVisibleBlockId(state, x, y, state.world[y][x]);
+        const raw=state.world[y][x];
+        const id = hiddenDungeon || state.activeDimension==='overworld' ? getVisibleBlockId(state,x,y,raw) : raw;
         if (id === BLOCK.AIR) continue;
         const sx = x * TILE - renderCamera.x;
         const sy = y * TILE - renderCamera.y;
         const secondLayer = Game.layers.at(state, x, y) === 2;
         if (secondLayer && state.wallTorches?.[`${x},${y}`]) mountedLights.push({sx, sy, x, y});
-        if (cachedTerrain && masonry.has(id) && Game.layers.at(state,x,y)===1) continue;
+        if (cachedTerrain && raw===id && masonry.has(id) && Game.layers.at(state,x,y)===1) continue;
         const flow = (id === BLOCK.WATER || id === BLOCK.LAVA) && state.fluidFlows?.[`${x},${y}`];
+        if (!flow && !secondLayer && (id===BLOCK.WATER||id===BLOCK.LAVA) && id===raw && !hiddenDungeon) {
+          // Reuse a four-column texture cycle. Leave flowing cells to drawFlow.
+          let n=1;
+          while(n<32&&x+n<=endX&&state.world[y][x+n]===id&&
+            !state.fluidFlows?.[`${x+n},${y}`]&&Game.layers.at(state,x+n,y)===1)n++;
+          const frame=details&&!Game.graphics.reduced?Math.floor(time*5)%8:0;
+          const strip=Game.graphics.sprite('liquid:'+id+':'+details+':'+frame,36*TILE,TILE,c=>{
+            for(let i=0;i<36;i++)drawBlock(c,id,i*TILE,0,frame/5,0,i%4);
+          },false);
+          ctx.drawImage(strip,(x%4)*TILE,0,n*TILE,TILE,sx,sy,n*TILE,TILE);
+          x+=n-1;
+          continue;
+        }
         if (!flow && christmasTerrain && Game.christmasRenderer.drawTerrainBlock(ctx, id, sx, sy, secondLayer)) continue;
         if (!flow && secondLayer && drawSecondLayerBlock(ctx, id, sx, sy)) continue;
         ctx.save();
@@ -937,11 +960,19 @@
     const visible = npc => npc.x >= renderCamera.x-48 && npc.x <= renderCamera.x+view.width+48 &&
       npc.y >= renderCamera.y-48 && npc.y <= renderCamera.y+view.height+144;
     for (const animal of state.animals) if (visible(animal)) drawSheep(ctx, animal, renderCamera, time);
-    for (const zombie of state.zombies) drawZombie(ctx, zombie, renderCamera, time);
-    for (const spider of state.spiders) drawSpider(ctx, spider, renderCamera, time);
-    for (const guard of state.fireGuards || []) drawFireGuard(ctx, guard, renderCamera, time);
-    for (const waterfolk of state.waterfolk || []) drawWaterfolk(ctx, waterfolk, renderCamera, time);
-    for (const windy of state.windfolk || []) drawWindfolk(ctx, windy, renderCamera, time);
+    if(art)art.atmosphere(ctx,state,renderCamera,time,view);
+    for (const zombie of state.zombies) if(visible(zombie))drawZombie(ctx, zombie, renderCamera, time);
+    for (const spider of state.spiders) if(visible(spider))drawSpider(ctx, spider, renderCamera, time);
+    for(const [list,kind,paint] of [[state.fireGuards,'fire',drawFireGuard],[state.waterfolk,'water',drawWaterfolk],[state.windfolk,'air',drawWindfolk]]){
+      for(const actor of list||[]){
+        if(!visible(actor))continue;
+        if(art&&actor.chief){art.king(ctx,state,actor,renderCamera,time,kind);continue;}
+        if(actor.bowing){ctx.save();ctx.translate(0,(actor.y+actor.h-renderCamera.y)*.32);ctx.scale(1,.68);}
+        paint(ctx,actor,renderCamera,time);
+        if(art&&!actor.sleeping)art.resident(ctx,state,actor,renderCamera,time,kind);
+        if(actor.bowing)ctx.restore();
+      }
+    }
     for (const human of state.humans || []) {
       if (!visible(human)) continue;
       if (human.profession === 'smith' && human.state === 'work' && human.atWork) {
@@ -958,9 +989,13 @@
     for (const dwarf of state.dwarves || []) if (visible(dwarf)) drawDwarf(ctx, state, dwarf, renderCamera, time);
     if (state.activeDimension === 'underground' && state.undergroundWorldMeta && state.undergroundWorldMeta.king) {
       for (const keeper of state.undergroundWorldMeta.keepers || []) drawUndergroundKeeper(ctx, keeper, renderCamera, time);
-      drawUndergroundKing(ctx, state.undergroundWorldMeta.king, renderCamera, time);
+      if(art){
+        for(const actor of state.undergroundWorldMeta.residents||[])if(visible(actor))art.resident(ctx,state,actor,renderCamera,time,'underground');
+        art.king(ctx,state,state.undergroundWorldMeta.king,renderCamera,time,'underground');
+      }else drawUndergroundKing(ctx, state.undergroundWorldMeta.king, renderCamera, time);
     }
-    if (state.friendlyFireKing) drawFriendlyFireKing(ctx, state.friendlyFireKing, renderCamera, time);
+    if(art&&state.friendlyFireKing)art.king(ctx,state,state.friendlyFireKing,renderCamera,time,'fire');
+    else if (state.friendlyFireKing) drawFriendlyFireKing(ctx, state.friendlyFireKing, renderCamera, time);
     if (state.fireBoss) drawFireBoss(ctx, state.fireBoss, renderCamera, time);
     if (state.fireBoss) drawBossHealthBar(ctx, state.fireBoss, renderCamera);
     if (state.fireKing) drawFireKing(ctx, state.fireKing, renderCamera, time);
@@ -974,6 +1009,7 @@
     if (state.airThief) drawAirThief(ctx, state.airThief, renderCamera, time);
     if (state.airThief) drawBossHealthBar(ctx, state.airThief, renderCamera);
     if (state.evilTrunk) drawEvilTrunk(ctx, state.evilTrunk, renderCamera, time);
+    if(art)art.bosses(ctx,state,renderCamera,time);
     if (state.evilTrunk) drawBossHealthBar(ctx, state.evilTrunk, renderCamera);
 
     Game.christmasRenderer?.draw(ctx,state,renderCamera,time);

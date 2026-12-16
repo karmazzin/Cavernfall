@@ -177,6 +177,15 @@
         durability: null,
         t: 0,
       });
+      if (state.worldMeta.interworld && state.fireWorldMeta) {
+        state.fireWorldMeta.defeated=true;
+        state.fireGuards.forEach((g,i)=>{
+          g.id ||= 'veteran-'+i;
+          g.profession ||= i%2?'cinder':'basalt';
+          g.home ??= Math.floor(g.x/TILE);
+          g.anger=0;
+        });
+      }
       state.fireKing = null;
     }
   }

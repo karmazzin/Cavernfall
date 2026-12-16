@@ -161,7 +161,7 @@
     const creative = ignoresPlayer(state);
     const phase = phaseInfo(state).phase;
     const sunlight = phase === 'day' || phase === 'sunrise';
-    const allowSpawns = state.activeDimension !== 'fire' && (!Game.horror || Game.horror.canSpawn(state));
+    const allowSpawns = state.activeDimension !== 'fire' && !(state.worldMeta.interworld && state.activeDimension === 'water') && (!Game.horror || Game.horror.canSpawn(state));
 
     if (allowSpawns && phase === 'night') {
       state.zombieSpawnTick += dt;

@@ -18,7 +18,7 @@
     if (meta.questGiven && !meta.medicinePromptShown && countItem(state, ITEM.MEDICINE) > 0) {
       meta.medicinePromptShown = true;
       state.pause.activeCompassTarget = 'water_castle';
-      state.ui.noticeText = 'Лекарство готово. Принеси его главному водяному.';
+      state.ui.noticeText = 'Лекарство готово. Принеси его Королю воды.';
       state.ui.noticeTimer = 5;
     }
     for (const waterfolk of state.waterfolk) {
@@ -41,7 +41,7 @@
       }
       const anchorX = Number.isFinite(waterfolk.anchorX) ? waterfolk.anchorX : waterfolk.x;
       const anchorY = Number.isFinite(waterfolk.anchorY) ? waterfolk.anchorY : waterfolk.y;
-      waterfolk.x += waterfolk.dir * 16 * dt;
+      waterfolk.x += waterfolk.dir * (state.worldMeta.interworld&&!meta.mainWell?.completed?9:16) * dt;
       waterfolk.y = anchorY + Math.sin(waterfolk.timer * 1.8 + waterfolk.anchorPhase) * 6;
       if (waterfolk.x < anchorX - 36) waterfolk.dir = 1;
       if (waterfolk.x > anchorX + 36) waterfolk.dir = -1;
@@ -53,7 +53,7 @@
           meta.questGiven = true;
           if (countItem(state, ITEM.MAGIC_GARDEN_MAP) <= 0) addToInventory(state, ITEM.MAGIC_GARDEN_MAP, 1);
           state.pause.activeCompassTarget = 'golden_garden';
-          state.ui.noticeText = 'Водяной: У нас все заболели. Возьми карту к волшебному саду и принеси лекарство.';
+          state.ui.noticeText = 'Король воды: У нас все заболели. Возьми карту к волшебному саду и принеси лекарство.';
           state.ui.noticeTimer = 6;
         }
         continue;
@@ -67,7 +67,9 @@
           meta.mainWellMapGiven = true;
           if (countItem(state, ITEM.MAIN_WELL_MAP) <= 0) addToInventory(state, ITEM.MAIN_WELL_MAP, 1);
           state.pause.activeCompassTarget = 'main_well';
-          state.ui.noticeText = 'Водяной: Вылей лекарство в главный колодец. Я дал тебе карту.';
+          state.ui.noticeText = state.worldMeta.interworld
+            ? 'Король воды: Главный колодец в 64 блоках слева от стены замка. Вылей туда лекарство.'
+            : 'Король воды: Вылей лекарство в главный колодец. Я дал тебе карту.';
           state.ui.noticeTimer = 6;
         }
         continue;
@@ -89,7 +91,7 @@
             delete overworld.worldMeta;
           }
           state.pause.activeCompassTarget = null;
-          state.ui.noticeText = 'Водяной: Прими Амулет пара. В небе появилась новая тайна.';
+          state.ui.noticeText = 'Король воды: Прими Амулет пара. В небе появилась новая тайна.';
           state.ui.noticeTimer = 6;
         }
       }

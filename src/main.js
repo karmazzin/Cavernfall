@@ -887,6 +887,13 @@
     if (updateSteamQuest) updateSteamQuest(state, dt);
     if (updateInvisibility) updateInvisibility(state, dt);
     if (updateUndergroundQuest) updateUndergroundQuest(state, dt);
+    if(state.worldMeta.interworld&&state.activeDimension!=='overworld'){
+      state.ambientWait=(state.ambientWait||0)-dt;
+      if(state.ambientWait<=0){
+        Game.audio.realmSound(state.activeDimension);
+        state.ambientWait=7+Math.sin(state.cycleTime)*2;
+      }
+    }
     if (updateEndQuest) updateEndQuest(state, dt);
     Game.layers.withLayer(state, 1, () => updatePortals(state, dt));
     tryFireRoofWarp();

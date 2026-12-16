@@ -138,9 +138,13 @@
     if (!inMainWellWater(state, tx, ty)) return false;
     if (getBlock(state, tx, ty) !== BLOCK.WATER) return false;
     mainWell.completed = true;
+    if(state.worldMeta.interworld){
+      mainWell.glow=3;
+      Game.audio.realmSound('heal');
+    }
     meta.returnAfterWellShown = true;
     state.pause.activeCompassTarget = 'water_castle';
-    state.ui.noticeText = 'Лекарство вылито. Подойди к главному водяному.';
+    state.ui.noticeText = 'Лекарство вылито. Подойди к Королю воды.';
     state.ui.noticeTimer = 5;
     return true;
   }
@@ -187,6 +191,8 @@
   }
 
   function updateSteamQuest(state, dt) {
+    const well=state.waterWorldMeta?.mainWell;
+    if(well?.glow>0)well.glow=Math.max(0,well.glow-dt);
     if (state.player) state.player.steamCloudCooldown = Math.max(0, (state.player.steamCloudCooldown || 0) - dt);
     revealMainWell(state);
     if (state.activeDimension === 'overworld' && hasSteamAmulet(state) && state.airCaves && (!state.airCaves.entrance || !state.airCaves.entrance.spawned) && Game.generation && Game.generation.spawnAirEntrance) {
