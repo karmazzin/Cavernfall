@@ -71,3 +71,27 @@ test('hints follow pointer and held item without consuming items or changing blo
   s.settings.controlHints = false;
   assert.deepEqual(hints(),{});
 });
+
+test('villager edge over a wall consumes mining and opens trade on right click or touch', () => {
+  const G = loadGame(), s = G.state.createGameState(), camera = {x:0,y:0};
+  Object.assign(s.player,{x:128,y:144});
+  s.humanSettlements.villages = [{id:'v',houses:[]}];
+  s.humans = [{id:'seller',role:'villager',villageId:'v',x:172,y:150,w:12,h:30}];
+  s.world[10][10] = G.blocks.BLOCK.DIRT;
+  const input = {keys:new Set(),mouse:{x:173*G.constants.VIEW_ZOOM,y:168*G.constants.VIEW_ZOOM}};
+  const click = button => {
+    Object.assign(input.mouse,{button,justPressed:true,down:true});
+    G.interaction.handleMouse(s,input,camera,1);
+    assert.equal(s.world[10][10],G.blocks.BLOCK.DIRT);
+    assert.equal(s.breaking,null);
+  };
+  assert.equal(Object.fromEntries(G.interaction.controlHints(s,input,camera)).ПКМ,'Торговать');
+  click(0);
+  assert.equal(s.crafting.open,false);
+  click(2);
+  assert.equal(G.crafting.getActiveHumanTrader(s).human.id,'seller');
+  G.crafting.closeCrafting(s);
+  s.ui.controlMode = 'touch';
+  click(0);
+  assert.equal(G.crafting.getActiveHumanTrader(s).human.id,'seller');
+});

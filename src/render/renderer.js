@@ -265,16 +265,8 @@
     if (!input.mouse || state.pause.open || state.crafting.open || state.gameOver) return null;
     if (state.worldMeta && (state.worldMeta.mode === 'spectator' || state.worldMeta.mode === 'hardcore_spectator')) return null;
     if (state.ui && state.ui.controlMode === 'touch') return null;
-    const wx = input.mouse.x / VIEW_ZOOM + camera.x;
-    const wy = input.mouse.y / VIEW_ZOOM + camera.y;
-    for (const human of state.humans || []) {
-      if (human.role === 'guard') continue;
-      if (wx >= human.x && wx <= human.x + human.w && wy >= human.y && wy <= human.y + human.h) {
-        const dist = Math.hypot(human.x - state.player.x, human.y - state.player.y);
-        if (dist <= 110) return human;
-      }
-    }
-    return null;
+    const human = Game.interaction.humanAtPointer(state, resolvePointerTarget(state, input, camera));
+    return human && Game.interaction.canTradeWithHuman(state, human) ? human : null;
   }
 
   function getHoveredPortal(state, camera, input, canvas) {
@@ -316,7 +308,7 @@
 
   function drawHumanHint(ctx, human, camera) {
     const labels = (Game.tradeSystem && Game.tradeSystem.HUMAN_PROFESSION_LABELS) || {};
-    const label = `${labels[human.profession] || 'Житель'}: торговать`;
+    const label = `${labels[human.profession] || 'Житель'}: ПКМ — торговать`;
     const sx = human.x - camera.x + human.w / 2;
     const sy = human.y - camera.y - 24;
     ctx.save();

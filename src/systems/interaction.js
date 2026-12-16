@@ -568,6 +568,15 @@
     return id === ITEM.WHEAT_SEEDS || id === ITEM.CARROT_SEEDS || id === ITEM.PUMPKIN_SEEDS || Game.blocks.SAPLINGS.has(id);
   }
 
+  function humanAtPointer(state, { worldX, worldY }) {
+    return state.humans.find(h => worldX >= h.x && worldX <= h.x + h.w &&
+      worldY >= h.y && worldY <= h.y + h.h && Game.layers.same(state.player, h));
+  }
+
+  function canTradeWithHuman(state, human) {
+    return human.role !== 'guard' && !!getNearestHumanTrader(state, 86, human.id);
+  }
+
   function mouseHints(state, input, camera, id, def) {
     const p = state.player;
     if (state.relics?.aim) return [['WASD', 'Направление'], ['ЛКМ', 'Отменить рывок']];
@@ -575,13 +584,14 @@
       const cooldown = id === ITEM.EMBER_CORE ? p.emberCooldown : p.elementsCooldown;
       return cooldown > 0 || state.relics?.dash ? [] : [['ЛКМ', 'Активировать']];
     }
+    const pointer = resolvePointerTarget(state, input, camera);
+    const human = humanAtPointer(state, pointer);
+    if (human) return canTradeWithHuman(state, human) ? [['ПКМ', 'Торговать']] : [];
     if (id === ITEM.SNOWBALL) return [['ЛКМ', 'Бросить снежок']];
     if (Game.shows?.parse(id)) return [['ЛКМ', 'Запустить салют']];
-    const { tx, ty, wx, wy } = resolvePointerTarget(state, input, camera);
+    const { tx, ty, wx, wy } = pointer;
     if (Math.hypot(wx - p.x - p.w / 2, wy - p.y - p.h / 2) > 110) return [];
     const over = m => m && wx >= m.x && wx <= m.x + m.w && wy >= m.y && wy <= m.y + m.h;
-    const human = state.humans.find(m => over(m) && Game.layers.same(p, m));
-    if (human) return human.role === 'guard' ? [] : [['ЛКМ', 'Торговать']];
     const dwarf = state.dwarves.find(over);
     if (dwarf) {
       const home = state.dwarfColony?.settlements?.find(s => s.id === dwarf.settlementId);
@@ -698,6 +708,16 @@
 
     if (state._berryHarvestLatch && !input.mouse.justPressed) {state.breaking=null;return;}
     state._berryHarvestLatch=false;
+    const human = humanAtPointer(state, pointer);
+    if (human) {
+      if (input.mouse.justPressed && (rightClick || state.ui.controlMode === 'touch') &&
+          canTradeWithHuman(state, human)) {
+        Game.crafting.openHumanTrade(state, human.id);
+      }
+      state.breaking = null;
+      input.mouse.justPressed = false;
+      return;
+    }
     if (Game.winter?.click(state,input,pointer,dist)) {
       state.breaking=null;
       input.mouse.justPressed=false;
@@ -706,12 +726,11 @@
     if (!rightClick && Game.christmas?.isWorld(state)) {
       const target = Game.christmas.mobEntries(state).find(({mob}) => wx >= mob.x && wx <= mob.x+mob.w && wy >= mob.y && wy <= mob.y+mob.h);
       if (target) {
-        // Preserve friendly feeding/trading interactions; stop all attack paths here.
+        // Preserve friendly feeding interactions; stop all attack paths here.
         const mob = target.mob;
         if (input.mouse.justPressed && dist <= 110 && Game.layers.same(state.player, mob)) {
           if (target.ref.listKey === 'animals' && selectedItemId(state) === ITEM.WHEAT) Game.animalsEntity.feedSheep(state, mob);
           else if (target.ref.listKey === 'wildlife') Game.wildlife.interact(state, mob);
-          else if (target.ref.listKey === 'humans' && mob.role !== 'guard') Game.crafting.openHumanTrade(state, mob.id);
         }
         state.breaking = null; input.mouse.justPressed = false; return;
       }
@@ -918,24 +937,6 @@
           audio.playHit();
           useSelectedTool(state);
           if (dwarf.hp <= 0) removeDwarf(state, i, true);
-        }
-        input.mouse.justPressed = false;
-        return;
-      }
-    }
-
-    for (let i = state.humans.length - 1; i >= 0; i -= 1) {
-      const human = state.humans[i];
-      if (!Game.layers.same(state.player, human)) continue;
-      if (wx >= human.x && wx <= human.x + human.w && wy >= human.y && wy <= human.y + human.h) {
-        if (rightClick) {
-          input.mouse.justPressed = false;
-          return;
-        }
-        if (input.mouse.justPressed && human.role !== 'guard') {
-          Game.crafting.openHumanTrade(state, human.id);
-          input.mouse.justPressed = false;
-          return;
         }
         input.mouse.justPressed = false;
         return;
@@ -1160,6 +1161,8 @@
     getBlockDrop,
     screenToTile,
     resolvePointerTarget,
+    humanAtPointer,
+    canTradeWithHuman,
     canPlaceBlock,
     useNearbyDoor,
     useNearbyPillow,
