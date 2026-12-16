@@ -763,6 +763,15 @@
     }
   }
 
+  function drawFlow(ctx, flow, lava, x, y, time) {
+    ctx.fillStyle = lava ? 'rgba(255,215,95,0.28)' : 'rgba(175,235,255,0.25)';
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = lava ? '#ffdf86' : '#b5efff';
+    const offset = Math.floor(time * (lava ? 10 : 20)) % (TILE - 3);
+    if (flow.dy) ctx.fillRect(x + 6, y + offset, 2, 4);
+    else ctx.fillRect(x + (flow.dx > 0 ? offset : TILE - 4 - offset), y + 7, 4, 2);
+  }
+
   function draw(ctx, canvas, state, camera, input) {
     const time = performance.now() / 1000;
     ctx.imageSmoothingEnabled = !Game.graphics?.enabled;
@@ -845,8 +854,9 @@
         const secondLayer = Game.layers.at(state, x, y) === 2;
         if (secondLayer && state.wallTorches?.[`${x},${y}`]) mountedLights.push({sx, sy, x, y});
         if (cachedTerrain && masonry.has(id) && Game.layers.at(state,x,y)===1) continue;
-        if (christmasTerrain && Game.christmasRenderer.drawTerrainBlock(ctx, id, sx, sy, secondLayer)) continue;
-        if (secondLayer && drawSecondLayerBlock(ctx, id, sx, sy)) continue;
+        const flow = (id === BLOCK.WATER || id === BLOCK.LAVA) && state.fluidFlows?.[`${x},${y}`];
+        if (!flow && christmasTerrain && Game.christmasRenderer.drawTerrainBlock(ctx, id, sx, sy, secondLayer)) continue;
+        if (!flow && secondLayer && drawSecondLayerBlock(ctx, id, sx, sy)) continue;
         ctx.save();
         if (secondLayer) ctx.filter = 'brightness(0.65)';
         if (
@@ -864,6 +874,7 @@
           if (!Game.caveRenderer.drawOre(ctx, state, id, x, y, sx, sy) &&
               !Game.caveRenderer.drawFormation(ctx, state, id, x, y, sx, sy))
             drawBlock(ctx, id, sx, sy, time, state.farming?.plants?.[`${x},${y}`]?.elapsed || 0, (x & 3) + 4*(y & 3));
+          if (flow) drawFlow(ctx, flow, id === BLOCK.LAVA, sx, sy, time);
           if (details) Game.graphics.particles(ctx,id,sx,sy,x,y,time);
           if(state.carvedPumpkins?.[`${x},${y}`]) Game.carving?.drawFace(ctx,state.carvedPumpkins[`${x},${y}`],sx,sy,TILE);
         }

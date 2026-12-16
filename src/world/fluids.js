@@ -50,32 +50,16 @@
     if (id === BLOCK.LAVA) igniteNeighbors(state, tx, ty);
   }
 
-  function canSpreadSideways(state, tx, ty, dx, id) {
-    const side = getBlock(state, tx + dx, ty);
-    const sideDown = getBlock(state, tx + dx, ty + 1);
-    const supportBelow = getBlock(state, tx, ty + 1);
-    const nextSupport = blockSolid(sideDown) || liquid(sideDown);
-    if (side !== BLOCK.AIR) return false;
-    if (!nextSupport) return false;
-
-    if (id === BLOCK.WATER) {
-      const sourceSupport = blockSolid(supportBelow) || liquid(supportBelow);
-      if (!sourceSupport) return false;
-    }
-
-    const sideUp = getBlock(state, tx + dx, ty - 1);
-    if (sideUp === BLOCK.AIR && sideDown === BLOCK.AIR) return false;
-    return true;
-  }
-
-  function addReactionPoint(points, x, y) {
-    if (x < 0 || x >= WORLD_W || y < 0 || y >= WORLD_H) return;
-    points.add(`${x},${y}`);
-  }
-
+  // Only flowing tiles have metadata. Unmarked liquids (including old saves) are sources.
+  const lavaPhase = new WeakMap();
   function updateFluids(state) {
-    const moves = [];
-    const reactionPoints = new Set();
+    const flows = state.fluidFlows ||= {};
+    const layer = state._interactionLayer || 1;
+    const phase = lavaPhase.get(state.world) || {};
+    phase[layer] = !phase[layer];
+    lavaPhase.set(state.world, phase);
+    const moves = new Map();
+    const drying = [];
     const playerTx = Math.floor((state.player.x + state.player.w / 2) / TILE);
     const playerTy = Math.floor((state.player.y + state.player.h / 2) / TILE);
     const minX = Math.max(1, playerTx - 56);
@@ -83,70 +67,67 @@
     const minY = Math.max(1, playerTy - 42);
     const maxY = Math.min(WORLD_H - 2, playerTy + 42);
 
-    for (let ty = maxY; ty >= minY; ty -= 1) {
-      for (let tx = minX; tx <= maxX; tx += 1) {
-        // All layers share a single cell. Skip dry tiles before looking up
-        // their layer, especially in the long underground galleries.
-        if (!liquid(state.world[ty][tx])) continue;
-        const id = getBlock(state, tx, ty);
-        if (!liquid(id)) continue;
+    function offer(x, y, id, distance, dx, dy) {
+      const key = `${x},${y}`;
+      if (x < 1 || x >= WORLD_W - 1 || y >= WORLD_H - 1) return;
+      const target = state.world[y][x];
+      if (target !== BLOCK.AIR && !(target === id && flows[key] && getBlock(state, x, y) === id)) return;
+      if (!moves.has(key) || moves.get(key).distance > distance) {
+        moves.set(key, { x, y, id, distance, dx, dy });
+      }
+    }
 
-        addReactionPoint(reactionPoints, tx, ty);
-        reactFluidsAt(state, tx, ty);
-        if (getBlock(state, tx, ty) !== id) continue;
+    // A receding stream may still be visible, but its tip must stop advancing.
+    function hasSource(x, y, id, remaining) {
+      while (remaining-- > 0 && getBlock(state, x, y) === id) {
+        const flow = flows[`${x},${y}`];
+        if (!flow) return true;
+        x -= flow.dx;
+        y -= flow.dy;
+      }
+      return false;
+    }
 
-        const below = getBlock(state, tx, ty + 1);
-        if (below === BLOCK.AIR) {
-          moves.push({ fromX: tx, fromY: ty, toX: tx, toY: ty + 1, id });
-          continue;
+    // Read one generation before writing the next. Distances can only increase
+    // along a path, so disconnected streams cannot sustain each other.
+    for (let y = maxY; y >= minY; y--) {
+      for (let x = minX; x <= maxX; x++) {
+        const id = state.world[y][x];
+        if (!liquid(id) || getBlock(state, x, y) !== id) continue;
+        reactFluidsAt(state, x, y);
+        if (state.world[y][x] !== id || (id === BLOCK.LAVA && !phase[layer])) continue;
+        const key = `${x},${y}`;
+        const flow = flows[key];
+        if (flow) {
+          const px = x - flow.dx, py = y - flow.dy;
+          // A parent just beyond the simulation boundary is frozen, not absent.
+          if (px >= minX && px <= maxX && py >= minY && py <= maxY) drying.push({ x, y, id, key });
+          if (getBlock(state, px, py) !== id || (flows[`${px},${py}`]?.distance || 0) >= flow.distance) continue;
         }
-
-        if ((id === BLOCK.WATER && below === BLOCK.LAVA) || (id === BLOCK.LAVA && below === BLOCK.WATER)) {
-          moves.push({ stone: true, x: tx, y: ty + 1 });
-          continue;
-        }
-
-        const dirs = Math.random() < 0.5 ? [-1, 1] : [1, -1];
-        for (const dx of dirs) {
-          if (canSpreadSideways(state, tx, ty, dx, id)) {
-            moves.push({ fromX: tx, fromY: ty, toX: tx + dx, toY: ty, id });
-            break;
-          }
-
-          const side = getBlock(state, tx + dx, ty);
-          const sideDown = getBlock(state, tx + dx, ty + 1);
-          if ((id === BLOCK.WATER && (side === BLOCK.LAVA || sideDown === BLOCK.LAVA)) || (id === BLOCK.LAVA && (side === BLOCK.WATER || sideDown === BLOCK.WATER))) {
-            moves.push({ stone: true, x: tx + dx, y: ty });
-            break;
-          }
+        const distance = (flow?.distance || 0) + 1;
+        if (distance > (id === BLOCK.WATER ? 5 : 3)) continue;
+        const below = getBlock(state, x, y + 1);
+        if (below === BLOCK.AIR || (below === id && flows[`${x},${y+1}`]?.dy)) {
+          offer(x, y + 1, id, distance, 0, 1);
+        } else if (blockSolid(below) || liquid(below)) {
+          offer(x - 1, y, id, distance, -1, 0);
+          offer(x + 1, y, id, distance, 1, 0);
         }
       }
     }
 
-    for (const move of moves) {
-      if (move.stone) {
-        if (move.x >= 0 && move.x < WORLD_W && move.y >= 0 && move.y < WORLD_H - 1) {
-          if (hasNearbyFriendshipAmulet(state, move.x, move.y)) setBlock(state, move.x, move.y, BLOCK.FRIENDSHIP_ORE);
-          else setBlock(state, move.x, move.y, BLOCK.STONE);
-        }
-        addReactionPoint(reactionPoints, move.x, move.y);
-        continue;
-      }
-
-      if (getBlock(state, move.fromX, move.fromY) === move.id && getBlock(state, move.toX, move.toY) === BLOCK.AIR) {
-        setBlock(state, move.toX, move.toY, move.id);
-        addReactionPoint(reactionPoints, move.fromX, move.fromY);
-        addReactionPoint(reactionPoints, move.toX, move.toY);
-        addReactionPoint(reactionPoints, move.toX + 1, move.toY);
-        addReactionPoint(reactionPoints, move.toX - 1, move.toY);
-        addReactionPoint(reactionPoints, move.toX, move.toY + 1);
-        addReactionPoint(reactionPoints, move.toX, move.toY - 1);
-      }
+    for (const { x, y, id, key } of drying) {
+      if (!moves.has(key) && getBlock(state, x, y) === id) setBlock(state, x, y, BLOCK.AIR);
     }
-
-    for (const point of reactionPoints) {
-      const [tx, ty] = point.split(',').map(Number);
-      reactFluidsAt(state, tx, ty);
+    for (const [key, { x, y, id, distance, dx, dy }] of moves) {
+      if (getBlock(state, x - dx, y - dy) !== id) continue;
+      const fresh = state.world[y][x] === BLOCK.AIR;
+      if (fresh) {
+        if (!hasSource(x - dx, y - dy, id, distance)) continue;
+        if (!setBlock(state, x, y, id)) continue;
+      } else if (state.world[y][x] !== id || !flows[key]) continue;
+      flows[key] = { distance, dx, dy };
+      if (fresh) reactFluidsAt(state, x, y);
     }
   }
 

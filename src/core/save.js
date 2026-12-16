@@ -423,6 +423,7 @@
       delete state.worldMeta.modSummary;
       state.blockLayers = data.blockLayers || {};
       state.wallTorches = data.wallTorches || {};
+      state.fluidFlows = data.fluidFlows || {};
       state.backdrop = data.backdrop || null;
       state.layersVersion = data.layersVersion || 0;
       state.greatTrees = data.greatTrees || [];

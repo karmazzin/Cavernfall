@@ -182,6 +182,7 @@
     } else if (state.world[ty][tx] === BLOCK.AIR) delete state.blockLayers[key];
     if (Game.seasons) Game.seasons.markChanged(state, tx, ty, id);
     const previous = state.world[ty][tx];
+    if (state.fluidFlows?.[key]) delete state.fluidFlows[key];
     state.world[ty][tx] = id;
     Game.doorSystem?.onBlockChanged(state, tx, ty, previous, id, previousLayer);
     Game.caveFeatures?.changed(state, tx, ty, previous, id, previousLayer);

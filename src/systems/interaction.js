@@ -537,11 +537,20 @@
     if (def.liquidBlock == null) {
       nextItem = [BLOCK.WATER, BLOCK.LAVA].find(id => id === block);
       if (!nextItem) return;
+      if (state.fluidFlows?.[`${tx},${ty}`]) {
+        state.ui.noticeText = 'Это течение. Набери жидкость у источника.';
+        state.ui.noticeTimer = 2;
+        return;
+      }
       nextBlock = BLOCK.AIR;
     } else {
       if (block !== BLOCK.AIR) return;
       nextItem = ITEM.BUCKET;
       nextBlock = def.liquidBlock;
+      if (isCreative(state)) {
+        setBlock(state, tx, ty, nextBlock, layer);
+        return;
+      }
     }
     // A single bucket changes in place, including when the inventory is full.
     // For a stack, reserve room before removing any liquid from the world.
@@ -615,7 +624,7 @@
     let left, right;
     if (Game.layers.canMountTorch(state, tx, ty, id, layer)) left = 'Поставить факел';
     else if (def?.kind === 'bucket') {
-      if (def.liquidBlock == null && empty && block !== BLOCK.AIR && Game.layers.at(state, tx, ty) === layer) left = 'Набрать жидкость';
+      if (def.liquidBlock == null && empty && block !== BLOCK.AIR && !state.fluidFlows?.[`${tx},${ty}`] && Game.layers.at(state, tx, ty) === layer) left = 'Набрать жидкость';
       if (def.liquidBlock != null && block === BLOCK.AIR) left = 'Вылить жидкость';
     } else if (isPlantingItem(id)) {
       if (Game.farming.tryPlant(state, tx, ty, true)) left = 'Посадить';
