@@ -129,10 +129,26 @@
     const wasOnGround = animal.onGround;
     const preMoveVy = animal.vy;
     animal.vy += GRAVITY * dt;
-    animal.stepUpHeight = TILE;
+    // A jump must not gain an extra block of height from automatic stepping.
+    animal.stepUpHeight = animal.hopCd > 0 && !animal.onGround && !animal.shoreEscape ? 0 : TILE;
     moveEntity(state, animal, dt);
     animal.stepUpHeight = 0;
     applyMobEnvironmentDamage(state, animal, dt, wasOnGround, preMoveVy);
+
+    // A hop or a subpixel collision correction isn't horizontal progress.
+    if (Math.abs(animal.targetVx) <= 1 || animal.progressX == null ||
+        Math.abs(animal.x - animal.progressX) >= 3) {
+      animal.progressX = animal.x;
+      animal.stuckTimer = 0;
+    } else {
+      animal.stuckTimer += dt;
+    }
+    if (animal.stuckTimer >= 1) {
+      turnAround(animal);
+      if (animal.shoreEscape) animal.shoreEscape.dir = animal.dir;
+      animal.edgeCooldown = 1.1;
+      animal.stuckTimer = animal.obstacleTimer = 0;
+    }
   }
 
   function bankDirection(state, x, y, preferred) {
@@ -187,7 +203,7 @@
     // Keep steering while airborne, without reversing for a lure or an edge.
     animal.dir = escape.dir;
     animal.grazing = false;
-    animal.stuckTimer = animal.obstacleTimer = 0;
+    animal.obstacleTimer = 0;
     animal.vx = animal.targetVx = animal.dir * escape.speed;
     moveSheep(state, animal, dt);
     return true;
@@ -240,7 +256,7 @@
 
       const partner=partners.get(animal);
       let target=null;
-      if (animal.state !== ANIMAL_STATE.PANIC) {
+      if (animal.state !== ANIMAL_STATE.PANIC && animal.turnLockTimer <= 0) {
         if(partner && animal.loveTime>0 && partner.loveTime>0) target=partner;
         else if(lure && Math.hypot(state.player.x-animal.x,state.player.y-animal.y)<8*TILE) target=state.player;
       }
@@ -281,29 +297,16 @@
         animal.obstacleTimer = 0;
       }
 
-      if ((realEdgeAhead || dangerousAhead) && animal.edgeCooldown <= 0 && animal.commitTimer <= 0) {
+      if (animal.onGround && (realEdgeAhead || dangerousAhead) && animal.edgeCooldown <= 0 && animal.commitTimer <= 0) {
         turnAround(animal);
         animal.edgeCooldown = 1.1;
       }
 
-      if (target && (realEdgeAhead || dangerousAhead) && !blocked) animal.targetVx = 0;
+      if (target && animal.onGround && (realEdgeAhead || dangerousAhead) && !blocked) animal.targetVx = 0;
 
       const accel = animal.state === ANIMAL_STATE.PANIC ? 10 : 5;
       animal.vx += (animal.targetVx - animal.vx) * Math.min(1, accel * dt);
-      const prevX = animal.x;
       moveSheep(state, animal, dt);
-
-      if (animal.onGround && Math.abs(animal.targetVx) > 1 && Math.abs(animal.x - prevX) < 0.12) {
-        animal.stuckTimer += dt;
-      } else {
-        animal.stuckTimer = 0;
-      }
-
-      if (animal.stuckTimer > 0.7 && animal.commitTimer <= 0) {
-        turnAround(animal);
-        animal.edgeCooldown = 1.1;
-        animal.stuckTimer = 0;
-      }
     }
     state.animals.push(...births);
   }

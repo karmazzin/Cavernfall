@@ -353,3 +353,37 @@ test('sheep keep heading for the closest bank through jumps, even with wheat beh
   const water=cross(B.WATER,22,1,3);
   assert.ok(lava.jump>water.jump && lava.speed>water.speed);
 });
+
+test('sheep turn away after a second against a wall, including jumps and wheat behind the wall',()=>{
+  const G=loadGame(), T=G.constants.TILE;
+  for(const fps of [30,60,120]) for(const dir of [-1,1]) {
+    const s=fixture(G), sheep=G.animalsEntity.createSheep(20,49);
+    s.animals=[sheep];
+    Object.assign(sheep,{dir,state:'walk',stateTimer:8,commitTimer:3,onGround:true,y:50*T-10.01});
+    const wall=20+dir;
+    s.world[48][wall]=s.world[49][wall]=G.blocks.BLOCK.STONE;
+    if(dir===1) {
+      s.player.x=24*T;
+      select(G,s,G.items.ITEM.WHEAT);
+    }
+    let turn=0;
+    for(let i=1;i<=2*fps;i++){
+      G.animalsEntity.updateAnimals(s,1/fps);
+      if(sheep.dir!==dir && !turn) turn=i/fps;
+    }
+    assert.ok(turn>=0.95 && turn<=1.3,JSON.stringify({fps,dir,turn,x:sheep.x}));
+    assert.equal(sheep.dir,-dir);
+    assert.ok((sheep.x-(20*T+2))*dir < -6);
+  }
+});
+
+test('sheep still climb a single step and keep walking',()=>{
+  const G=loadGame(), T=G.constants.TILE, s=fixture(G);
+  const sheep=G.animalsEntity.createSheep(20,49);
+  s.animals=[sheep];
+  Object.assign(sheep,{dir:1,state:'walk',stateTimer:8,onGround:true,y:50*T-10.01});
+  s.world[49].fill(G.blocks.BLOCK.STONE,21,28);
+  for(let i=0;i<120;i++) G.animalsEntity.updateAnimals(s,1/60);
+  assert.equal(sheep.dir,1);
+  assert.ok(sheep.x>22*T && sheep.y+sheep.h<=49*T);
+});
