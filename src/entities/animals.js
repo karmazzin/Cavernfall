@@ -125,6 +125,74 @@
     return null;
   }
 
+  function moveSheep(state, animal, dt) {
+    const wasOnGround = animal.onGround;
+    const preMoveVy = animal.vy;
+    animal.vy += GRAVITY * dt;
+    animal.stepUpHeight = TILE;
+    moveEntity(state, animal, dt);
+    animal.stepUpHeight = 0;
+    applyMobEnvironmentDamage(state, animal, dt, wasOnGround, preMoveVy);
+  }
+
+  function bankDirection(state, x, y, preferred) {
+    // Look along the surface, even when the sheep is on the bottom.
+    while (liquid(getBlock(state, x, y - 1))) y--;
+    const directions = [-preferred, preferred];
+    for (let distance = 1; distance < WORLD_W && directions.length; distance++) {
+      for (let i = directions.length - 1; i >= 0; i--) {
+        const dir = directions[i];
+        const tx = x + dir * distance;
+        const surface = getBlock(state, tx, y);
+        const above = getBlock(state, tx, y - 1);
+        if (blockSolid(above)) {
+          directions.splice(i, 1);
+          continue;
+        }
+        if (!liquid(above) && !liquid(surface) &&
+            (blockSolid(surface) || blockSolid(getBlock(state, tx, y + 1)))) return dir;
+      }
+    }
+    return preferred;
+  }
+
+  function escapeLiquid(state, animal, dt) {
+    const x = Math.floor((animal.x + animal.w / 2) / TILE);
+    const y = Math.floor((animal.y + animal.h) / TILE);
+    const fluid = getBlock(state, x, y);
+    let escape = animal.shoreEscape;
+    if (liquid(fluid)) {
+      if (!escape) {
+        escape = animal.shoreEscape = { dir: bankDirection(state, x, y, animal.dir) };
+      }
+      const lava = fluid === BLOCK.LAVA;
+      if (animal.vy >= 0 || animal.onGround || escape.fluid !== fluid) {
+        animal.vy = lava ? -295 : -185;
+      }
+      escape.fluid = fluid;
+      escape.speed = lava ? animal.panicSpeed : animal.moveSpeed * 1.5;
+    } else if (!escape) {
+      return false;
+    } else if (animal.onGround) {
+      // A single hoof can land while the rest of the sheep is over the pool.
+      const rear = escape.dir > 0 ? animal.x : animal.x + animal.w;
+      const floor = Math.floor((animal.y + animal.h + 1) / TILE);
+      if (!liquid(getBlock(state, Math.floor(rear / TILE), floor))) {
+        delete animal.shoreEscape;
+        setWalk(animal);
+        return false;
+      }
+    }
+
+    // Keep steering while airborne, without reversing for a lure or an edge.
+    animal.dir = escape.dir;
+    animal.grazing = false;
+    animal.stuckTimer = animal.obstacleTimer = 0;
+    animal.vx = animal.targetVx = animal.dir * escape.speed;
+    moveSheep(state, animal, dt);
+    return true;
+  }
+
   function updateAnimals(state, dt) {
     const held = state.player.hotbar[state.player.selectedSlot];
     const lure = held && held.id === Game.items.ITEM.WHEAT && held.count > 0;
@@ -151,6 +219,7 @@
       animal.edgeCooldown -= dt;
       animal.commitTimer -= dt;
       animal.turnLockTimer -= dt;
+      if (escapeLiquid(state, animal, dt)) continue;
 
       if (animal.state === ANIMAL_STATE.PANIC) {
         if (animal.stateTimer <= 0) setWalk(animal, true, 1.1);
@@ -197,11 +266,8 @@
       const aheadBlock = getBlock(state, txFront, tyFeet - 1);
       const groundAhead = getBlock(state, txFront, tyFeet);
       const groundOneBelowAhead = getBlock(state, txFront, tyFeet + 1);
-      const groundBelowSelf = getBlock(state, Math.floor((animal.x + animal.w / 2) / TILE), tyFeet);
 
       const blocked = blockSolid(aheadBlock);
-      const inWater = liquid(groundBelowSelf);
-      const badGround = inWater;
       const dangerousAhead = liquid(groundAhead) || liquid(groundOneBelowAhead);
       const canStepDownOneBlock = !blockSolid(groundAhead) && blockSolid(groundOneBelowAhead) && !liquid(groundOneBelowAhead);
       const realEdgeAhead = !blockSolid(groundAhead) && !canStepDownOneBlock && !dangerousAhead;
@@ -215,29 +281,17 @@
         animal.obstacleTimer = 0;
       }
 
-      if ((realEdgeAhead || dangerousAhead || badGround) && animal.edgeCooldown <= 0 && animal.commitTimer <= 0) {
+      if ((realEdgeAhead || dangerousAhead) && animal.edgeCooldown <= 0 && animal.commitTimer <= 0) {
         turnAround(animal);
         animal.edgeCooldown = 1.1;
       }
 
       if (target && (realEdgeAhead || dangerousAhead) && !blocked) animal.targetVx = 0;
-      if (inWater) {
-        animal.dir *= -1;
-        animal.targetVx = animal.dir * animal.panicSpeed;
-        animal.commitTimer = Math.max(animal.commitTimer, 1.8);
-        animal.edgeCooldown = 1.2;
-      }
 
       const accel = animal.state === ANIMAL_STATE.PANIC ? 10 : 5;
       animal.vx += (animal.targetVx - animal.vx) * Math.min(1, accel * dt);
       const prevX = animal.x;
-      const wasOnGround = animal.onGround;
-      const preMoveVy = animal.vy;
-      animal.vy += GRAVITY * dt;
-      animal.stepUpHeight = TILE;
-      moveEntity(state, animal, dt);
-      animal.stepUpHeight = 0;
-      applyMobEnvironmentDamage(state, animal, dt, wasOnGround, preMoveVy);
+      moveSheep(state, animal, dt);
 
       if (animal.onGround && Math.abs(animal.targetVx) > 1 && Math.abs(animal.x - prevX) < 0.12) {
         animal.stuckTimer += dt;

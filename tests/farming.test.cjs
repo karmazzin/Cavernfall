@@ -321,3 +321,35 @@ test('single field world villages have paths instead of crops within their struc
     assert.ok(G.farming.isCrop(s.world[v.field.y][v.field.x]));
   }
 });
+
+test('sheep keep heading for the closest bank through jumps, even with wheat behind them',()=>{
+  const G=loadGame(), B=G.blocks.BLOCK, T=G.constants.TILE;
+  function cross(fluid, start, dir, depth) {
+    const s=fixture(G);
+    for(let y=49;y<49+depth;y++) for(let x=14;x<=26;x++)
+      s.world[y][x]=x>=16 && x<=24 ? fluid : B.GRASS;
+    for(let x=16;x<=24;x++) s.world[49+depth][x]=B.DIRT;
+    const sheep=G.animalsEntity.createSheep(start,48+depth);
+    sheep.dir=-dir;
+    sheep.vy=220;
+    s.animals=[sheep];
+    select(G,s,G.items.ITEM.WHEAT);
+    const tick=()=>G.animalsEntity.updateAnimals(s,1/60);
+    tick();
+    const jump=-sheep.vy, speed=Math.abs(sheep.vx);
+    assert.ok(jump>0);
+    for(let frame=0;frame<240;frame++){
+      assert.equal(sheep.dir,dir);
+      if(sheep.onGround && sheep.y+sheep.h<=49*T+1 &&
+          (dir<0 ? sheep.x+sheep.w<=16*T : sheep.x>=25*T)){
+        assert.ok(sheep.hp>0);
+        return {jump,speed};
+      }
+      tick();
+    }
+    assert.fail('sheep did not reach dry land');
+  }
+  const lava=cross(B.LAVA,18,-1,1);
+  const water=cross(B.WATER,22,1,3);
+  assert.ok(lava.jump>water.jump && lava.speed>water.speed);
+});
