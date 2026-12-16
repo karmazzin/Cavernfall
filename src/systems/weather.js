@@ -42,7 +42,7 @@
   }
 
   function contextKey(state, location) {
-    return `${state.activeDimension || 'overworld'}:${location.biome}:${location.climate}:${location.inCave ? 1 : 0}`;
+    return `${state.activeDimension || 'overworld'}:${location.climate}`;
   }
 
   function weatherPool(state, location) {
@@ -137,8 +137,12 @@
     const location = currentLocation(state);
     const key = contextKey(state, location);
 
-    if (!weather.contextKey) setWeatherTarget(state, location, true);
-    else if (weather.contextKey !== key) setWeatherTarget(state, location, true);
+    if (weather.contextKey !== key) {
+      // Older saves used dimension:biome:climate:inCave.
+      const [dimension, , climate] = weather.contextKey.split(':');
+      if (climate && `${dimension}:${climate}` === key) weather.contextKey = key;
+      else setWeatherTarget(state, location, true);
+    }
 
     weather.timer -= dt;
     if (weather.timer <= 0) setWeatherTarget(state, location, false);

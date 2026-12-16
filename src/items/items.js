@@ -8,7 +8,7 @@
     STICK: 'stick',
     TASTY_STICK: 'tasty_stick',
     BERRIES: 'berries',
-    PUMPKIN_FRUIT: 'pumpkin_fruit',
+    PUMPKIN_FRUIT: BLOCK.PUMPKIN,
     PUMPKIN_SEEDS: 'pumpkin_seeds',
     GLASS: 'glass',
     PAPER: 'paper', SNOWBALL: 'snowball', FIREWORK: 'firework',
@@ -243,7 +243,6 @@
     [ITEM.SPAWN_EGG_FIREFLY]: { id: ITEM.SPAWN_EGG_FIREFLY, label: 'Яйцо призыва светлячка', kind: 'spawn_egg', stackLimit: STACK_LIMIT, spawnEggColors: ['#5b7056', '#eaff73'] },
     [ITEM.TASTY_STICK]: { id: ITEM.TASTY_STICK, label: 'Вкусная палка', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 2 },
     [ITEM.BERRIES]: { id: ITEM.BERRIES, label: 'Ягоды', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 8 },
-    [ITEM.PUMPKIN_FRUIT]: { id: ITEM.PUMPKIN_FRUIT, label: 'Тыква', kind: 'food', stackLimit: STACK_LIMIT, foodRestore: 10 },
     [ITEM.PUMPKIN_SEEDS]: { id: ITEM.PUMPKIN_SEEDS, label: 'Тыквенные семена', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
     [ITEM.GLASS]: { id: ITEM.GLASS, label: 'Стекло', kind: 'material', stackLimit: STACK_LIMIT, foodRestore: 0 },
     ...Object.fromEntries([[ITEM.PAPER,'Бумага'],[ITEM.SNOWBALL,'Снежок'],[ITEM.FIREWORK,'Фейерверк'],
@@ -732,7 +731,7 @@
   function getItemDefinition(itemId) {
     if (typeof itemId === 'string') {
       if (itemId.startsWith('parcel:') && Game.winter?.unpack(itemId))
-        return {id:itemId,label:'Подарок',kind:'block',placeable:true,blockId:BLOCK.WRAPPED,stackLimit:1};
+        return {id:itemId,label:BLOCK_LABELS[BLOCK.WRAPPED],kind:'block',placeable:true,blockId:BLOCK.WRAPPED,stackLimit:1};
       if (itemId.startsWith('show:') && Game.shows?.parse(itemId))
         return {...ITEM_DEFS[ITEM.FIREWORK],id:itemId,label:'Фейерверк • '+Game.shows.parse(itemId).name};
     }
@@ -749,6 +748,7 @@
         stackLimit: STACK_LIMIT,
         placeable: PLACEABLE.has(itemId),
         blockId: itemId,
+        foodRestore: itemId === BLOCK.PUMPKIN ? 10 : 0,
       };
     }
     const carved = typeof itemId === 'string' && /^(carved_pumpkin|jack_o_lantern):[0-9a-f]{36}$/.test(itemId);
@@ -802,10 +802,17 @@
 
   function getFoodRestore(itemId) {
     const def = getItemDefinition(itemId);
-    return def && def.kind === 'food' ? def.foodRestore || 0 : 0;
+    return def?.foodRestore || 0;
   }
 
+  const retiredIds = new Map([
+    [41, BLOCK.WATER_FRAME],
+    [158, BLOCK.SNOWMAN_HEAD],
+    ['pumpkin_fruit', BLOCK.PUMPKIN],
+  ]);
+
   Game.items = {
+    retiredIds,
     ITEM,
     getItemDefinition,
     getMaxDurability,

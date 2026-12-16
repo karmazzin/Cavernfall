@@ -142,6 +142,8 @@
 
   function getBlock(state, tx, ty, layer = state._interactionLayer) {
     if (tx < 0 || tx >= WORLD_W || ty < 0 || ty >= WORLD_H) return BLOCK.BEDROCK;
+    // The grid keeps the rear block and its metadata. Mining targets the torch first.
+    if (state.world[ty][tx] !== BLOCK.AIR && (layer == null || layer === 1) && state.wallTorches?.[`${tx},${ty}`]) return BLOCK.TORCH;
     if (layer != null && Game.layers && Game.layers.at(state, tx, ty) !== layer) return BLOCK.AIR;
     return state.world[ty][tx];
   }
@@ -150,6 +152,25 @@
     if (tx < 0 || tx >= WORLD_W || ty < 0 || ty >= WORLD_H) return;
     const previousLayer = layer ?? (Game.layers?.at(state, tx, ty) || 1);
     const key = `${tx},${ty}`;
+    if (state.world[ty][tx] !== BLOCK.AIR && state.wallTorches?.[key]) {
+      if (layer === 3) return false;
+      if (layer !== 2 && id === BLOCK.AIR) {
+        delete state.wallTorches[key];
+        return true;
+      }
+      if (layer === 1 || id === BLOCK.TORCH) return false;
+      if (id === BLOCK.AIR) {
+        // Removing the backing directly leaves a normal freestanding torch.
+        delete state.wallTorches[key];
+        id = BLOCK.TORCH;
+        delete state.blockLayers[key];
+        layer = 1;
+      }
+    }
+    if (id === BLOCK.TORCH && layer === 1 && Game.layers.canMountTorch(state, tx, ty, id, layer)) {
+      (state.wallTorches ||= {})[key] = true;
+      return true;
+    }
     if (layer != null && state.world[ty][tx] !== BLOCK.AIR && Game.layers.at(state, tx, ty) !== layer) return false;
     if (state.world[ty][tx] !== id && state.parcels) delete state.parcels[key];
     if(state.world[ty][tx] !== id && state.carvedPumpkins) delete state.carvedPumpkins[`${tx},${ty}`];
@@ -207,6 +228,10 @@
     let x1 = safeTx;
     while (x1 < WORLD_W - 1 && state.biomeAt[x1 + 1] === 'forest' && !columnHasForestTree(state, x1 + 1)) x1 += 1;
     return x1 - x0 + 1 > 3;
+  }
+
+  function caveStartY(state, tx) {
+    return state.surfaceAt[tx] + 8;
   }
 
   function getLocationInfo(state, tx, ty) {
@@ -333,7 +358,7 @@
     const surfaceY = state.surfaceAt[safeTx];
     const block = getBlock(state, tx, ty);
     const airLike = Game.blocks.GROUND_COVER.has(block) || block === BLOCK.AIR || block === BLOCK.COBWEB || block === BLOCK.TORCH || block === BLOCK.PILLAR || block === BLOCK.LADDER || liquid(block);
-    const inCave = ty >= surfaceY + 8 && airLike;
+    const inCave = ty >= caveStartY(state, safeTx) && airLike;
     const offset = layerOffset(safeTx);
     const deepStart = DEEP_START + offset;
     const dwarfEnd = DWARF_END + offset;
@@ -399,6 +424,7 @@
     setBlock,
     isSolidAtPixel,
     getLocationInfo,
+    caveStartY,
     isLitAt,
     getStaticLightRadius,
     isOpenDoorAt,

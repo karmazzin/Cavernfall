@@ -105,6 +105,8 @@
     const slot = findConsumableSlot(state);
     if (!slot) return false;
     const restore = getFoodRestore(slot.id);
+    const peaceful = state.worldMeta?.mode === 'peaceful';
+    if (peaceful && state.player.health >= Game.combat.getMaxHealth(state)) return false;
     if (slot.id===Game.items.ITEM.GINGER) Game.winter?.unlock(state,'cookie');
     const returnsStick = slot.id === Game.items.ITEM.TASTY_STICK;
     removeFromSlot(slot, 1);
@@ -112,7 +114,12 @@
       state.foods.push({ x: state.player.x, y: state.player.y, w: 12, h: 12, vx: 0, vy: 0, t: 0,
         itemId: Game.items.ITEM.STICK, amount: 1, durability: null, pickupDelay: 0.5 });
     }
-    state.player.satiety = clamp(state.player.satiety + restore, 0, 100);
+    if (peaceful) {
+      const healing = Math.max(1, Math.round(restore / 10));
+      state.player.health = Math.min(Game.combat.getMaxHealth(state), state.player.health + healing);
+    } else {
+      state.player.satiety = clamp(state.player.satiety + restore, 0, 100);
+    }
     return true;
   }
 

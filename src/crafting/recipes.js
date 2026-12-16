@@ -7,7 +7,7 @@
     {name:'Бумага',pattern:[[BLOCK.PLANK]],result:{id:ITEM.PAPER,count:4}},
     {name:'Снежки',pattern:[[BLOCK.SNOW]],result:{id:ITEM.SNOWBALL,count:4}},
     {name:'Снег',pattern:[[ITEM.SNOWBALL,ITEM.SNOWBALL],[ITEM.SNOWBALL,ITEM.SNOWBALL]],result:{id:BLOCK.SNOW,count:1}},
-    {name:'Голова снеговика',pattern:[[ITEM.COAL,BLOCK.SNOW,ITEM.COAL]],result:{id:BLOCK.WINTER_HEAD,count:1}},
+    {name:'Голова снеговика',pattern:[[ITEM.COAL,BLOCK.SNOW,ITEM.COAL]],result:{id:BLOCK.SNOWMAN_HEAD,count:1}},
     {name:'Пряничный человечек (сырой)',pattern:[[null,ITEM.DOUGH,null],[ITEM.DOUGH,ITEM.BERRIES,ITEM.DOUGH],[ITEM.DOUGH,null,ITEM.DOUGH]],result:{id:ITEM.DOUGH_MAN,count:1}},
     {name:'Фейерверки',pattern:[[ITEM.PAPER,ITEM.FIREFLY_JAR,ITEM.PAPER]],result:{id:ITEM.FIREWORK,count:4}},
     {name:'Стол фейерверков',pattern:[[ITEM.PAPER,ITEM.GLASS_JAR,ITEM.PAPER],[BLOCK.PLANK,BLOCK.PLANK,BLOCK.PLANK],[BLOCK.PLANK,null,BLOCK.PLANK]],result:{id:BLOCK.SHOW_TABLE,count:1}},
@@ -527,7 +527,7 @@
       const id = Game.winter?.wrap(gridSlots[4]);
       if (!id) return null;
       const result = {id,count:1};
-      return {recipe:{name:'Подарок',result},result};
+      return {recipe:{name:Game.items.getItemDefinition(BLOCK.WRAPPED).label,result},result};
     }
     if (occupied.length === 2) {
       const carved = occupied.find(slot => Game.carving?.parseItemId(slot.id)?.lit === false);

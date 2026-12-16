@@ -52,6 +52,21 @@
 
   function setupInput(canvas, state, actions) {
     const keys = new Set();
+    const search = document.getElementById('catalogueSearch');
+    search?.addEventListener('focus', () => keys.clear());
+    search?.addEventListener('input', () => {
+      state.crafting.query = search.value;
+      state.crafting.creativePage = 0;
+    });
+    search?.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape' || event.key === 'Enter') {
+        event.preventDefault();
+        event.stopPropagation();
+        search.blur();
+        if (event.key === 'Escape') actions.toggleCrafting();
+      }
+    });
     const mouse = { x: 0, y: 0, down: false, justPressed: false, button: 0 };
     const touchTarget = { x: 0, y: 0, active: false };
     let finger = null, inventoryPress = null;
@@ -173,6 +188,7 @@
       if (isTypingTarget(event.target)) return;
       if (isGameControl(event.code)) event.preventDefault();
       keys.add(event.code);
+      if (state.relics?.aim) Game.relics.readDirection(state, keys);
       actions.unlockAudio();
 
       if (event.code === 'KeyE' && !state.gameOver && !event.repeat) actions.use();
@@ -191,6 +207,7 @@
       if (isTypingTarget(event.target)) return;
       if (isGameControl(event.code)) event.preventDefault();
       keys.delete(event.code);
+      if (state.relics?.aim) Game.relics.readDirection(state, keys);
     }
 
     function onMouseMove(event) {
@@ -265,11 +282,13 @@
         event.preventDefault();
         actions.unlockAudio();
         keys.add(code);
+        if (state.relics?.aim) Game.relics.readDirection(state, keys);
         button.classList.add('is-active');
       }
       function release(event) {
         event.preventDefault();
         keys.delete(code);
+        if (state.relics?.aim) Game.relics.readDirection(state, keys);
         button.classList.remove('is-active');
       }
       button.addEventListener('pointerdown', press);
@@ -300,6 +319,7 @@
       if (dx >= deadZone) keys.add('KeyD');
       if (dy <= -deadZone) keys.add('KeyW');
       if (dy >= deadZone) keys.add('KeyS');
+      if (state.relics?.aim) Game.relics.readDirection(state, keys);
     }
 
     function bindTouchStick() {

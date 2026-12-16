@@ -108,8 +108,7 @@
       if(id!=='glass')r(oak,5,1,6,2);
       if(id==='firefly_jar'){r('#c0f35f',7,7,3,3);r(cream,8,7);}
       if(id==='medicine'){r(leaf,5,8,7,5);r(white,7,7,2,5);r(white,6,9,4);}
-    } else if(id==='pumpkin_fruit')G.worldRenderer.drawBlock(c,B.PUMPKIN,0,0);
-    else if(id==='lost_wind'){for(let i=0;i<3;i++){r('#7dc6d8',1+i*2,4+i*3,11-i,2);r(white,9+i,3+i*3,3);}}
+    } else if(id==='lost_wind'){for(let i=0;i<3;i++){r('#7dc6d8',1+i*2,4+i*3,11-i,2);r(white,9+i,3+i*3,3);}}
     else if(id==='fire_dungeon_key'){r(oak,2,7,13,3);r(gold,2,4,6,7);r(ink,4,6,2,3);r(gold,8,7,7,2);r(gold,12,9,2,3);}
     else return false;
     return true;

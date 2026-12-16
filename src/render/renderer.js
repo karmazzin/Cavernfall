@@ -41,7 +41,7 @@
 
   function weatherTint(type, intensity) {
     const a = clamp(intensity, 0, 1);
-    if (type === WEATHER.RAIN) return `rgba(48,78,118,${0.14 * a})`;
+    if (type === WEATHER.RAIN) return `rgba(39,63,97,${0.39 * a})`;
     if (type === WEATHER.SNOW) return `rgba(220,235,255,${0.12 * a})`;
     if (type === WEATHER.SANDSTORM) return `rgba(210,170,96,${0.22 * a})`;
     if (type === WEATHER.FOG) return `rgba(210,220,230,${0.18 * a})`;
@@ -58,58 +58,6 @@
     return 1 - intensity * 0.65;
   }
 
-  function drawRain(ctx, canvas, time, intensity) {
-    const count = Math.floor(110 + intensity * 150);
-    ctx.save();
-    ctx.strokeStyle = `rgba(180,210,255,${0.3 + intensity * 0.3})`;
-    ctx.lineWidth = 1.2;
-    for (let i = 0; i < count; i += 1) {
-      const x = (i * 29 + time * 520) % (canvas.width + 40) - 20;
-      const y = (i * 53 + time * 740) % (canvas.height + 80) - 40;
-      const len = 9 + intensity * 7;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - 4 - intensity * 3, y + len);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawSnow(ctx, canvas, time, intensity, blizzard = false) {
-    const count = Math.floor((blizzard ? 150 : 85) + intensity * (blizzard ? 160 : 110));
-    ctx.save();
-    ctx.fillStyle = `rgba(255,255,255,${0.46 + intensity * 0.28})`;
-    for (let i = 0; i < count; i += 1) {
-      const wind = blizzard ? 34 : 12;
-      const x = (i * 37 + time * (35 + wind) + Math.sin(i * 13.1 + time * 0.9) * wind) % (canvas.width + 48) - 24;
-      const y = (i * 61 + time * (70 + intensity * 55)) % (canvas.height + 48) - 24;
-      const r = blizzard ? 1.2 + (i % 3) * 0.4 : 1 + (i % 4) * 0.35;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function drawSandstorm(ctx, canvas, time, intensity) {
-    const count = Math.floor(120 + intensity * 180);
-    ctx.save();
-    ctx.fillStyle = `rgba(228,196,122,${0.08 + intensity * 0.1})`;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = `rgba(236,210,150,${0.2 + intensity * 0.22})`;
-    ctx.lineWidth = 1.4;
-    for (let i = 0; i < count; i += 1) {
-      const x = (i * 41 + time * (220 + intensity * 260)) % (canvas.width + 90) - 45;
-      const y = (i * 23 + Math.sin(time * 0.7 + i) * 18 + time * 12) % (canvas.height + 24) - 12;
-      const len = 10 + intensity * 16;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + len, y + randSign(i) * 1.2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
   function drawFog(ctx, canvas, time, intensity) {
     const layers = 6;
     ctx.save();
@@ -124,22 +72,6 @@
       grad.addColorStop(1, `rgba(232,238,246,0)`);
       ctx.fillStyle = grad;
       ctx.fillRect(0, y, canvas.width, h);
-    }
-    ctx.restore();
-  }
-
-  function drawAshfall(ctx, canvas, time, intensity) {
-    const count = Math.floor(70 + intensity * 120);
-    ctx.save();
-    ctx.fillStyle = `rgba(255,122,74,${0.05 + intensity * 0.05})`;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = `rgba(70,54,52,${0.28 + intensity * 0.24})`;
-    for (let i = 0; i < count; i += 1) {
-      const x = (i * 43 + Math.sin(time * 0.6 + i) * 22 + time * 28) % (canvas.width + 40) - 20;
-      const y = (i * 67 + time * (42 + intensity * 24)) % (canvas.height + 40) - 20;
-      const w = 2 + (i % 3);
-      const h = 2 + ((i + 1) % 3);
-      ctx.fillRect(x, y, w, h);
     }
     ctx.restore();
   }
@@ -161,10 +93,6 @@
       ctx.fillRect(-24, y, canvas.width + 48, h);
     }
     ctx.restore();
-  }
-
-  function randSign(i) {
-    return i % 2 === 0 ? -1 : 1;
   }
 
   function pseudoStar(seed) {
@@ -213,20 +141,6 @@
       }
     }
     ctx.restore();
-  }
-
-  function drawWeatherOverlay(ctx, canvas, weather, time) {
-    const intensity = clamp(weather.intensity, 0, 1);
-    if (intensity <= 0.02 || weather.type === WEATHER.CLEAR) return;
-    if (weather.type === WEATHER.RAIN) drawRain(ctx, canvas, time, intensity);
-    else if (weather.type === WEATHER.SNOW) drawSnow(ctx, canvas, time, intensity, false);
-    else if (weather.type === WEATHER.SANDSTORM) drawSandstorm(ctx, canvas, time, intensity);
-    else if (weather.type === WEATHER.FOG) drawFog(ctx, canvas, time, intensity);
-    else if (weather.type === WEATHER.ASHFALL) drawAshfall(ctx, canvas, time, intensity);
-    else if (weather.type === WEATHER.BLIZZARD) {
-      drawFog(ctx, canvas, time, intensity * 0.72);
-      drawSnow(ctx, canvas, time, intensity, true);
-    } else if (weather.type === WEATHER.HEAT_HAZE) drawHeatHaze(ctx, canvas, time, intensity);
   }
 
   function ensureDarknessMask(canvas) {
@@ -717,6 +631,29 @@
     return state.biomeAt[tx] === 'lava_lake' ? BLOCK.BASALT : BLOCK.RED_EARTH;
   }
 
+  function drawControlHints(ctx, canvas, state, input, camera) {
+    const hints = Game.interaction.controlHints(state, input, camera);
+    if (!hints.length) return;
+    ctx.save();
+    ctx.font = 'bold 13px Arial';
+    const width = Math.max(...hints.map(([, text]) => ctx.measureText(text).width)) + 74;
+    const x = canvas.width - width - 12;
+    ctx.fillStyle = 'rgba(20, 17, 15, .81)';
+    ctx.fillRect(x, 12, width, hints.length * 26 + 12);
+    hints.forEach(([key, text], i) => {
+      const y = 18 + i * 26;
+      ctx.fillStyle = '#58432f';
+      ctx.fillRect(x + 7, y + 2, 46, 22);
+      ctx.fillStyle = '#ffdb99';
+      ctx.textAlign = 'center';
+      ctx.fillText(key, x + 30, y + 18);
+      ctx.fillStyle = '#fff8ec';
+      ctx.textAlign = 'left';
+      ctx.fillText(text, x + 61, y + 18);
+    });
+    ctx.restore();
+  }
+
   function drawFireDungeonGuide(ctx, canvas, state) {
     if (state.activeDimension !== 'fire' || !state.fireDungeon || !hasFireDungeonKey(state)) return;
     const d = state.fireDungeon;
@@ -906,13 +843,15 @@
     if (cachedTerrain) drawMasonry(ctx,state,renderCamera,startX,startY,endX,endY);
     const details = Game.graphics?.enabled;
     const christmasTerrain = Game.christmas?.isWorld(state);
+    const mountedLights = [];
     for (let y = startY; y <= endY; y += 1) {
       for (let x = startX; x <= endX; x += 1) {
-        const id = getVisibleBlockId(state, x, y, getBlock(state, x, y));
+        const id = getVisibleBlockId(state, x, y, state.world[y][x]);
         if (id === BLOCK.AIR) continue;
         const sx = x * TILE - renderCamera.x;
         const sy = y * TILE - renderCamera.y;
         const secondLayer = Game.layers.at(state, x, y) === 2;
+        if (secondLayer && state.wallTorches?.[`${x},${y}`]) mountedLights.push({sx, sy, x, y});
         if (cachedTerrain && masonry.has(id) && Game.layers.at(state,x,y)===1) continue;
         if (christmasTerrain && Game.christmasRenderer.drawTerrainBlock(ctx, id, sx, sy, secondLayer)) continue;
         if (secondLayer && drawSecondLayerBlock(ctx, id, sx, sy)) continue;
@@ -938,6 +877,11 @@
         }
         ctx.restore();
       }
+    }
+
+    for (const {sx, sy, x, y} of mountedLights) {
+      drawBlock(ctx, BLOCK.TORCH, sx, sy, time);
+      if (details) Game.graphics.particles(ctx, BLOCK.TORCH, sx, sy, x, y, time);
     }
 
     const hoveredChest = getHoveredChest(state, renderCamera, input, canvas);
@@ -1073,6 +1017,7 @@
 
     if (darkness > 0) drawDarknessMask(ctx, view, state, renderCamera, input, location, darkness);
     Game.shows?.draw(ctx,state,renderCamera);
+    if (state.relics) Game.drawRelics(ctx, state, renderCamera, view, time);
 
     ctx.restore();
 
@@ -1081,11 +1026,14 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    drawWeatherOverlay(ctx, canvas, weather, time);
+    if (weather.intensity > .02 && weather.type === WEATHER.FOG) drawFog(ctx, canvas, time, weather.intensity);
+    if (weather.intensity > .02 && weather.type === WEATHER.HEAT_HAZE) drawHeatHaze(ctx, canvas, time, weather.intensity);
+    Game.precipitation.draw(ctx, canvas, state, renderCamera, weather, time, location.inCave);
     Game.horrorRenderer?.storm(ctx,canvas,state,renderCamera);
     drawSpeechBubbles(ctx, canvas, state, renderCamera);
 
     drawUI(ctx, canvas, state, phase);
+    drawControlHints(ctx, canvas, state, input, camera);
     drawFireDungeonGuide(ctx, canvas, state);
     drawCraftingOverlay(ctx, canvas, state, input);
     drawPauseOverlay(ctx, canvas, state);

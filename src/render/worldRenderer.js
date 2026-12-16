@@ -384,7 +384,7 @@
     } else if (id === BLOCK.WATER_FRAME) {
       ctx.fillStyle = '#3a5f71';
       ctx.fillRect(x, y, TILE, TILE);
-      ctx.fillStyle = '#6fa7c2';
+      ctx.strokeStyle = '#6fa7c2';
       ctx.strokeRect(x + 1.5, y + 1.5, TILE - 3, TILE - 3);
       ctx.fillStyle = '#95dfff';
       ctx.fillRect(x + 4, y + 4, TILE - 8, TILE - 8);

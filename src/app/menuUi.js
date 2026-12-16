@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const release = { title: 'Дыши и обновляйся', version: '3.0.0.0' };
+  const release = { title: 'Баги вон', version: '3.1.0.0' };
   const { biomeLabel, getSelectableSingleBiomes, getVillageBiomes } = Game.world;
 
   function escapeHtml(value) {
@@ -13,6 +13,7 @@
   }
 
   function modeLabel(mode) {
+    if (mode === 'peaceful') return 'Мирный';
     if (mode === 'creative') return 'Творческий';
     if (mode === 'infinite_inventory') return 'Бесконечный инвентарь';
     if (mode === 'spectator') return 'Спектатор';
@@ -55,7 +56,6 @@
           ${Game.christmas?.isAvailable() ? '<button class="menu-btn menu-btn-christmas" data-menu-action="open-christmas">Рождественский режим</button>' : ''}
           ${Game.horror.isAvailable() ? '<button class="menu-btn menu-btn-horror" data-menu-action="open-horror">Играть в страшном режиме</button>' : ''}
           <button class="menu-btn" data-menu-action="open-load">Загрузить Сохраненные Миры</button>
-          <button class="menu-btn" data-menu-action="receive-gift">Получить подарок</button>
           <button class="menu-btn" data-menu-action="winter-options">Настройки</button>
           <button class="menu-btn" data-menu-action="open-encyclopedia">Энциклопедия</button>
           ${mobileClient ? '' : '<button class="menu-btn" data-menu-action="open-assistant">Спросить у чат-бота</button>'}
@@ -96,6 +96,7 @@
                 <button class="menu-mode-btn ${model.mode === 'hardcore' ? 'is-active' : ''}" data-menu-mode="hardcore">Хардкор</button>
               ` : `
                 <button class="menu-mode-btn ${model.mode === 'survival' ? 'is-active' : ''}" data-menu-mode="survival">Выживание</button>
+                <button class="menu-mode-btn ${model.mode === 'peaceful' ? 'is-active' : ''}" data-menu-mode="peaceful">Мирный</button>
                 <button class="menu-mode-btn ${model.mode === 'creative' ? 'is-active' : ''}" data-menu-mode="creative">Творческий</button>
                 <button class="menu-mode-btn ${model.mode === 'infinite_inventory' ? 'is-active' : ''}" data-menu-mode="infinite_inventory">Бесконечный инвентарь</button>
                 <button class="menu-mode-btn ${model.mode === 'spectator' ? 'is-active' : ''}" data-menu-mode="spectator">Спектатор</button>
@@ -127,6 +128,8 @@
           ? 'Зимний праздник: дружелюбные мобы, Дед Мороз, олени и снеговики. Подарки под ёлками и один подарок каждому за игровой день от Деда Мороза. Сохранённый мир доступен круглый год.'
           : horror
           ? 'Вечная ночь в страшном болоте. Пустой инвентарь, заброшенная хижина и резной верстак. Скелеты и ведьмы охотятся в темноте. Хардкор — одна жизнь. Сохранённый мир доступен круглый год.'
+          : model.mode === 'peaceful'
+          ? 'Без голода и обычных врагов. Боссы остаются. Урон вдвое меньше, воздуха хватает вдвое дольше. Еда лечит, а каждые 3 секунды возвращается 1 единица здоровья.'
           : model.mode === 'spectator'
               ? 'В режиме спектатора игрок проходит сквозь блоки, не получает урон, не видит HUD и не может ни с чем взаимодействовать.'
           : model.mode === 'infinite_inventory'

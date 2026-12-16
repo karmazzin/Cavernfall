@@ -922,3 +922,18 @@ body.touch-mode.inventory-open .touch-close {
   background:#23494a;border:2px solid #79a793;border-radius:0;color:#f4faff;
 }
 .renewed .assistant-root button:hover {background:#366758}
+
+#catalogueSearch {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  background: #17120f;
+  border: 2px solid #bd8d56;
+  color: #fff3da;
+  font: 16px Arial, sans-serif;
+  padding: 0 10px;
+  color-scheme: dark;
+  user-select: text;
+  touch-action: auto;
+}
+#catalogueSearch:focus { outline: 1px solid #ffdc93; }

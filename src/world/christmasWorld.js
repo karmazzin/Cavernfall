@@ -24,7 +24,7 @@
         (dx+k)%3===0?B.FESTIVE_LEAF:B.SPRUCE_LEAF,2);
     }
     put(s,cx,a.floor-10,B.TREE_STAR,2);
-    for(const dx of [-4,-2,2,4])put(s,cx+dx,a.floor-1,B.GIFT);
+    put(s,cx-4,a.floor-1,B.GIFT);
     return a;
   }
   function house(s,cx,floor,width=6) {
@@ -133,7 +133,10 @@
     s.player.x=center*T-s.player.w/2;s.player.y=floor*T-s.player.h;s.player.vx=0;s.player.vy=0;
     s.ui.noticeText='С Новым годом! Здесь все дружат. Подарки ждут под ёлками.';s.ui.noticeTimer=7;
     const siteVillage=s.christmas.structures.find(a=>a.kind==='winter_village');
-    G.winter?.trees(s,[{type:'winter_village',bounds:siteVillage}]);
+    const sites = s.christmas.structures.filter(a => a.kind === 'christmas_tree').map(a => ({
+      x: (a.x0 + a.x1) / 2, floor: a.floor, offsets: [-2, 2, 4], santa: a,
+    }));
+    G.winter.trees(s,[{type:'winter_village',bounds:siteVillage}], sites);
     G.layers.initialize(s);
   }
   G.christmasWorld={generate};

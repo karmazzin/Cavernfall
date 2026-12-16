@@ -179,7 +179,7 @@
     const under = getBlock(state, footTx, footTy);
     const inBody = getBlock(state, footTx, Math.floor((player.y + player.h / 2) / TILE));
 
-    if (['survival', 'hardcore', 'infinite_inventory'].includes(state.worldMeta.mode) &&
+    if (['survival', 'peaceful', 'hardcore', 'infinite_inventory'].includes(state.worldMeta.mode) &&
         (player.layer || 1) === 1 && player.cactusDamageCooldown <= 0) {
       // Physics leaves a 0.01px gap against solid blocks; include that contact gap.
       const margin = 0.02;

@@ -72,3 +72,46 @@ test('database fallback promo redemption is recovered before another tab creates
  const result=await second.G.promoCodes.withCreationLock(()=>second.G.promoCodes.validate('DBCODE'));
  assert.equal(result.error,'Этот промокод есть, но вы его уже использовали');
 });
+
+test('gift history survives full localStorage, reload and a cancelled send', async () => {
+  const values = new Map();
+  const db = databaseDouble();
+  const worlds = db.open;
+  db.open = name => {
+    if (name !== 'cavernfall-gifts-v1') return worlds();
+    const request = {};
+    request.result = { transaction() {
+      const tx = {};
+      const store = {
+        get(key) {
+          const result = { result: values.get(key) };
+          queueMicrotask(() => result.onsuccess?.());
+          return result;
+        },
+        put(value, key) { values.set(key, value); return {}; },
+        add(value, key) {
+          if (values.has(key)) tx.error = { name: 'ConstraintError' };
+          else values.set(key, value);
+          return {};
+        },
+        delete(key) { values.delete(key); return {}; },
+      };
+      tx.objectStore = () => store;
+      setImmediate(() => tx.error ? tx.onabort() : tx.oncomplete());
+      return tx;
+    } };
+    setImmediate(() => request.onsuccess());
+    return request;
+  };
+  const storage = new Map([['cf-last-sent', 'legacy'], ['cf-parcel-v1-old', 'sent']]);
+  const { G } = load(db, storage);
+  assert.equal(await G.giftStorage.lastCode(), 'legacy');
+  await assert.rejects(G.giftStorage.reserve('cf-parcel-v1-old'), /использован/);
+  await G.giftStorage.reserve('cf-parcel-v1-first', 'first');
+  const rollback = await G.giftStorage.reserve('cf-parcel-v1-second', 'second');
+  await rollback();
+  const fresh = load(db, storage).G.giftStorage;
+  assert.equal(await fresh.lastCode(), 'first');
+  await assert.rejects(fresh.reserve('cf-parcel-v1-first'), /использован/);
+  await fresh.reserve('cf-parcel-v1-second');
+});

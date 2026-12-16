@@ -248,8 +248,12 @@
 
   function drawTrackedCompass(ctx, canvas, state) {
     const targetKey = state.pause && state.pause.activeCompassTarget;
-    if (!targetKey) return;
-    const target = getTrackedCompassTarget(state, targetKey);
+    const meta = state.airWorldMeta;
+    const entrance = state.activeDimension === 'air' && meta?.hiddenApartmentsVisible &&
+      Game.inventory.selectedItemId(state) === Game.items.ITEM.AIR_THIEF_MAGNET && meta.thiefPortalApartment;
+    const target = entrance
+      ? { label: 'Портал в укрытие вора', x: (entrance.portalX + 0.5)*TILE, y: (entrance.portalY + 0.5)*TILE }
+      : targetKey && getTrackedCompassTarget(state, targetKey);
     if (!target) return;
     const mobile = isMobileUi(canvas, state);
     const layout = getHotbarLayout(canvas, state);
@@ -292,14 +296,17 @@
     const tx = Math.floor((state.player.x + state.player.w / 2) / TILE);
     const ty = Math.floor((state.player.y + state.player.h / 2) / TILE);
     const biome = biomeLabel(getLocationInfo(state, tx, ty).biome);
+    const peaceful = state.worldMeta.mode === 'peaceful';
     const rows = [];
     if (creative) {
       const flight = (mobile || state.player.creativeFlight) ? 'вкл' : 'выкл';
       rows.push({ text: `Творческий • Полет: ${flight}` });
     } else {
       rows.push({ text: `Жизни: ${Math.ceil(state.player.health)}/${maxHealth}`, color: '#ffb3ac' });
-      rows.push({ text: `Сытость: ${Math.ceil(state.player.satiety)}/100`, color: '#ffda80' });
+      if (!peaceful) rows.push({ text: `Сытость: ${Math.ceil(state.player.satiety)}/100`, color: '#ffda80' });
     }
+    if (state.player.emberCooldown > 0) rows.push({ text: `Рывок: ${Math.ceil(state.player.emberCooldown)} с`, color: '#ffc083' });
+    if (state.player.elementsCooldown > 0) rows.push({ text: `Стихии: ${Math.ceil(state.player.elementsCooldown)} с`, color: '#8eeaff' });
     if (state.worldMeta.worldType !== 'seasons') rows.push({ text: `Биом: ${biome}` });
     rows.push({ text: `Фаза: ${phaseLabel(phase.phase)}` });
     if (!creative) {
@@ -322,7 +329,7 @@
     ctx.font = `${fontSize}px Arial`;
     const contentWidth = Math.max(200, ...rows.map(row => ctx.measureText(row.text).width));
     const panelW = Math.min(canvas.width - panelX * 2, contentWidth + padding * 2);
-    const barSpace = creative ? 0 : 30;
+    const barSpace = creative ? 0 : peaceful ? 15 : 30;
     const panelH = padding * 2 + (rows.length + 1) * lineHeight + barSpace;
     ctx.fillStyle = 'rgba(12,18,24,0.78)';
     ctx.fillRect(panelX, panelY, panelW, panelH);
@@ -339,7 +346,9 @@
       rowY += lineHeight;
     }
     if (!creative) {
-      for (const [value, color] of [[state.player.health / maxHealth, '#e85b55'], [state.player.satiety / 100, '#eebc50']]) {
+      const bars = [[state.player.health / maxHealth, '#e85b55']];
+      if (!peaceful) bars.push([state.player.satiety / 100, '#eebc50']);
+      for (const [value, color] of bars) {
         ctx.fillStyle = 'rgba(255,255,255,0.16)';
         ctx.fillRect(textX, rowY - fontSize + 2, availableWidth, 8);
         ctx.fillStyle = color;
@@ -362,8 +371,9 @@
     drawHotbar(ctx, canvas, state);
     drawTrackedCompass(ctx, canvas, state);
 
-    if (state.ui && state.ui.noticeText) {
-      const text = state.ui.noticeText;
+    const hint = Game.relics?.hint(state);
+    const text = state.relics?.aim ? hint : state.ui?.noticeText || hint;
+    if (text) {
       ctx.font = `${mobile ? 13 : 16}px Arial`;
       const textW = ctx.measureText(text).width;
       const boxW = textW + 22;

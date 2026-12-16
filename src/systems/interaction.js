@@ -43,6 +43,7 @@
 
 
   function getBlockDrop(blockId, state, tx, ty) {
+    if (blockId === BLOCK.TORCH) return { id: BLOCK.TORCH, count: 1 };
     if (blockId === BLOCK.STALAGMITE) return { id: BLOCK.STALACTITE, count: 1 };
     const carved = state.carvedPumpkins?.[`${tx},${ty}`];
     if (carved && Game.carving?.parseItemId(carved)) return { id: carved, count: 1 };
@@ -150,7 +151,7 @@
   }
 
   function guardAshCache(state, tx, ty) {
-    if (!isAshCacheChest(state, tx, ty)) return false;
+    if (state.worldMeta?.mode === 'peaceful' || !isAshCacheChest(state, tx, ty)) return false;
     const cache = state.fireWorldMeta.ashCache;
     if (cache.guardianDefeated) return false;
     spawnAshGuardian(state, cache);
@@ -195,6 +196,8 @@
       wy: best.ty * TILE + TILE / 2,
       pointerX,
       pointerY,
+      worldX,
+      worldY,
     };
   }
 
@@ -202,7 +205,8 @@
     if (id === BLOCK.DOOR) return Game.doorSystem.canPlaceDoor(state, tx, ty, layer);
     if (!Game.caveFeatures.canPlace(state, tx, ty, id, layer)) return false;
     if (!PLACEABLE.has(id) && !(hasCreativePlacement(state) && typeof id === 'number' && id !== BLOCK.AIR && id !== BLOCK.BEDROCK)) return false;
-    const targetBlock = getBlock(state, tx, ty);
+    if (Game.layers.canMountTorch(state, tx, ty, id, layer)) return true;
+    const targetBlock = getBlock(state, tx, ty, null);
     if (targetBlock !== BLOCK.AIR && targetBlock !== BLOCK.WATER && targetBlock !== BLOCK.LAVA) return false;
     if (id === BLOCK.GOLDEN_FLOWER) {
       const below = getBlock(state, tx, ty + 1);
@@ -490,7 +494,7 @@
       state.player.y = (target.refuge.portalY - 2) * TILE;
       state.player.vx = 0;
       state.player.vy = 0;
-      if (!state.airThief && Game.airThiefEntity && Game.airThiefEntity.createAirThief) {
+      if (!target.refuge.cleared && !state.airThief && Game.airThiefEntity && Game.airThiefEntity.createAirThief) {
         state.airThief = Game.airThiefEntity.createAirThief(target.refuge.thiefX, target.refuge.thiefY, {
           x0: (target.refuge.x0 + 1) * TILE,
           x1: target.refuge.x1 * TILE,
@@ -507,7 +511,7 @@
       state.ui.noticeTimer = 3;
       return true;
     }
-    if (target.apartment) {
+    if (target.apartment && state.airWorldMeta.hiddenApartmentsVisible) {
       state.player.x = target.apartment.centerX * TILE;
       state.player.y = (target.apartment.roomY1 - 2) * TILE;
     } else if (state.airWorldMeta && state.airWorldMeta.castle) {
@@ -554,6 +558,98 @@
     setBlock(state, tx, ty, nextBlock, layer);
   }
 
+  function canOpenChest(state, tx, ty) {
+    const layer = Game.layers.at(state, tx, ty);
+    return layer === 1 || (layer === 2 &&
+      Game.chestSystem.getChestAt(state, tx, ty)?.ownerSettlementId?.startsWith('human-village-'));
+  }
+
+  function isPlantingItem(id) {
+    return id === ITEM.WHEAT_SEEDS || id === ITEM.CARROT_SEEDS || id === ITEM.PUMPKIN_SEEDS || Game.blocks.SAPLINGS.has(id);
+  }
+
+  function mouseHints(state, input, camera, id, def) {
+    const p = state.player;
+    if (state.relics?.aim) return [['WASD', 'Направление'], ['ЛКМ', 'Отменить рывок']];
+    if (id === ITEM.EMBER_CORE || id === ITEM.FOUR_ELEMENTS_ARTIFACT) {
+      const cooldown = id === ITEM.EMBER_CORE ? p.emberCooldown : p.elementsCooldown;
+      return cooldown > 0 || state.relics?.dash ? [] : [['ЛКМ', 'Активировать']];
+    }
+    if (id === ITEM.SNOWBALL) return [['ЛКМ', 'Бросить снежок']];
+    if (Game.shows?.parse(id)) return [['ЛКМ', 'Запустить салют']];
+    const { tx, ty, wx, wy } = resolvePointerTarget(state, input, camera);
+    if (Math.hypot(wx - p.x - p.w / 2, wy - p.y - p.h / 2) > 110) return [];
+    const over = m => m && wx >= m.x && wx <= m.x + m.w && wy >= m.y && wy <= m.y + m.h;
+    const human = state.humans.find(m => over(m) && Game.layers.same(p, m));
+    if (human) return human.role === 'guard' ? [] : [['ЛКМ', 'Торговать']];
+    const dwarf = state.dwarves.find(over);
+    if (dwarf) {
+      const home = state.dwarfColony?.settlements?.find(s => s.id === dwarf.settlementId);
+      if (home && !home.hostileToPlayer && !home.alertLevel && Game.layers.same(p, dwarf)) return [['ЛКМ', 'Торговать']];
+    }
+    const animal = state.animals.find(over);
+    if (animal && id === ITEM.WHEAT && Game.layers.same(p, animal)) return [['ЛКМ', 'Покормить']];
+    const wild = state.wildlife?.find(over);
+    if (wild?.kind === 'firefly' && id === ITEM.GLASS_JAR) return [['ЛКМ', 'Поймать']];
+    if ((wild?.kind === 'wolf' && id === ITEM.TASTY_STICK) ||
+        (wild?.kind === 'tiger' && id === ITEM.RAW_MUTTON)) return [['ЛКМ', 'Покормить']];
+    if (wild?.tamed) return [['ПКМ', wild.sitting ? 'Позвать' : 'Оставить здесь']];
+    if (wild || animal || dwarf || state.zombies.some(over) || state.spiders.some(over) ||
+        state.fireGuards?.some(over) || state.horrorMobs?.some(over) || Game.layers.singles.some(key => over(state[key]))) {
+      return Game.christmas?.isWorld(state) || wild?.kind === 'spirit' ? [] : [['ЛКМ', 'Атаковать']];
+    }
+
+    const block = getBlock(state, tx, ty);
+    const empty = block === BLOCK.AIR || block === BLOCK.WATER || block === BLOCK.LAVA;
+    const layer = Game.layers.selected(state, input);
+    let left, right;
+    if (Game.layers.canMountTorch(state, tx, ty, id, layer)) left = 'Поставить факел';
+    else if (def?.kind === 'bucket') {
+      if (def.liquidBlock == null && empty && block !== BLOCK.AIR && Game.layers.at(state, tx, ty) === layer) left = 'Набрать жидкость';
+      if (def.liquidBlock != null && block === BLOCK.AIR) left = 'Вылить жидкость';
+    } else if (isPlantingItem(id)) {
+      if (Game.farming.tryPlant(state, tx, ty, true)) left = 'Посадить';
+    } else if (id === ITEM.FIREFLY_JAR && block === BLOCK.AIR) left = 'Выпустить светлячка';
+    else if (block === BLOCK.CARVING_BENCH && layer === 1) left = 'Открыть верстак';
+    else if (block === BLOCK.BERRY_BUSH_RIPE) left = 'Собрать ягоды';
+    else if (block === BLOCK.CHEST && canOpenChest(state, tx, ty)) left = 'Открыть сундук';
+    else if (empty) {
+      const place = selectedPlaceableId(state) || (hasCreativePlacement(state) && id);
+      if (def?.kind === 'spawn_egg' && Game.spawnEggSystem.canSummon(state, id, tx, ty, layer)) left = 'Призвать';
+      else if (id === ITEM.FINAL_AMULET && block === BLOCK.AIR) left = 'Активировать';
+      else if (id === ITEM.GREAT_TREE_SAPLING && block === BLOCK.AIR) left = 'Посадить';
+      else if (place && canPlaceBlock(state, tx, ty, place, layer)) left = 'Поставить блок';
+    } else if (block !== BLOCK.BEDROCK && (isCreative(state) || Number.isFinite(getBreakTime(block, selectedToolId(state))))) {
+      left = 'Ломать блок';
+    }
+    if (Game.winter?.giftBlocks.has(block)) right = 'Открыть подарок';
+    else if (block === BLOCK.SHOW_TABLE) right = 'Настроить салют';
+    else if (block === BLOCK.DOOR) right = 'Открыть / закрыть';
+    else if (id === BLOCK.DOOR && empty) right = left;
+    else if (id != null) right = 'Выбросить предмет';
+    return [['ЛКМ', left], ['ПКМ', right]].filter(([, label]) => label);
+  }
+
+  function controlHints(state, input, camera) {
+    if (state.settings?.controlHints === false || state.ui?.controlMode === 'touch' || isSpectator(state) ||
+        state.pause?.open || state.crafting?.open || state.carving?.open || state.gameOver ||
+        state.endingScene?.active || state.player.sleeping || Game.winterUi?.busy()) return [];
+    const id = selectedItemId(state);
+    const def = Game.items.getItemDefinition(id);
+    const hints = mouseHints(state, input, camera, id, def);
+    if (!(state.player.portalCooldown > 0) && Game.portalSystem.findUsablePortal(state, input, camera)) hints.push(['E', 'Войти в портал']);
+    else if (Game.waterDimensionSystem.getDomeActionTarget(state)) hints.push(['E', 'Снять купол']);
+    else if (findUsableWaterCrystal(state, input, camera) || findUsableAirCrystal(state, input, camera)) hints.push(['E', 'Взять кристалл']);
+    else if (findUsableAirEntrance(state) || findUsableAirThiefPortal(state)) hints.push(['E', 'Активировать вход']);
+    else if (findUsableDungeonSeal(state, input, camera) && countItem(state, ITEM.FIRE_DUNGEON_KEY)) hints.push(['E', 'Снять печать']);
+    else if (findUsablePillow(state, input, camera)) hints.push(['E', 'Спать']);
+    else if (findUsableDoor(state, input, camera)) hints.push(['E', 'Открыть / закрыть дверь']);
+    else if (def?.foodRestore > 0) hints.push(['E', 'Съесть']);
+    if (isCreative(state)) hints.push(['F', state.player.creativeFlight ? 'Выключить полёт' : 'Включить полёт']);
+    hints.push(['Y', 'Инвентарь']);
+    return hints;
+  }
+
   function handleMouse(state, input, camera, dt) {
     if (isSpectator(state)) {
       state.breaking = null;
@@ -581,6 +677,13 @@
     const wx = pointer.wx;
     const wy = pointer.wy;
     const rightClick = input.mouse.button === 2;
+    if (!state.gameOver && (state.relics?.aim ||
+        [ITEM.EMBER_CORE, ITEM.FOUR_ELEMENTS_ARTIFACT].includes(selectedItemId(state)))) {
+      if (input.mouse.button === 0 && input.mouse.justPressed) Game.relics.use(state, input.keys, pointer.worldX, pointer.worldY);
+      state.breaking = null;
+      input.mouse.justPressed = false;
+      return;
+    }
     const dist = Math.hypot(
       tx * TILE + TILE / 2 - (state.player.x + state.player.w / 2),
       ty * TILE + TILE / 2 - (state.player.y + state.player.h / 2)
@@ -845,8 +948,9 @@
       return;
     }
 
-    const block = getBlock(state, tx, ty);
     const heldId = selectedItemId(state);
+    const mounting = !rightClick && Game.layers.canMountTorch(state, tx, ty, heldId, placementLayer);
+    const block = mounting ? BLOCK.AIR : getBlock(state, tx, ty);
     const heldDef = Game.items.getItemDefinition(heldId);
     if (!rightClick && heldDef?.kind === 'bucket') {
       if (input.mouse.justPressed) useBucket(state, tx, ty, placementLayer, heldDef);
@@ -854,7 +958,7 @@
       input.mouse.justPressed = false;
       return;
     }
-    if (!rightClick && (heldId === ITEM.WHEAT_SEEDS || heldId === ITEM.CARROT_SEEDS || heldId === ITEM.PUMPKIN_SEEDS || Game.blocks.SAPLINGS.has(heldId))) {
+    if (!rightClick && isPlantingItem(heldId)) {
       if (input.mouse.justPressed) Game.farming.tryPlant(state, tx, ty);
       state.breaking = null;
       input.mouse.justPressed = false;
@@ -909,8 +1013,7 @@
     }
 
     if (block === BLOCK.CHEST && input.mouse.justPressed &&
-        (Game.layers.at(state, tx, ty) === 1 || (Game.layers.at(state, tx, ty) === 2 &&
-          Game.chestSystem.getChestAt(state,tx,ty)?.ownerSettlementId?.startsWith('human-village-')))) {
+        canOpenChest(state, tx, ty)) {
       Game.crafting.openChest(state, tx, ty);
       state.breaking = null;
       input.mouse.justPressed = false;
@@ -1070,6 +1173,7 @@
     useNearbyAirThiefPortal,
     useNearbyDungeonSeal,
     findUsableDungeonSeal,
+    controlHints,
     handleMouse,
     useNearbyEchoTemple: undergroundQuestSystem.useNearbyEchoTemple,
     useNearbyEchoShard: undergroundQuestSystem.useNearbyEchoShard,

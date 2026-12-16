@@ -261,6 +261,7 @@
     state.player.sleepRespawnHistory = [];
     if (meta.mode !== 'creative' && meta.mode !== 'spectator' && meta.mode !== 'hardcore_spectator' && meta.mode !== 'infinite_inventory') seedStarterInventory();
     Game.promoCodes.applyChest(state, meta.promoCode);
+    Game.state.enforcePeacefulMode(state);
   }
 
   function startNewWorld(options) {
@@ -327,6 +328,7 @@
     if (!loadedState) return false;
     replaceState(loadedState);
     retrofitWorldFeatures(state);
+    Game.state.enforcePeacefulMode(state);
     Game.layers.initialize(state);
     ensureDimensions(state);
     app.currentWorldId = worldId;
@@ -416,6 +418,7 @@
     }
     const modeLabels = {
       survival: 'Выживание',
+      peaceful: 'Мирный',
       hardcore: 'Хардкор',
       creative: 'Творческий',
       infinite_inventory: 'Бесконечный инвентарь',
@@ -429,6 +432,7 @@
     }
 
     state.worldMeta.mode = mode;
+    Game.state.enforcePeacefulMode(state);
     state.worldMeta.updatedAt = Date.now();
 
     if (mode !== 'creative') state.player.creativeFlight = false;
@@ -521,12 +525,15 @@
       if (button.id === 'compass_track_underground_castle') {
         state.pause.activeCompassTarget = state.pause.activeCompassTarget === 'underground_castle' ? null : 'underground_castle';
       }
+      if (button.id === 'mode_peaceful') applyWorldMode('peaceful');
       if (button.id === 'mode_survival') applyWorldMode('survival');
       if (button.id === 'mode_hardcore') applyWorldMode('hardcore');
       if (button.id === 'mode_creative') applyWorldMode('creative');
       if (button.id === 'mode_infinite_inventory') applyWorldMode('infinite_inventory');
       if (button.id === 'mode_spectator') applyWorldMode('spectator');
+      if (button.id === 'receive-gift') Game.winterUi.receive(state,()=>saveCurrentWorld(false,true));
       if (button.id === 'winter') Game.winterUi.options(state,()=>saveCurrentWorld(false,true));
+      if (button.id === 'hints') state.settings.controlHints = state.settings.controlHints === false;
       if (button.id === 'graphics') Game.graphics.set(!Game.graphics.enabled);
       if (button.id === 'toggle_speech') {
         if (!state.settings) state.settings = {};
@@ -597,7 +604,6 @@
     },
     onAction(action, worldId) {
       if (app.creatingWorld) return;
-      if (action === 'receive-gift') { Game.winterUi.receive(refreshWorldList); return; }
       if (action === 'winter-options') { Game.winterUi.options(); return; }
       if (action === 'open-christmas' && Game.christmas.isAvailable()) {
         app.newWorld = Game.christmas.prepareOptions({ ...app.newWorld, worldType: 'christmas' });
@@ -649,6 +655,7 @@
         if (skipEndingScene) skipEndingScene(state);
         return;
       }
+      if (state.pause.open || state.gameOver || state.crafting.open || state.carving?.open) return;
       if (!useNearbyPortal(state, input, camera) && !useNearbyWaterDome(state) && !useNearbyWaterCrystal(state, input, camera) && !useNearbyAirCrystal(state, input, camera) && !useNearbyAirEntrance(state) && !useNearbyAirThiefPortal(state) && !(useNearbyEchoShard && useNearbyEchoShard(state)) && !(useNearbyEchoTemple && useNearbyEchoTemple(state)) && !(useNearbyRootShrine && useNearbyRootShrine(state)) && !useNearbyDungeonSeal(state, input, camera) && !useNearbyPillow(state, input, camera) && !useNearbyDoor(state, input, camera) && !(useEchoCrystal && useEchoCrystal(state)) && !(useRootHeart && useRootHeart(state)) && !(useInvisibilityAmulet && useInvisibilityAmulet(state)) && !useSteamCloud(state)) eatFood(state);
     },
     restart: () => {
@@ -830,12 +837,17 @@
 
     clampPlayerHealthToMax(state);
 
+    const dashing = state.relics?.dash;
+    dt = Game.layers.withLayer(state, 1, () => Game.relics.update(state, input.keys, dt));
     if (!state.crafting.open) state.cycleTime += dt;
     Game.seasons.update(state);
     Game.farming.update(state, dt);
     if (state.attackFlash > 0) state.attackFlash -= dt;
 
-    Game.layers.withLayer(state, 1, () => updatePlayer(state, input, dt));
+    if (!dashing && !state.relics?.dash) {
+      const movement = state.relics?.aim ? { ...input, keys: new Set() } : input;
+      Game.layers.withLayer(state, 1, () => updatePlayer(state, movement, dt));
+    }
     if (Game.christmas.isWorld(state)) {
       Game.christmas.updateMobs(state, dt);
       Game.layers.simulate(state, () => updateFood(state, dt));
@@ -848,9 +860,11 @@
     Game.layers.simulate(state, () => {
     Game.wildlife?.update(state, dt);
     updateAnimals(state, dt);
-    updateZombies(state, dt);
-    updateSpiders(state, dt);
-    updateFireGuards(state, dt);
+    if (state.worldMeta.mode !== 'peaceful') {
+      updateZombies(state, dt);
+      updateSpiders(state, dt);
+      updateFireGuards(state, dt);
+    }
     if (updateWaterfolk) updateWaterfolk(state, dt);
     if (updateWindfolk) updateWindfolk(state, dt);
     updateFireKing(state, dt);

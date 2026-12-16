@@ -12,6 +12,7 @@
   const { isPlayerUndetectable } = Game.invisibilitySystem || {};
 
   function spawnGuardNearKing(state, king, offsetTiles) {
+    if (state.worldMeta?.mode === 'peaceful') return;
     const tx = Math.floor((king.x + king.w / 2) / TILE) + offsetTiles;
     const walkFloor = king.castleBaseY - 3;
     state.fireGuards.push({

@@ -170,7 +170,6 @@
     }
     data.index = next;
     if (Game.farming) Game.farming.invalidateSoil(state);
-    if (state.weather) state.weather.contextKey = '';
   }
 
   Game.seasons = { plantTree, decorate, initialize, markChanged, trackGround, update };

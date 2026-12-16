@@ -39,6 +39,7 @@
 - [x] Run `node --test tests/nature-biomes.test.cjs tests/wildlands-render.test.cjs` and confirm failures describe the missing biome and incorrect tree composition (11 expected failures).
 - [x] Add explicit biome tree lists and register the new forest in generation, climate, caves and transitions; update biome documentation.
 - [x] Run the focused tests. Result: 21/21 pass.
+- [x] Run `node --test tests/*.test.cjs`. Result: 390/393 pass; two pre-existing network failures and one environment restriction, detailed below.
 - [x] Review only the diff against the captured pre-task files and preserve unrelated local changes. Independent read-only review found no issues in the task delta.
 
 ## Verification Results
@@ -46,6 +47,8 @@
 - Baseline: 40/40 nature, transition, cave-material and renderer tests passed before changes.
 - Red phase: 11 expected failures covered incorrect forest composition and missing biome integrations.
 - Green phase: 21/21 focused tests passed.
+- Full suite: 390 passed, 3 failed. `opening the local carving editor leaves authoritative delta state unchanged` (`tests/network-client.test.cjs`) and `removing an earlier entity does not transfer its interpolation track to a survivor` (`tests/network-sync.test.cjs`) both reproduced in a temporary copy with all task changes reverted to the captured pre-task files.
+- `LAN HTTP service lists rooms, protects creation, serves only game files and expires closed rooms` (`tests/lan-server.test.cjs`) failed because the sandbox denies listening on `127.0.0.1` (`EPERM`).
 - `git diff --check` passed. Changes remain uncommitted alongside the existing work.
 
 ## Density Follow-up

@@ -37,7 +37,9 @@
     try {
       const data = JSON.parse(key.slice(7));
       if (!Array.isArray(data) || data.length !== 5) return null;
-      const [id, count, durability, color, creative] = data;
+      const [savedId, count, durability, color, creative] = data;
+      // Gift codes issued before a block merge still carry the original ID.
+      const id = G.items.retiredIds.get(savedId) ?? savedId;
       if (typeof creative !== 'boolean') return null;
       if (![0, 1, 2].includes(color) || !valid(id, count, durability)) return null;
       return { id, count, durability, color, creative };
@@ -76,8 +78,54 @@
     return true;
   }
 
+  // Deal from left to right, regardless of the order in which structures were built.
+  function fillTreeGifts(s, sites) {
+    const ordinary = [I.SNOWBALL, I.BERRIES, I.CARROT, I.BREAD, I.COAL, I.PAPER, I.WHEAT,
+      I.GLASS_JAR, B.TORCH, I.STICK];
+    const rare = [I.GINGER, I.BERRY_PIE, I.FIREWORK, I.IRON_INGOT];
+    const used = new Set();
+    let previous = [];
+    let tool = Math.floor(Math.random() * 3);
+    for (const { x, floor, offsets, santa } of sites.sort((a, b) => a.x - b.x)) {
+      if (santa) {
+        santa.toolIndex = tool;
+        tool = (tool + 1 + Math.floor(Math.random() * 2)) % 3;
+      }
+      const blue = ordinary.filter(id => !previous.includes(id));
+      const gold = rare.filter(id => !previous.includes(id));
+      const order = [];
+      while (blue.length || gold.length) {
+        const pool = !blue.length || (gold.length && Math.random() < 0.14) ? gold : blue;
+        order.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      }
+      // Try combinations in shuffled order. Changing just the order or quantity isn't a new set.
+      function choose(start, ids) {
+        if (ids.length === offsets.length) {
+          const key = ids.slice().sort().join(',');
+          if (used.has(key)) return null;
+          used.add(key);
+          return ids;
+        }
+        for (let i = start; i < order.length; i++) {
+          const result = choose(i + 1, [...ids, order[i]]);
+          if (result) return result;
+        }
+        return null;
+      }
+      previous = choose(0, []) || order.slice(0, offsets.length);
+      offsets.forEach((dx, i) => {
+        const id = previous[i], special = rare.includes(id);
+        const key = (x + dx) + ',' + (floor - 1);
+        delete s.blockLayers[key];
+        G.world.setBlock(s, x + dx, floor - 1, special ? B.GOLD_GIFT : B.BLUE_GIFT, 1);
+        (s.parcels ||= {})[key] = wrap({ id, count: special ? 1 : 1 + Math.floor(Math.random() * 3) },
+          special ? 2 : 1);
+      });
+    }
+  }
+
   // Decorations run only after the new village, its field and neighbouring sites exist.
-  function trees(s, villages = s.humanSettlements.villages) {
+  function trees(s, villages = s.humanSettlements.villages, sites = []) {
     for (const v of villages) {
       if (v.type !== 'winter_village' || v.newYearTree) continue;
       // Infinite villages have only six free columns between the west field and tower.
@@ -121,17 +169,8 @@
       }
       put(cx, floor - 10, B.TREE_STAR, 2);
       const n = 3 + Math.floor(Math.random() * 4);
-      for (const dx of (compact ? [-2, 1, -1, 2] : [-3, 2, -1, 4, -4, 1]).slice(0, n)) {
-        const gold = Math.random() < 0.14;
-        const id = gold
-          ? I.SMALL_DIAMOND
-          : [I.GINGER, I.IRON_INGOT, I.SNOWBALL, I.BERRIES, I.FIREWORK][Math.floor(Math.random() * 5)];
-        put(cx + dx, floor - 1, gold ? B.GOLD_GIFT : B.BLUE_GIFT);
-        (s.parcels ||= {})[cx + dx + ',' + (floor - 1)] = wrap(
-          { id, count: gold ? 1 : 1 + Math.floor(Math.random() * 3) },
-          gold ? 2 : 1,
-        );
-      }
+      const offsets = (compact ? [-2, 1, -1, 2] : [-3, 2, -1, 4, -4, 1]).slice(0, n);
+      sites.push({ x: cx, floor, offsets });
       v.newYearTree = { x: cx, floor };
       if (s.christmas?.structures)
         s.christmas.structures.push({ kind: 'christmas_tree', x0: left, x1: right, floor });
@@ -140,6 +179,7 @@
         villageSanta: true,
       });
     }
+    if (sites.length) fillTreeGifts(s, sites);
   }
 
   function placed(s, x, y, b, held, layer) {
@@ -151,7 +191,7 @@
       return;
     }
     const type =
-      b === B.WINTER_HEAD
+      b === B.SNOWMAN_HEAD
         ? 'snow'
         : b === B.SCARECROW_HEAD
           ? 'scare'
@@ -320,7 +360,7 @@
       return;
     }
     if (m.winterType === 'snow') {
-      icon(c, B.WINTER_HEAD, x - 1, y - 3, 16);
+      icon(c, B.SNOWMAN_HEAD, x - 1, y - 3, 16);
       if (m.stock) r(13, 15, 5, 5, '#fff');
       return;
     }
@@ -341,7 +381,7 @@
   }
   const icons = new Set([
     ...giftBlocks,
-    B.WINTER_HEAD,
+    B.SNOWMAN_HEAD,
     B.SHOW_TABLE,
     I.PAPER,
     I.SNOWBALL,
@@ -394,11 +434,11 @@
       r(5, 5, 6, 8, white);
       r(5, 8, 6, 3, '#d94c57');
       for (let i = 0; i < 5; i++) r(7 - i, 1 + i, 2 + i * 2, 1, '#fc4963');
-    } else if (id === I.SNOWBALL || id === B.WINTER_HEAD) {
+    } else if (id === I.SNOWBALL || id === B.SNOWMAN_HEAD) {
       r(3, 2, 10, 12, '#8dc1da');
       r(2, 4, 12, 8, white);
       r(4, 2, 8, 11, white);
-      if (id === B.WINTER_HEAD) {
+      if (id === B.SNOWMAN_HEAD) {
         r(0, 3, 16, 2, dark);
         r(3, 0, 10, 3, dark);
         r(4, 7, 2, 2, dark);

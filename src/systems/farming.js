@@ -69,7 +69,7 @@
       normalizeFieldGround(state,x,yy);
     }
   }
-  function tryPlant(state,x,y) {
+  function tryPlant(state,x,y,preview = false) {
     const slot = state.player.hotbar[state.player.selectedSlot];
     if (!slot || slot.count <= 0) return false;
     const id = slot.id, target = getBlock(state,x,y);
@@ -77,10 +77,12 @@
       // Accept clicking the grass itself or the air cell immediately above it.
       if (target === B.AIR) y++;
       if (![B.GRASS,B.AUTUMN_GRASS,B.DIRT,B.PODZOL].includes(getBlock(state,x,y)) || getBlock(state,x,y-1) !== B.AIR) return false;
+      if (preview) return true;
       setBlock(state,x,y,id === I.PUMPKIN_SEEDS ? B.PUMPKIN_FARMLAND : id === I.WHEAT_SEEDS ? B.WHEAT_FARMLAND : B.CARROT_FARMLAND);
     } else if (SAPLINGS.has(id)) {
       if (isSoil(target) || [B.MOSS,B.PODZOL,B.MUD].includes(target)) y--;
       if (getBlock(state,x,y) !== B.AIR || ![B.DIRT,B.GRASS,B.AUTUMN_GRASS,B.MOSS,B.PODZOL,B.MUD].includes(getBlock(state,x,y+1))) return false;
+      if (preview) return true;
       setBlock(state,x,y,id);
     } else return false;
     if (!freeItems(state)) Game.inventory.removeFromSlot(slot,1);

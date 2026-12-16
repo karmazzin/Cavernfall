@@ -148,6 +148,7 @@
 
     for (let i = state.spiders.length - 1; i >= 0; i -= 1) {
       const spider = state.spiders[i];
+      if (spider.hp <= 0) { state.spiders.splice(i, 1); continue; }
       ensureMobState(spider);
       spider.jumpCd = Math.max(0, (spider.jumpCd || 0) - dt);
       spider.obstacleTimer = spider.obstacleTimer || 0;

@@ -111,7 +111,7 @@
       r(cream,2,4,5);r(white,3,5,2);r('#72384966',11,9,3,4);
     } else if(id===B.FESTIVE_LEAF||id===B.TREE_STAR||id===B.FIRE_SEAL){
       spark(7,6,cream);r(white,11,10,2);
-    } else if(name.includes('SNOWMAN')||id===B.WINTER_HEAD){
+    } else if(name.includes('SNOWMAN')){
       r('#6ba4ca',3,11,2,2);r(white,5,10,3);r('#ff817a',10,11,2);
     }
   }

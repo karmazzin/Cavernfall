@@ -116,3 +116,23 @@ test('DOM editor builds canvas and buttons, captures keyboard even outside focus
  let stopped=false,prevented=false;listener.fn({key:'e',code:'KeyE',stopImmediatePropagation(){stopped=true;},preventDefault(){prevented=true;}});assert.equal(stopped,true);assert.equal(s.carving.open,true);
  listener.fn({key:'Escape',code:'Escape',stopImmediatePropagation(){},preventDefault(){prevented=true;}});assert.equal(prevented,true);assert.equal(s.carving.open,false);assert.equal(body.children.length,0);assert.equal(listeners.has('keydown'),false);
 });
+
+test('one placeable, edible pumpkin also accepts legacy fruit stacks and drops', () => {
+  const G = loadGame(), s = fixture(G), pumpkin = G.blocks.BLOCK.PUMPKIN;
+  const entries = G.creativeInventory.getCreativeEntries();
+  assert.equal(entries.filter(slot => G.items.getItemDefinition(slot.id).label === 'Тыква').length, 1);
+  assert.equal(G.items.ITEM.PUMPKIN_FRUIT, pumpkin);
+  s.player.hotbar[0] = { id: 'pumpkin_fruit', count: 2 };
+  s.player.selectedSlot = 0;
+  s.foods.push({ itemId: 'pumpkin_fruit', amount: 1 });
+  assert.equal(G.saveSystem.saveWorld(s), true);
+  const loaded = G.saveSystem.loadWorld('farm-test');
+  assert.equal(loaded.foods.at(-1).itemId, pumpkin);
+  assert.equal(G.inventory.selectedPlaceableId(loaded), pumpkin);
+  G.inventory.addItem(loaded, pumpkin, 1);
+  assert.equal(loaded.player.hotbar[0].count, 3);
+  loaded.player.satiety = 40;
+  assert.equal(G.inventory.eatFood(loaded), true);
+  assert.equal(loaded.player.satiety, 50);
+  assert.equal(loaded.player.hotbar[0].count, 2);
+});

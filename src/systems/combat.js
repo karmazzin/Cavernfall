@@ -149,6 +149,7 @@
       actual *= 0.5;
     }
     actual *= getRootHeartDamageFactor(state);
+    if (state.worldMeta?.mode === 'peaceful') actual *= 0.5;
     state.player.health = Math.max(0, state.player.health - actual);
     if (options.attacker && Game.wildlife) Game.wildlife.notifyPlayerHurt(state, options.attacker);
     if (flash > 0) state.attackFlash = Math.max(state.attackFlash || 0, flash);

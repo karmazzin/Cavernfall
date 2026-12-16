@@ -28,22 +28,28 @@
       return;
     }
 
-    const active =
-      input.mouse.down ||
-      input.keys.has('KeyA') ||
-      input.keys.has('KeyD') ||
-      input.keys.has('KeyW') ||
-      input.keys.has('KeyS') ||
-      input.keys.has('Space') ||
-      state.player.inWater ||
-      Math.abs(state.player.vx) > 10 ||
-      Math.abs(state.player.vy) > 45;
-
-    const drainInterval = state.player.sprinting ? 1.45 : active ? 2.8 : 5.5;
-    state.satietyTick += dt;
-    if (state.satietyTick >= drainInterval) {
+    const peaceful = state.worldMeta?.mode === 'peaceful';
+    if (peaceful) {
+      state.player.satiety = 100;
       state.satietyTick = 0;
-      state.player.satiety = Math.max(0, state.player.satiety - 1);
+    } else {
+      const active =
+        input.mouse.down ||
+        input.keys.has('KeyA') ||
+        input.keys.has('KeyD') ||
+        input.keys.has('KeyW') ||
+        input.keys.has('KeyS') ||
+        input.keys.has('Space') ||
+        state.player.inWater ||
+        Math.abs(state.player.vx) > 10 ||
+        Math.abs(state.player.vy) > 45;
+
+      const drainInterval = state.player.sprinting ? 1.45 : active ? 2.8 : 5.5;
+      state.satietyTick += dt;
+      if (state.satietyTick >= drainInterval) {
+        state.satietyTick = 0;
+        state.player.satiety = Math.max(0, state.player.satiety - 1);
+      }
     }
 
     if (state.player.satiety <= 0) {
@@ -58,7 +64,7 @@
       const maxHealth = getMaxHealth(state);
       if (state.player.health < maxHealth) {
         state.regenTick += dt;
-        if (state.regenTick >= 6) {
+        if (state.regenTick >= (peaceful ? 3 : 6)) {
           state.regenTick = 0;
           state.player.health = Math.min(maxHealth, state.player.health + 1);
         }
@@ -80,7 +86,7 @@
     }
 
     if (state.player.underwater) {
-      state.player.breath = Math.max(0, state.player.breath - dt);
+      state.player.breath = Math.max(0, state.player.breath - (state.worldMeta?.mode === 'peaceful' ? dt / 2 : dt));
       if (state.player.breath <= 0) {
         applyPlayerDamage(state, dt / BREATH_CELL_SECONDS, { flash: 0.08, ignoreArmor: true, allowInvisibleDamage: true, elementalKind: 'water' });
       }

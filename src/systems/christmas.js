@@ -38,7 +38,10 @@
     scanProgress(s);
     const tier = tiers[Math.min(5, Math.max(0, s.christmasProgress || 0))];
     const prefix = tier === 'wood' ? 'WOODEN' : tier.toUpperCase();
-    const type = ['PICKAXE', 'AXE', 'SHOVEL'][Math.floor(Math.random() * 3)];
+    const tree = s.christmas?.structures?.find(a => a.kind === 'christmas_tree' &&
+      a.x0 + 4 === Math.floor(x / T) && a.floor - 1 === Math.floor(y / T));
+    const type = ['PICKAXE', 'AXE', 'SHOVEL'][tree?.toolIndex ?? Math.floor(Math.random() * 3)];
+    if (tree) delete tree.toolIndex;
     const id = G.items.ITEM[`${prefix}_${type}`];
     deliver(s, id, x, y);
     s.ui.noticeText = `В подарке: ${G.items.getItemDefinition(id).label}`;
@@ -129,7 +132,7 @@
     }
     // Keep the familiar night-time inhabitants, using the peaceful movement above.
     s.zombieSpawnTick += dt;
-    if (s.zombieSpawnTick >= 4) {
+    if (s.worldMeta.mode !== 'peaceful' && s.zombieSpawnTick >= 4) {
       s.zombieSpawnTick = 0;
       if (G.dayCycle.phaseInfo(s).phase === 'night' && s.activeDimension === 'overworld') G.zombiesEntity.spawnZombieNearPlayer(s);
     }

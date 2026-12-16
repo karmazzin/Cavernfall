@@ -124,7 +124,7 @@
     const furnaces = ensureFurnaceMap(state);
     for (const [key, furnace] of Object.entries(furnaces)) {
       const [tx, ty] = key.split(',').map(Number);
-      if (getBlock(state, tx, ty) !== BLOCK.FURNACE) {
+      if (state.world[ty]?.[tx] !== BLOCK.FURNACE) {
         delete furnaces[key];
         continue;
       }
@@ -155,7 +155,7 @@
 
     for (const key of Object.keys(furnaces)) {
       const [tx, ty] = key.split(',').map(Number);
-      if (getBlock(state, tx, ty) !== BLOCK.FURNACE) continue;
+      if (state.world[ty]?.[tx] !== BLOCK.FURNACE) continue;
       const fx = tx * TILE + TILE / 2;
       const fy = ty * TILE + TILE / 2;
       const dist = Math.hypot(fx - px, fy - py);

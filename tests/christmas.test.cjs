@@ -224,3 +224,29 @@ test('overflow Christmas rewards survive waiting and reloading until picked up',
   loaded.player.x=10;loaded.player.y=10;G.foodEntity.updateFood(loaded,1);
   assert.equal(loaded.foods.length,0);assert.equal(G.inventory.countItem(loaded,reward),1);
 });
+
+test('neighbouring Christmas trees have different rewards and no two trees share a parcel set', () => {
+  const G = game(), s = generate(G), B = G.blocks.BLOCK;
+  const trees = s.christmas.structures.filter(a => a.kind === 'christmas_tree').sort((a,b) => a.x0-b.x0);
+  assert.ok(trees.length > 4);
+  const seen = new Set();
+  let previous = [];
+  for (const tree of trees) {
+    const ids = [], y = tree.floor - 1;
+    for (let x = tree.x0; x <= tree.x1; x++) {
+      const parcel = G.winter.unpack(s.parcels[x + ',' + y]);
+      if (parcel) ids.push(parcel.id);
+    }
+    assert.ok(ids.length >= 3);
+    const signature = ids.slice().sort().join(',');
+    assert.ok(!seen.has(signature));
+    seen.add(signature);
+    for (let x = tree.x0; x <= tree.x1; x++) {
+      if (s.world[y][x] === B.GIFT) ids.push(G.christmas.openGift(s, x*G.constants.TILE, y*G.constants.TILE));
+    }
+    assert.equal(new Set(ids).size, ids.length);
+    assert.ok(ids.every(id => !previous.includes(id) && id !== G.items.ITEM.SMALL_DIAMOND));
+    previous = ids;
+  }
+  assert.equal(JSON.stringify(s.parcels), JSON.stringify(generate(G).parcels));
+});

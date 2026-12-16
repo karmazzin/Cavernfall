@@ -14,7 +14,7 @@
     return { ...options, mode: options.mode === 'hardcore' ? 'hardcore' : 'survival', singleBiome: 'forest', landscape3d: false };
   }
   function seedInventory(state) {
-    if (isWorld(state) || !['survival','hardcore'].includes(state.worldMeta.mode)) return;
+    if (isWorld(state) || !['survival','peaceful','hardcore'].includes(state.worldMeta.mode)) return;
     const B = G.blocks.BLOCK;
     for (const [id, count] of [[B.DIRT,20],[B.STONE,10],[B.WOOD,10],[B.PLANK,12]]) G.inventory.addToInventory(state,id,count);
   }

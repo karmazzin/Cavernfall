@@ -105,26 +105,29 @@ test('gift codes survive world deletion, cannot be reused or self-redeemed and f
   assert.equal(a.id, id);
   const sent = await U.send(s, a, () => G.saveSystem.saveWorld(s));
   assert.equal(a.id, null);
-  await assert.rejects(U.redeem(sent, 'snow'), /использован/);
+  await assert.rejects(U.redeem(sent, s, () => true), /использован/);
   const receiver = setup();
   const { G: R, s: t, U: A } = receiver;
   for (const slot of V.getStorageSlots(t)) V.copySlot(slot, V.createItemStack(I.PAPER, 99));
   await R.saveSystem.saveWorld(t);
-  await assert.rejects(A.redeem(sent, 'snow'), /Освободи/);
+  await assert.rejects(A.redeem(sent, t, () => true), /Освободи/);
   V.copySlot(t.player.hotbar[0], null);
   await R.saveSystem.saveWorld(t);
   assert.equal(A.decode(sent + 'z'), null);
-  await A.redeem(sent, 'snow');
+  await assert.rejects(A.redeem(sent, t, () => false), /сохранить/);
+  assert.equal(V.countItem(t, id), 0);
+  await A.redeem(sent, t, () => R.saveSystem.saveWorld(t));
+  assert.equal(V.countItem(t, id), 1);
   assert.equal(V.countItem(await R.saveSystem.loadWorld('snow'), id), 1);
   await R.saveSystem.deleteWorld('snow');
   t.worldMeta.id = 'next';
   await R.saveSystem.saveWorld(t);
-  await assert.rejects(A.redeem(sent, 'next'), /использован/);
+  await assert.rejects(A.redeem(sent, t, () => true), /использован/);
 });
 test('snowmen assemble only with the right head, detect danger, produce snow and melt', () => {
   const { G, s, B, W, V, I } = setup();
   for (const [x, head] of [
-    [12, B.WINTER_HEAD],
+    [12, B.SNOWMAN_HEAD],
     [13, G.carving.createItemId(G.carving.presets.smile)],
     [14, B.SCARECROW_HEAD],
   ]) {
@@ -180,6 +183,7 @@ test('winter boundary, celebration timing, holiday numbers and configured items'
   assert.ok(W.isWinter(new Date(2028, 1, 29)));
   assert.equal(W.isWinter(new Date(2028, 2, 1)), false);
   assert.equal(F.shapes.length, 24);
+  assert.equal(F.shapes[17], 'Коллаборация');
   assert.equal(Object.keys(F.holidays).length, 16);
   const d = new Date(2026, 11, 31);
   assert.equal(F.holiday(d).number, 2027);
@@ -246,4 +250,47 @@ test('baking ingredients have distinct recipes, winter knowledge and sound asset
   ])
     assert.notEqual(G.gameAssistant.answerQuestion(q), G.gameAssistant.FALLBACK_TEXT);
   assert.equal(fs.readdirSync('assets/audio/winter').filter((x) => x.endsWith('.mp3')).length, 12);
+});
+
+test('crafted and decorative heads share one stack, including old worlds and parcels', async () => {
+  const { G, s, B, V, W } = setup();
+  const recipe = G.craftingRecipes.RECIPES.find(r => r.name === 'Голова снеговика');
+  assert.equal(recipe.result.id, B.SNOWMAN_HEAD);
+  const oldGift = 'parcel:[158,1,null,0,false]';
+  const code = G.winterUi.encode(oldGift, 'a'.repeat(32));
+  assert.equal(W.unpack(G.winterUi.decode(code).id).id, B.SNOWMAN_HEAD);
+  s.world[38][12] = 158;
+  s.world[39][12] = B.SNOWMAN_BODY;
+  s.player.hotbar[0] = { id: 158, count: 2 };
+  s.player.hotbar[1] = { id: oldGift, count: 1 };
+  await G.saveSystem.saveWorld(s);
+  const loaded = await G.saveSystem.loadWorld('snow');
+  assert.equal(loaded.world[38][12], B.SNOWMAN_HEAD);
+  assert.equal(W.unpack(loaded.player.hotbar[1].id).id, B.SNOWMAN_HEAD);
+  V.addItem(loaded, B.SNOWMAN_HEAD, 1);
+  assert.equal(loaded.player.hotbar[0].count, 3);
+  assert.equal(loaded.christmasMobs.length, 0);
+});
+
+test('Santa gifts and player-wrapped presents have distinct names', () => {
+  const { G, B, W } = setup();
+  const label = id => G.items.getItemDefinition(id).label;
+  assert.equal(label(B.GIFT), 'Подарок Деда Мороза');
+  assert.equal(label(W.wrap({ id: B.SNOW, count: 1 })), 'Подарок в обёртке');
+});
+
+test('each village tree offers distinct modest rewards, including gold boxes', () => {
+  const { G, s, W, I } = setup();
+  let gold = 0;
+  for (let seed = 0; seed < 40; seed++) {
+    s.parcels = {};
+    const village = { type: 'winter_village', bounds: { x0: 90, x1: 110 } };
+    G.random.withSeed('gifts-' + seed, () => W.trees(s, [village]));
+    const rewards = Object.values(s.parcels).map(W.unpack);
+    assert.ok(rewards.length >= 3 && rewards.length <= 6);
+    assert.equal(new Set(rewards.map(r => r.id)).size, rewards.length);
+    assert.ok(rewards.every(r => r.id !== I.SMALL_DIAMOND));
+    gold += rewards.filter(r => r.color === 2).length;
+  }
+  assert.ok(gold > 0);
 });

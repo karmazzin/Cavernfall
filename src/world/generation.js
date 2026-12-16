@@ -2456,11 +2456,8 @@
         put(towerX,h,B.LADDER);
         for (const dx of [-1,1]) put(at(dx),h,wall,h===10 ? 1 : 2);
       }
-      for (const dx of [3,9]) put(at(dx),4,B.TORCH);
     } else {
       placeVillageChest(state,smith ? x-4 : x+2,y-1,village.id);
-      put(x0+1,4,B.TORCH);
-      put(smith ? x : x1-1,4,B.TORCH);
       if (smith) {
         line(x0-1,x+1,5,B.BLACKSTONE);
         line(x0,x,6,B.BLACKSTONE);
@@ -2520,6 +2517,9 @@
         if (getBlock(state,tx,y-h)===B.AIR) put(tx,h,rear,2);
       }
     }
+    // Mount interior lights only after the rear wall is in place.
+    const lights = inward ? [towerX + inward*3, towerX + inward*9] : [x0+1, smith ? x : x1-1];
+    for (const tx of lights) put(tx,4,B.TORCH);
   }
 
   function constructVillages(state) {
@@ -5563,6 +5563,39 @@
     state.player.y = (castle.throneY - 2) * TILE;
   }
 
+  function planThiefApartments(islands, houses, refuge) {
+    // The westernmost island overlaps the refuge. Its tunnel could erase the exit.
+    const candidates = islands.filter(island => island.kind === 'wild' &&
+      (island.x0 > refuge.x1 || island.x1 < refuge.x0));
+    const empty = candidates.filter(island => !houses.some(house => house.centerX >= island.x0 && house.centerX <= island.x1));
+    // Older worlds may have houses on every island. Rooms are below house level.
+    const apartmentIslands = empty.length ? empty.slice(0, 4) : candidates.slice(0, 1);
+    return apartmentIslands.map((island, index) => {
+      const roomX0 = island.centerX - 5;
+      const roomX1 = island.centerX + 5;
+      const roomY0 = island.centerY - 1;
+      const roomY1 = roomY0 + 6;
+      const tunnelY = roomY1 - 1;
+      const tunnelX0 = island.x0 + 2;
+      const tunnelX1 = roomX0;
+      return {
+        centerX: island.centerX,
+        islandX0: island.x0,
+        islandX1: island.x1,
+        roomX0,
+        roomX1,
+        roomY0,
+        roomY1,
+        tunnelX0,
+        tunnelX1,
+        tunnelY,
+        withPortal: index === 0,
+        portalX: index === 0 ? island.centerX : null,
+        portalY: index === 0 ? roomY1 - 1 : null,
+      };
+    });
+  }
+
   function buildAirThiefApartment(state, apartment) {
     const centerX = apartment.centerX;
     const roomX0 = apartment.roomX0;
@@ -5639,7 +5672,14 @@
 
   function revealAirThiefApartments(state) {
     const meta = state.airWorldMeta;
-    if (!meta || !Array.isArray(meta.hiddenApartments) || meta.hiddenApartmentsVisible) return;
+    if (!meta?.thiefPortalApartment) return;
+    if (meta.hiddenApartmentsVisible) {
+      const { portalX, portalY } = meta.thiefPortalApartment;
+      if (getBlock(state, portalX, portalY) !== BLOCK.AIR_THIEF_PORTAL) {
+        setBlock(state, portalX, portalY, BLOCK.AIR_THIEF_PORTAL);
+      }
+      return;
+    }
     for (const apartment of meta.hiddenApartments) buildAirThiefApartment(state, apartment);
     meta.hiddenApartmentsVisible = true;
   }
@@ -5654,38 +5694,24 @@
   function retrofitAirThiefQuest(state) {
     const meta = state.airWorldMeta;
     if (!meta || !Array.isArray(meta.islands) || !Array.isArray(meta.houses)) return false;
-    const needsApartmentUpgrade = !Array.isArray(meta.hiddenApartments) || meta.hiddenApartments.some((apartment) => !Number.isFinite(apartment.roomX0));
-    if (needsApartmentUpgrade) {
-      const uninhabited = meta.islands.filter((island) => island.kind === 'wild' && !meta.houses.some((house) => house.centerX >= island.x0 && house.centerX <= island.x1));
-      const apartmentIslands = uninhabited.slice(0, Math.min(4, uninhabited.length));
-      meta.hiddenApartments = apartmentIslands.map((island, index) => {
-        const roomX0 = island.centerX - 5;
-        const roomX1 = island.centerX + 5;
-        const roomY0 = island.centerY - 1;
-        const roomY1 = roomY0 + 6;
-        const tunnelY = roomY1 - 1;
-        const tunnelX0 = island.x0 + 2;
-        const tunnelX1 = roomX0;
-        return {
-          centerX: island.centerX,
-          islandX0: island.x0,
-          islandX1: island.x1,
-          roomX0,
-          roomX1,
-          roomY0,
-          roomY1,
-          tunnelX0,
-          tunnelX1,
-          tunnelY,
-          withPortal: index === 0,
-          portalX: index === 0 ? island.centerX : null,
-          portalY: index === 0 ? roomY1 - 1 : null,
-        };
-      });
+    const refuge = meta.thiefRefuge ||= buildAirThiefRefuge(state, 58, 34);
+    const apartments = meta.hiddenApartments;
+    let entrance = apartments?.find?.(room => room?.withPortal);
+    if (!entrance || !Number.isFinite(entrance.portalX) || !Number.isFinite(entrance.portalY) ||
+        apartments.some(room => !Number.isFinite(room?.roomX0) ||
+          (room.roomX1 >= refuge.x0 && room.tunnelX0 <= refuge.x1))) {
+      if (Number.isFinite(entrance?.portalX) && Number.isFinite(entrance.portalY) && getBlock(state, entrance.portalX, entrance.portalY) === BLOCK.AIR_THIEF_PORTAL &&
+          (entrance.portalX !== refuge.portalX || entrance.portalY !== refuge.portalY)) {
+        setBlock(state, entrance.portalX, entrance.portalY, BLOCK.AIR);
+      }
+      meta.hiddenApartments = planThiefApartments(meta.islands, meta.houses, refuge);
+      meta.hiddenApartmentsVisible = false;
+      entrance = meta.hiddenApartments[0];
     }
-    if (typeof meta.hiddenApartmentsVisible !== 'boolean') meta.hiddenApartmentsVisible = false;
-    if (!meta.thiefPortalApartment) meta.thiefPortalApartment = meta.hiddenApartments.find((entry) => entry.withPortal) || null;
-    if (!meta.thiefRefuge) meta.thiefRefuge = buildAirThiefRefuge(state, 58, 34);
+    meta.thiefPortalApartment = entrance || null;
+    if (getBlock(state, refuge.portalX, refuge.portalY) !== BLOCK.AIR_THIEF_PORTAL) {
+      setBlock(state, refuge.portalX, refuge.portalY, BLOCK.AIR_THIEF_PORTAL);
+    }
     if (typeof meta.thiefMagnetGiven !== 'boolean') meta.thiefMagnetGiven = false;
     if (typeof meta.thiefBossDefeated !== 'boolean') meta.thiefBossDefeated = false;
     if (typeof meta.lostWindsDelivered !== 'boolean') meta.lostWindsDelivered = false;
@@ -5756,8 +5782,10 @@
       islands.push({ ...carveCloudIsland(state, cx, cy, rx, ry, thickness), kind: 'wild' });
     }
 
+    const reservedIsland = islands.find(island => island.kind === 'wild' && island.x0 > 78);
     const houses = [];
     for (const island of islands) {
+      if (island === reservedIsland) continue;
       if (island.kind === 'castle') continue;
       if (Math.random() < 0.18 && island.kind !== 'start') continue;
       const largeIsland = island.rx >= 30;
@@ -5782,33 +5810,8 @@
     }
 
     const castle = buildAirCastle(state, castleIsland.centerX, castleIsland.topY - 1);
-    const uninhabited = islands.filter((island) => island.kind === 'wild' && !houses.some((house) => house.centerX >= island.x0 && house.centerX <= island.x1));
-    const apartmentIslands = uninhabited.slice(0, Math.min(4, uninhabited.length));
-    const hiddenApartments = apartmentIslands.map((island, index) => {
-      const roomX0 = island.centerX - 5;
-      const roomX1 = island.centerX + 5;
-      const roomY0 = island.centerY - 1;
-      const roomY1 = roomY0 + 6;
-      const tunnelY = roomY1 - 1;
-      const tunnelX0 = island.x0 + 2;
-      const tunnelX1 = roomX0;
-      return {
-        centerX: island.centerX,
-        islandX0: island.x0,
-        islandX1: island.x1,
-        roomX0,
-        roomX1,
-        roomY0,
-        roomY1,
-        tunnelX0,
-        tunnelX1,
-        tunnelY,
-        withPortal: index === 0,
-        portalX: index === 0 ? island.centerX : null,
-        portalY: index === 0 ? roomY1 - 1 : null,
-      };
-    });
     const thiefRefuge = buildAirThiefRefuge(state, 58, 34);
+    const hiddenApartments = planThiefApartments(islands, houses, thiefRefuge);
     const portalX = startIsland.centerX;
     const portalY = startIsland.topY - 1;
     setBlock(state, portalX, portalY, BLOCK.AIR_DIMENSION_PORTAL);

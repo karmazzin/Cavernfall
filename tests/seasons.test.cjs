@@ -207,3 +207,31 @@ test('loading an old winter world also covers untracked grass',()=>{
   G.farming.update(s,0.1);
   assert.equal(s.world[30][60],B.SNOW);
 });
+
+test('weather follows climate across biome boundaries and keeps its countdown', () => {
+  const G = loadGame(), s = G.state.createGameState();
+  const tick = () => G.weatherSystem.updateWeather(s, 1);
+  s.surfaceAt.fill(30);
+  s.biomeAt.fill('autumn_forest');
+  s.climateAt.fill('temperate');
+  Object.assign(s.player, { x: 20 * G.constants.TILE, y: 10 * G.constants.TILE });
+  tick();
+  Object.assign(s.weather, { type: 'rain', targetType: 'rain', intensity: .7, targetIntensity: .7, timer: 12 });
+  s.biomeAt.fill('cherry_forest');
+  tick();
+  assert.equal(s.weather.timer, 11);
+  assert.equal(s.weather.type, 'rain');
+  assert.equal(s.weather.intensity, .7);
+  s.weather.contextKey = 'overworld:autumn_forest:temperate:0';
+  tick();
+  assert.equal(s.weather.timer, 10);
+  s.weather.timer = 1;
+  tick();
+  assert.equal(s.weather.targetType, 'clear');
+  s.weather.timer = 9;
+  s.biomeAt.fill('taiga');
+  s.climateAt.fill('cold');
+  tick();
+  assert.ok(s.weather.timer >= 19);
+  assert.ok(['clear', 'snow', 'blizzard', 'fog'].includes(s.weather.type));
+});

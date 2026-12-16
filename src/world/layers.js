@@ -17,6 +17,10 @@
     state.ui.noticeText = `${entity ? 'Сущность призвана' : 'Блок установлен'} на ${layer === 2 ? 'второй' : 'третий'} слой`;
     state.ui.noticeTimer = 2.5;
   }
+  function canMountTorch(state, x, y, id, layer) {
+    return id === B.TORCH && layer === 1 && at(state, x, y) === 2 &&
+      state.world[y][x] !== B.AIR && state.world[y][x] !== B.TORCH && !state.wallTorches?.[`${x},${y}`];
+  }
   function place(state, x, y, id, layer) {
     if (!valid(x, y) || ![1, 2, 3].includes(layer)) return false;
     if (id === B.DOOR) {
@@ -24,6 +28,7 @@
       Game.doorSystem.placeDoor(state, x, y, { layer });
       return true;
     }
+    if (canMountTorch(state, x, y, id, layer)) return Game.world.setBlock(state, x, y, id, layer);
     const target = state.world[y][x];
     if (target !== B.AIR && target !== B.WATER && target !== B.LAVA) return false;
     id = Game.caveFeatures.placementId(state, x, y, id, layer);
@@ -156,5 +161,5 @@
     // Falling obeys the same layer isolation as sideways and upward movement.
     return Game.world.isSolidAtPixel(state, px, py, ent);
   }
-  Game.layers = { at, layerOf, same, selected, place, notify, initialize, isWood, withLayer, simulate, supportAt, arrays, singles };
+  Game.layers = { at, layerOf, same, selected, place, canMountTorch, notify, initialize, isWood, withLayer, simulate, supportAt, arrays, singles };
 })();

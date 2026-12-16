@@ -17,7 +17,7 @@ for(const biome of ['plains','snow_plains','mountains','desert'])test(`human hou
  for(const h of v.houses){
   let walls=0;
   for(let y=h.groundY-h.height+1;y<h.groundY;y++)for(let x=h.x0+1;x<h.x1;x++){
-   const id=G.world.getBlock(s,x,y);
+   const id=G.layers.at(s,x,y)===2 ? G.world.getBlock(s,x,y,2) : G.world.getBlock(s,x,y);
    if(h.profession==='smith' && x>h.x && y>h.groundY-4 && id===B.AIR) continue; // open workshop
    assert.notEqual(id,B.AIR,`unfilled room at ${x},${y}`);
    if(G.layers.at(s,x,y)===2){
@@ -29,6 +29,11 @@ for(const biome of ['plains','snow_plains','mountains','desert'])test(`human hou
    }
   }
   assert.ok(walls>0);
+  const lights=h.inward ? [h.towerX+h.inward*3,h.towerX+h.inward*9] : [h.x0+1,h.profession==='smith'?h.x:h.x1-1];
+  for(const x of lights){
+   assert.equal(G.world.getBlock(s,x,h.groundY-4,1),B.TORCH);
+   assert.notEqual(G.world.getBlock(s,x,h.groundY-4,2),B.AIR);
+  }
   assert.equal(G.world.getBlock(s,h.x0,h.doorY),B.DOOR);
   assert.equal(G.layers.at(s,h.x0,h.doorY),1);
  }
@@ -110,4 +115,43 @@ test('tower ore repair preserves player replacements in workyards already fixed 
  G.world.setBlock(s,26,29,B.COAL_ORE,1);G.world.setBlock(s,27,29,B.GOLD_ORE,1);
  G.generation.retrofitVillageWorkyards(s);
  assert.equal(G.layers.at(s,26,29),1);assert.equal(G.layers.at(s,27,29),2);
+});
+
+test('clicking with a torch preserves the wall through saving and mining',()=>{
+ const {G}=game(),B=G.blocks.BLOCK,s=G.state.createGameState({id:'mounted'});
+ const x=12,y=25,z=G.constants.VIEW_ZOOM;
+ G.world.setBlock(s,x,y,B.PLANK,2);
+ s.player.x=(x-2)*16;s.player.y=(y-1)*16;
+ s.player.hotbar[s.player.selectedSlot]={id:B.TORCH,count:2};
+ const click=state=>G.interaction.handleMouse(state,{keys:new Set(),mouse:{
+  x:(x+.5)*16*z,y:(y+.5)*16*z,justPressed:true,down:true,button:0
+ }},{x:0,y:0},1);
+ assert.equal(G.layers.place(s,x,y,B.STONE,1),false);
+ assert.equal(G.layers.place(s,x,y,B.TORCH,3),false);
+ click(s);
+ assert.equal(G.world.getBlock(s,x,y,1),B.TORCH);
+ assert.equal(s.player.hotbar[s.player.selectedSlot].count,1);
+ assert.equal(G.layers.place(s,x,y,B.TORCH,1),false);
+ assert.equal(G.saveSystem.saveWorld(s),true);
+ const loaded=G.saveSystem.loadWorld('mounted');
+ assert.equal(G.world.getStaticLightRadius(loaded,x,y),6);
+ assert.equal(G.world.getBlock(loaded,x,y,2),B.PLANK);
+ click(loaded);
+ assert.equal(G.world.getBlock(loaded,x,y,1),B.AIR);
+ assert.equal(G.world.getBlock(loaded,x,y),B.PLANK);
+ assert.equal(G.layers.at(loaded,x,y),2);
+});
+
+test('a mounted torch lights the room without deleting the furnace behind it',()=>{
+ const {G}=game(),B=G.blocks.BLOCK,s=G.state.createGameState();
+ G.world.setBlock(s,4,5,B.FURNACE,2);
+ const furnace=G.furnaceSystem.ensureFurnaceAt(s,4,5);
+ assert.equal(G.layers.place(s,4,5,B.TORCH,1),true);
+ G.furnaceSystem.updateFurnaces(s,0.1);
+ assert.equal(s.furnaces['4,5'],furnace);
+ const lights=G.furnaceSystem.getLightSourcesInView(s,{x:0,y:0},{width:160,height:160});
+ assert.equal(lights.length,1);
+ G.world.setBlock(s,4,5,B.AIR,2);
+ assert.equal(G.world.getBlock(s,4,5,1),B.TORCH);
+ assert.equal(G.world.getBlock(s,4,5,2),B.AIR);
 });

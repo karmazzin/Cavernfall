@@ -5,7 +5,7 @@
   const { getItemDefinition } = Game.items;
   const { getNearestFurnace } = Game.furnaceSystem;
   const { ARMOR_SLOT_ORDER, ensureArmorSlots } = Game.combat;
-  const { isCreativeMode, getCreativeEntries, getSpawnEggCreativeEntries } = Game.creativeInventory;
+  const { isCreativeMode, getCatalogue } = Game.creativeInventory;
   const { getTraderOffers, getTraderTitle, canAfford } = Game.tradeSystem;
   const { getGroupedAchievements, isUnlocked: isAchievementUnlocked, isEnabled: areAchievementsEnabled } = Game.achievementsSystem;
   const tooltipEl = document.getElementById('itemTooltip');
@@ -43,7 +43,7 @@
   }
 
   function hideTooltip() {
-    if (!tooltipEl) return;
+    if (!tooltipEl || tooltipEl.classList.contains('is-hidden')) return;
     tooltipEl.classList.add('is-hidden');
   }
 
@@ -387,8 +387,62 @@
     ctx.textAlign = 'left';
   }
 
+  const search = document.getElementById('catalogueSearch');
+
+  function drawFilters(ctx, canvas, layout, crafting, mouse) {
+    const { filters, area, header } = layout.creative;
+    const active = filters.find(f => f.id === crafting.category);
+    for (const f of filters) {
+      const hover = mouse && mouse.x >= f.x && mouse.x < f.x + f.w && mouse.y >= f.y && mouse.y < f.y + f.h;
+      ctx.fillStyle = f === active ? '#70482b' : hover ? '#49392c' : '#2c251f';
+      ctx.fillRect(f.x, f.y, f.w, f.h);
+      ctx.strokeStyle = f === active ? '#efb876' : '#685543';
+      ctx.strokeRect(f.x, f.y, f.w, f.h);
+      const size = Math.min(f.w - 6, f.h - 10);
+      const x = Math.round(f.x + (layout.mobile ? (f.w - size) / 2 : 12));
+      const y = f.y + 5;
+      if (f.icon != null) drawItem(ctx, f.icon, x, y, size);
+      else {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(size / 20, size / 20);
+        ctx.fillStyle = '#edd7aa';
+        for (const [a,b,w,h] of [[4,1,8,3],[1,4,3,8],[12,4,3,8],[4,12,8,3],[12,12,4,4],[15,15,4,4]])
+          ctx.fillRect(a,b,w,h);
+        ctx.restore();
+      }
+      if (!layout.mobile) {
+        ctx.font = 'bold 16px Arial';
+        ctx.fillStyle = f === active ? '#ffe0a6' : '#fff';
+        ctx.fillText(f.label, x + 50, f.y + 28);
+      }
+    }
+    if (active?.id === 'search' && search) {
+      const bounds = canvas.getBoundingClientRect();
+      const sx = bounds.width / canvas.width, sy = bounds.height / canvas.height;
+      search.style.left = (bounds.left + (area.x + 10) * sx) + 'px';
+      search.style.top = (bounds.top + (area.y + header - 36) * sy) + 'px';
+      search.style.width = (area.w - 20) * sx + 'px';
+      search.style.height = 31 * sy + 'px';
+      if (search.hidden) {
+        search.value = crafting.query || '';
+        search.hidden = false;
+        search.focus({ preventScroll: true });
+      }
+    } else {
+      ctx.fillStyle = '#ffe0a6';
+      ctx.font = 'bold 16px Arial';
+      ctx.fillText(active?.label || 'Все предметы', area.x + 12, area.y + header - 14);
+    }
+  }
+
   function drawCraftingOverlay(ctx, canvas, state, input) {
-    if (!state.crafting || !state.crafting.open) return;
+    if (search && !(state.crafting?.open && state.crafting.tab === 'creative' &&
+        state.crafting.category === 'search' && isCreativeMode(state))) search.hidden = true;
+    if (!state.crafting?.open) {
+      hideTooltip();
+      return;
+    }
 
     const layout = getCraftingLayout(canvas, state);
     const activeChest = Game.crafting.getActiveChest(state);
@@ -412,7 +466,7 @@
 
     const activeTab = state.crafting.tab || 'craft';
     for (const [tabId, rect] of Object.entries(layout.tabs)) {
-      if ((tabId === 'creative' || tabId === 'spawn_eggs') && !creative) continue;
+      if (tabId === 'creative' && !creative) continue;
       ctx.fillStyle = activeTab === tabId ? 'rgba(227,155,86,0.25)' : 'rgba(255,255,255,0.05)';
       ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
       ctx.strokeStyle = activeTab === tabId ? 'rgba(227,155,86,0.8)' : 'rgba(255,255,255,0.18)';
@@ -420,7 +474,7 @@
       ctx.fillStyle = '#fff';
       ctx.font = `${layout.mobile ? 12 : 14}px Arial`;
       if (Game.graphics?.enabled) Game.graphics.frame(ctx,rect,activeTab === tabId);
-      const label = tabId === 'creative' ? 'Творческий' : tabId === 'spawn_eggs' ? 'Яйца призыва' : tabId === 'achievements' ? 'Достижения' : tabId === 'recipes' ? 'Книга рецептов' : 'Крафт';
+      const label = tabId === 'creative' ? 'Все' : tabId === 'achievements' ? 'Достижения' : tabId === 'recipes' ? 'Книга рецептов' : 'Крафт';
       ctx.fillText(label, rect.x + 6, rect.y + 18, rect.w - 12);
     }
 
@@ -448,16 +502,18 @@
       ctx.fillRect(area.x, area.y, area.w, area.h);
       ctx.strokeStyle = 'rgba(255,255,255,0.16)';
       ctx.strokeRect(area.x, area.y, area.w, area.h);
-      ctx.fillStyle = '#fff';
-      ctx.font = `bold ${layout.mobile ? 16 : 18}px Arial`;
-      ctx.fillText('Творческий инвентарь', area.x + 12, area.y + 26);
-
-      const entries = getCreativeEntries();
+      drawFilters(ctx, canvas, layout, state.crafting, input.mouse);
+      const entries = getCatalogue(state);
+      if (!entries.length) {
+        ctx.fillStyle = '#efcfaa';
+        ctx.font = '16px Arial';
+        ctx.fillText('Ничего не найдено', area.x + 12, area.y + layout.creative.header + 24);
+      }
       const pagination = Game.crafting.getCreativePagination(layout, entries.length);
       const { cols, cell, gap, pageSize, pageCount } = pagination;
       state.crafting.creativePage = Math.max(0, Math.min(state.crafting.creativePage || 0, pageCount - 1));
       const startX = area.x + 12;
-      const startY = area.y + 48;
+      const startY = area.y + layout.creative.header;
       const pageStart = state.crafting.creativePage * pageSize;
       const pageEnd = Math.min(entries.length, pageStart + pageSize);
       for (let i = pageStart; i < pageEnd; i += 1) {
@@ -475,6 +531,7 @@
         }
       }
 
+      if (!tooltipVisible) hideTooltip();
       const prev = layout.creativeNav.prev;
       const next = layout.creativeNav.next;
       ctx.fillStyle = 'rgba(255,255,255,0.08)';
@@ -490,63 +547,6 @@
       ctx.fillText('>', next.x + 12, next.y + 19);
       ctx.textAlign = 'center';
       ctx.fillText(`Страница ${state.crafting.creativePage + 1} / ${pageCount}`, layout.creativeNav.label.x + layout.creativeNav.label.w / 2, layout.creativeNav.label.y + 15);
-      ctx.textAlign = 'left';
-
-      if (state.crafting.cursor && state.crafting.cursor.id != null && state.crafting.cursor.count > 0) {
-        const cursorRect = { x: input.mouse.x - 20, y: input.mouse.y - 20, w: 40, h: 40 };
-        drawSlot(ctx, cursorRect, state.crafting.cursor, true);
-      }
-      return;
-    }
-
-    if (creative && activeTab === 'spawn_eggs') {
-      const area = layout.spawnEggs.area;
-      ctx.fillStyle = 'rgba(255,255,255,0.04)';
-      ctx.fillRect(area.x, area.y, area.w, area.h);
-      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-      ctx.strokeRect(area.x, area.y, area.w, area.h);
-      ctx.fillStyle = '#fff';
-      ctx.font = `bold ${layout.mobile ? 16 : 18}px Arial`;
-      ctx.fillText('Яйца призыва', area.x + 12, area.y + 26);
-
-      const entries = getSpawnEggCreativeEntries(state);
-      const pagination = Game.crafting.getSpawnEggPagination(layout, entries.length);
-      const { cols, cell, gap, pageSize, pageCount } = pagination;
-      state.crafting.spawnEggPage = Math.max(0, Math.min(state.crafting.spawnEggPage || 0, pageCount - 1));
-      const startX = area.x + 12;
-      const startY = area.y + 48;
-      const pageStart = state.crafting.spawnEggPage * pageSize;
-      const pageEnd = Math.min(entries.length, pageStart + pageSize);
-      for (let i = pageStart; i < pageEnd; i += 1) {
-        const localIndex = i - pageStart;
-        const col = localIndex % cols;
-        const row = Math.floor(localIndex / cols);
-        const rect = { x: startX + col * (cell + gap), y: startY + row * (cell + gap), w: cell, h: cell };
-        drawSlot(ctx, rect, entries[i]);
-        if (input.mouse && input.mouse.x >= rect.x && input.mouse.x <= rect.x + rect.w && input.mouse.y >= rect.y && input.mouse.y <= rect.y + rect.h) {
-          const tip = slotTooltipText(entries[i]);
-          if (tip) {
-            showTooltip(canvas, rect, tip.title, tip.subtitle);
-            tooltipVisible = true;
-          }
-        }
-      }
-
-      const prev = layout.creativeNav.prev;
-      const next = layout.creativeNav.next;
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      ctx.fillRect(prev.x, prev.y, prev.w, prev.h);
-      ctx.fillRect(next.x, next.y, next.w, next.h);
-      if (Game.graphics?.enabled) for (const button of [prev,next]) Game.graphics.frame(ctx,button);
-      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-      ctx.strokeRect(prev.x, prev.y, prev.w, prev.h);
-      ctx.strokeRect(next.x, next.y, next.w, next.h);
-      ctx.fillStyle = '#fff';
-      ctx.font = `${layout.mobile ? 14 : 16}px Arial`;
-      ctx.fillText('<', prev.x + 12, prev.y + 19);
-      ctx.fillText('>', next.x + 12, next.y + 19);
-      ctx.textAlign = 'center';
-      ctx.fillText(`Страница ${state.crafting.spawnEggPage + 1} / ${pageCount}`, layout.creativeNav.label.x + layout.creativeNav.label.w / 2, layout.creativeNav.label.y + 15);
       ctx.textAlign = 'left';
 
       if (state.crafting.cursor && state.crafting.cursor.id != null && state.crafting.cursor.count > 0) {

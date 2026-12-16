@@ -253,10 +253,10 @@
       (state.wildlife ||= []).push(Game.wildlife.create(kind, tx * TILE, ty * TILE));
     } })),
     { id: ITEM.SPAWN_EGG_SHEEP, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.animals.push(createAnimal(tx, ty)); } },
-    { id: ITEM.SPAWN_EGG_ZOMBIE, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.zombies.push(createZombie(tx, ty)); } },
-    { id: ITEM.SPAWN_EGG_PIRATE_ZOMBIE, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.zombies.push(createPirateZombie(tx, ty, Math.random() < 0.5 ? -1 : 1)); } },
-    { id: ITEM.SPAWN_EGG_ASH_GUARDIAN, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.zombies.push(createAshGuardian(tx, ty)); } },
-    { id: ITEM.SPAWN_EGG_SPIDER, wTiles: 2, hTiles: 1, spawn(state, tx, ty) { state.spiders.push(createSpider(tx, ty)); } },
+    { id: ITEM.SPAWN_EGG_ZOMBIE, hostile: true, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.zombies.push(createZombie(tx, ty)); } },
+    { id: ITEM.SPAWN_EGG_PIRATE_ZOMBIE, hostile: true, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.zombies.push(createPirateZombie(tx, ty, Math.random() < 0.5 ? -1 : 1)); } },
+    { id: ITEM.SPAWN_EGG_ASH_GUARDIAN, hostile: true, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.zombies.push(createAshGuardian(tx, ty)); } },
+    { id: ITEM.SPAWN_EGG_SPIDER, hostile: true, wTiles: 2, hTiles: 1, spawn(state, tx, ty) { state.spiders.push(createSpider(tx, ty)); } },
     { id: ITEM.SPAWN_EGG_DWARF_GUARD, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.dwarves.push(createDwarf(tx, ty, 'guard')); } },
     { id: ITEM.SPAWN_EGG_DWARF_MINER, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.dwarves.push(createDwarf(tx, ty, 'miner')); } },
     { id: ITEM.SPAWN_EGG_HUMAN_FARMER, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.humans.push(createHuman(tx, ty, 'farmer')); } },
@@ -266,7 +266,7 @@
     { id: ITEM.SPAWN_EGG_HUMAN_MINER, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.humans.push(createHuman(tx, ty, 'miner')); } },
     { id: ITEM.SPAWN_EGG_HUMAN_MERCHANT, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.humans.push(createHuman(tx, ty, 'merchant')); } },
     { id: ITEM.SPAWN_EGG_HUMAN_GUARD, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.humans.push(createHuman(tx, ty, 'guard', 'guard')); } },
-    { id: ITEM.SPAWN_EGG_FIRE_GUARD, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.fireGuards.push(createFireGuard(tx, ty)); } },
+    { id: ITEM.SPAWN_EGG_FIRE_GUARD, hostile: true, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.fireGuards.push(createFireGuard(tx, ty)); } },
     { id: ITEM.SPAWN_EGG_FIRE_GUARDIAN, wTiles: 2, hTiles: 3, spawn(state, tx, ty) { state.fireBoss = createFireBoss(tx, ty); } },
     { id: ITEM.SPAWN_EGG_FIRE_KING, wTiles: 5, hTiles: 10, spawn(state, tx, ty) { state.fireKing = createFireKing(tx, ty); } },
     { id: ITEM.SPAWN_EGG_FRIENDLY_FIRE_KING, wTiles: 2, hTiles: 3, spawn(state, tx, ty) { state.friendlyFireKing = createFriendlyFireKing(tx, ty); } },
@@ -291,10 +291,21 @@
     return EGG_DEFS.filter(egg => !egg.workshopOnly || Game.scaryWorkshop?.isWorld(state)).map((entry) => createItemStack(entry.id, 64));
   }
 
+  function canSummon(state, id, tx, ty, layer) {
+    const egg = EGG_MAP[id];
+    return !!egg && !(egg.hostile && state.worldMeta?.mode === 'peaceful') && (!egg.workshopOnly || Game.scaryWorkshop?.isWorld(state)) &&
+      !!findSpawnSpot(state, tx, ty, egg.wTiles || 1, egg.hTiles || 2, layer);
+  }
+
   function tryUseSelectedSpawnEgg(state, tx, ty, layer = 1) {
     const slot = state.player.hotbar[state.player.selectedSlot];
     if (!slot || !slot.id || !isSpawnEgg(slot.id)) return false;
     const egg = EGG_MAP[slot.id];
+    if (egg.hostile && state.worldMeta?.mode === 'peaceful') {
+      state.ui.noticeText = 'В мирном режиме нельзя призвать этого врага.';
+      state.ui.noticeTimer = 3;
+      return true;
+    }
     if (egg.workshopOnly && !Game.scaryWorkshop?.isWorld(state)) {
       state.ui.noticeText = 'Это яйцо призыва доступно только в мире scary_26.';
       state.ui.noticeTimer = 3;
@@ -318,5 +329,5 @@
     return true;
   }
 
-  Game.spawnEggSystem = { isSpawnEgg, getSpawnEggEntries, tryUseSelectedSpawnEgg };
+  Game.spawnEggSystem = { isSpawnEgg, canSummon, getSpawnEggEntries, tryUseSelectedSpawnEgg };
 })();

@@ -21,6 +21,7 @@
     const ignorePlayer = !!(state.worldMeta && (state.worldMeta.mode === 'creative' || state.worldMeta.mode === 'spectator' || state.worldMeta.mode === 'hardcore_spectator')) || !!(isPlayerUndetectable && isPlayerUndetectable(state));
     for (let i = state.fireGuards.length - 1; i >= 0; i -= 1) {
       const guard = state.fireGuards[i];
+      if (guard.hp <= 0) { state.fireGuards.splice(i, 1); continue; }
       ensureMobState(guard);
       updateMobMediumState(state, guard);
       guard.attackCd = Math.max(0, (guard.attackCd || 0) - dt);

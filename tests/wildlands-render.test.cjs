@@ -34,3 +34,26 @@ test('HUD displays catalog labels for every biome rather than a plains fallback'
   assert.ok(texts.includes(`Биом: ${label}`),`${biome} rendered ${texts.filter(t=>String(t).startsWith('Биом:'))}`);
  }
 });
+
+ test('HUD text stays inside its panel without overlapping at desktop and phone widths',()=>{
+  for(const width of [320,390,899,1024]) for(const mode of ['creative','survival','mobile']) {
+   const {G,canvas,ctx,rectangles}=fixture(),s=G.state.createGameState();
+   canvas.width=width;s.worldMeta.mode=mode;
+   s.player.invisibilityTimer=30;s.player.rootHeartCooldown=25;
+   s.surfaceAt.fill(30);s.player.x=20*G.constants.TILE;s.player.y=28*G.constants.TILE;
+   s.biomeAt.fill('mixed_deciduous_forest');G.world.setBlock(s,20,29,G.blocks.BLOCK.WOOD,3);
+   const boxes=[];
+   ctx.fillText=(text,x,y,maxWidth)=>{
+    if(y>300)return;
+    const h=parseFloat(ctx.font),w=Math.min(ctx.measureText(text).width,maxWidth??Infinity);
+    boxes.push({text,x,y:y-h,w,h});
+   };
+   G.uiRenderer.drawUI(ctx,canvas,s,{phase:'day'});
+   const [px,py,pw,ph]=rectangles[0];
+   assert.ok(px+pw<=width,`panel outside viewport ${width}`);
+   for(const a of boxes){
+    assert.ok(a.x>=px&&a.x+a.w<=px+pw&&a.y>=py&&a.y+a.h<=py+ph,`outside panel: ${a.text} at ${width}`);
+    for(const b of boxes)if(a!==b)assert.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y,`overlap: ${a.text} / ${b.text}`);
+   }
+  }
+ });

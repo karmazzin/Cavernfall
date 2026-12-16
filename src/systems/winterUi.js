@@ -5,8 +5,7 @@
     F = G.shows;
   const settings = { music: 35, volume: 55, automatic: true, low: false };
   const prefs = 'cf-frost-settings-1',
-    ledger = 'cf-parcel-v1-',
-    last = 'cf-last-sent';
+    ledger = 'cf-parcel-v1-';
   try {
     const saved = JSON.parse(localStorage.getItem(prefs) || '{}');
     for (const k of Object.keys(settings)) {
@@ -252,54 +251,54 @@
       return null;
     }
   }
-  async function redeem(code, worldId) {
+  async function redeem(code, s, save) {
     const gift = decode(code);
     if (!gift) throw Error('Проверь код подарка');
     const perform = async () => {
-      const s = await G.saveSystem.loadWorld(worldId);
       if (!s || s.worldMeta.mode.includes('spectator'))
         throw Error('Выбери доступный мир');
-      if (localStorage.getItem(gift.key)) throw Error('Этот код уже использован или отправлен отсюда');
-      if (!W.grant(s, [{ id: gift.id, count: 1 }])) throw Error('Освободи место в инвентаре. Код сохранён.');
-      localStorage.setItem(gift.key, 'received');
+      const rollback = await G.giftStorage.reserve(gift.key);
+      const slots = V.getStorageSlots(s);
+      const before = slots.map(V.cloneSlot);
       try {
-        if (!(await G.saveSystem.saveWorld(s))) throw Error('Не удалось сохранить мир');
+        if (!W.grant(s, [{ id: gift.id, count: 1 }])) throw Error('Освободи место в инвентаре и попробуй снова.');
+        if (!(await save())) throw Error('Не удалось сохранить мир');
       } catch (e) {
-        localStorage.removeItem(gift.key);
+        slots.forEach((slot, i) => V.copySlot(slot, before[i]));
+        await rollback();
         throw e;
       }
     };
     return navigator.locks ? navigator.locks.request('cf-gift', perform) : perform();
   }
-  function receive(refresh) {
+  function receive(s, save) {
     const d = dialog(
       'Получить подарок',
-      '<label>Код<input autocomplete="off" placeholder="CF1.…" maxlength="400"></label><label>Мир<select></select></label><p>Один код можно получить в одном мире этого профиля браузера.</p><button class="go">Получить</button>',
+      '<label>Код<input autocomplete="off" placeholder="CF1.…" maxlength="400"></label><p>Подарок попадёт в этот мир. Повторно использовать код в другом мире не получится.</p><button class="go">Получить</button>',
     );
-    const sel = d.querySelector('select'),
-      btn = d.querySelector('.go');
-    for (const w of G.saveSystem.listWorlds())
-      if (!w.mode?.includes('spectator')) sel.add(new Option(w.name, w.id));
-    if (!sel.options.length) {
-      msg(d, 'Сначала создай мир');
-      btn.disabled = true;
-    }
+    const btn = d.querySelector('.go');
+    const close = d.querySelector('.dismiss');
+    const input = d.querySelector('input');
+    input.focus();
+    d.oncancel = (e) => { if (close.disabled) e.preventDefault(); };
     btn.onclick = async () => {
-      btn.disabled = true;
+      btn.disabled = close.disabled = input.disabled = true;
       try {
-        await redeem(d.querySelector('input').value, sel.value);
-        refresh();
+        await redeem(input.value, s, save);
         msg(d, 'Подарок в инвентаре! Поставь его и нажми ПКМ.');
         sound('open');
       } catch (e) {
         msg(d, e.message);
-        btn.disabled = false;
+        btn.disabled = input.disabled = false;
+        input.focus();
+      } finally {
+        close.disabled = false;
       }
     };
   }
   function message(code) {
     const link = 'https://karmazzin.github.io/Cavernfall/';
-    return '🎁 Тебе подарок в Cavernfall! Выбери «Получить подарок» и вставь код.\n' + link + '\n' + code;
+    return '🎁 Тебе подарок в Cavernfall! Зайди в свой мир, нажми Esc → «Получить подарок» и вставь код.\n' + link + '\n' + code;
   }
   function showCode(code) {
     const d = dialog(
@@ -334,21 +333,23 @@
     ).join('');
     const code = encode(slot.id, nonce),
       key = ledger + nonce,
-      old = V.cloneSlot(slot),
-      previous = localStorage.getItem(last);
+      old = V.cloneSlot(slot);
+    const rollback = await G.giftStorage.reserve(key, code);
+    if (slot.id !== old.id || slot.count !== 1 || !V.getStorageSlots(s).includes(slot)) {
+      await rollback();
+      throw Error('Выбери подарок заново');
+    }
     const achievements = JSON.stringify(s.achievements);
-    localStorage.setItem(key, 'sent');
+    const { noticeText, noticeTimer } = s.ui;
     try {
-      localStorage.setItem(last, code);
       V.removeFromSlot(slot, 1);
       W.unlock(s, 'send');
       if (!(await save())) throw Error('Не удалось сохранить мир');
     } catch (e) {
       V.copySlot(slot, old);
+      Object.assign(s.ui, { noticeText, noticeTimer });
       if (achievements) s.achievements = JSON.parse(achievements);
-      localStorage.removeItem(key);
-      if (previous) localStorage.setItem(last, previous);
-      else localStorage.removeItem(last);
+      await rollback();
       throw e;
     }
     return code;
@@ -416,15 +417,14 @@
         };
       }
     }
-    try {
-      const code = localStorage.getItem(last);
+    G.giftStorage.lastCode().then(code => {
       if (code) {
         const btn = document.createElement('button');
         btn.textContent = 'Последний отправленный код';
         btn.onclick = () => showCode(code);
         section.appendChild(btn);
       }
-    } catch {}
+    }).catch(() => msg(d, 'Не удалось прочитать историю подарков'));
   }
   G.winterUi = { busy, music, settings, sound, options, receive, table, encode, decode, send, redeem };
 })();

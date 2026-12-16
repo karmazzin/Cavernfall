@@ -187,6 +187,7 @@
 
     for (let i = state.zombies.length - 1; i >= 0; i -= 1) {
       const zombie = state.zombies[i];
+      if (zombie.hp <= 0) { defeatZombie(state, i); continue; }
       ensureMobState(zombie);
       if (zombie.ashGuardian) {
         zombie.hp = Math.min(zombie.hp, zombie.maxHp || zombie.hp);

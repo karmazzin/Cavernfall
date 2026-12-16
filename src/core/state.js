@@ -7,6 +7,7 @@
   const DIMENSION_KEYS = [
     'world',
     'blockLayers',
+    'wallTorches',
     'backdrop',
     'layersVersion',
     'seasons',
@@ -131,6 +132,7 @@
       },
       world: createGrid(),
       blockLayers: {},
+      wallTorches: {},
       backdrop: null,
       layersVersion: 0,
       cavesMountains: null,
@@ -271,6 +273,7 @@
       },
       settings: {
         ambientNpcSpeech: true,
+        controlHints: true,
       },
       autosaveTick: 0,
       breaking: null,
@@ -320,9 +323,21 @@
     return bundle;
   }
 
+  function enforcePeacefulMode(state) {
+    if (state.worldMeta?.mode !== 'peaceful') return;
+    for (const dimension of [state, ...Object.values(state.dimensions || {})]) {
+      for (const key of ['zombies', 'spiders', 'fireGuards', 'horrorMobs']) {
+        if (Array.isArray(dimension?.[key])) dimension[key].length = 0;
+      }
+    }
+    state.player.satiety = 100;
+    state.starvationTick = state.satietyTick = 0;
+  }
+
   function applyDimensionState(state, bundle) {
     if (!bundle) return;
     for (const key of DIMENSION_KEYS) state[key] = bundle[key];
+    enforcePeacefulMode(state);
     if (Game.doorSystem) Game.doorSystem.restoreDoors(state, state.doors);
     state.parcels = bundle.parcels || {};
     state.christmasMobs = bundle.christmasMobs || [];
@@ -371,5 +386,5 @@
     return true;
   }
 
-  Game.state = { createGameState, captureDimensionState, applyDimensionState, ensureDimensions, syncActiveDimension, switchDimension, DIMENSION_KEYS };
+  Game.state = { createGameState, enforcePeacefulMode, captureDimensionState, applyDimensionState, ensureDimensions, syncActiveDimension, switchDimension, DIMENSION_KEYS };
 })();

@@ -219,19 +219,22 @@
       return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, unpack(item)]));
     }
     const expanded = Array.isArray(document.objectSchemas) ? JSON.stringify(unpack(document.snapshot)) : raw;
-    // Retired block ID 41 is reserved for old saves. Only migrate block
-    // references, never coordinates, stack counts or numeric entity IDs.
-    const waterFrame = Game.blocks.BLOCK.WATER_FRAME;
+    // Migrate only item and block references, never coordinates, counts or entity IDs.
+    const retired = Game.items.retiredIds;
+    const parcelPrefixes = Array.from(retired, ([id, replacement]) =>
+      ['parcel:[' + JSON.stringify(id) + ',', 'parcel:[' + replacement + ',']);
     return JSON.parse(expanded, function (key, value) {
-      if (value === 41 && (key === 'itemId' || key === 'originalId' ||
-          (key === 'id' && typeof this.count === 'number'))) return waterFrame;
-      if (typeof value === 'string' && value.startsWith('parcel:[41,') &&
+      if (retired.has(value) && (key === 'itemId' || key === 'originalId' ||
+          (key === 'id' && typeof this.count === 'number'))) return retired.get(value);
+      if (typeof value === 'string' && value.startsWith('parcel:[') &&
           (key === 'id' || key === 'itemId' || /^\d+,\d+$/.test(key))) {
-        return value.replace('parcel:[41,', 'parcel:[' + waterFrame + ',');
+        for (const [prefix, replacement] of parcelPrefixes) {
+          if (value.startsWith(prefix)) return value.replace(prefix, replacement);
+        }
       }
       if (key === 'world' && Array.isArray(value)) {
         for (const row of value) {
-          for (let x = 0; x < row.length; x++) if (row[x] === 41) row[x] = waterFrame;
+          for (let x = 0; x < row.length; x++) if (retired.has(row[x])) row[x] = retired.get(row[x]);
         }
       }
       if (key === 'background') return undefined;
@@ -248,7 +251,7 @@
         const row = [];
         for (let i = 0; i < runs.length; i += 2) {
           if (!Number.isInteger(runs[i + 1]) || runs[i + 1] < 1 || row.length + runs[i + 1] > Game.constants.WORLD_W) throw new Error('Invalid saved grid');
-          const id = runs[i] === 41 ? waterFrame : runs[i];
+          const id = retired.get(runs[i]) ?? runs[i];
           for (let n = 0; n < runs[i + 1]; n++) row.push(id);
         }
         return row;
@@ -419,6 +422,7 @@
       delete state.worldMeta.modName;
       delete state.worldMeta.modSummary;
       state.blockLayers = data.blockLayers || {};
+      state.wallTorches = data.wallTorches || {};
       state.backdrop = data.backdrop || null;
       state.layersVersion = data.layersVersion || 0;
       state.greatTrees = data.greatTrees || [];
@@ -596,6 +600,7 @@
             ...state.settings,
             ...data.settings,
             ambientNpcSpeech: data.settings.ambientNpcSpeech !== false,
+            controlHints: data.settings.controlHints !== false,
           }
         : state.settings;
       state.achievements = data.achievements && typeof data.achievements === 'object'

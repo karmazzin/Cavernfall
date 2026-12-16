@@ -22,6 +22,7 @@
 </head>
 <body>
   <canvas id="game"></canvas>
+  <input hidden id="catalogueSearch" type="search" aria-label="Поиск предметов" placeholder="Поиск по названию" autocomplete="off" maxlength="80">
   <div id="menuRoot" class="menu-root"></div>
   <div id="itemTooltip" class="item-tooltip is-hidden" aria-hidden="true"></div>
   <div id="assistantRoot" class="assistant-root is-hidden" aria-hidden="true"></div>
@@ -58,6 +59,7 @@
   <script defer src="./src/systems/carving.js"></script>
   <script defer src="./src/core/appState.js"></script>
   <script defer src="./src/core/worldStorage.js"></script>
+  <script defer src="./src/core/giftStorage.js"></script>
   <script defer src="./src/core/save.js"></script>
   <script defer src="./src/systems/horror.js"></script>
   <script defer src="./src/systems/christmas.js"></script>
@@ -142,6 +144,9 @@
   <script defer src="./src/render/menuRenderer.js"></script>
   <script defer src="./src/render/horrorRenderer.js"></script>
   <script defer src="./src/render/christmasRenderer.js"></script>
+  <script defer src="./src/systems/relics.js"></script>
+  <script defer src="./src/render/relics.js"></script>
+  <script defer src="./src/render/precipitation.js"></script>
   <script defer src="./src/render/renderer.js"></script>
   <script defer src="./src/systems/worldExit.js"></script>
   <script defer src="./src/systems/winter.js"></script>

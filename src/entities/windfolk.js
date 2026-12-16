@@ -16,7 +16,7 @@
   }
 
   function updateWindfolk(state, dt) {
-    if (state.activeDimension !== 'air' || !Array.isArray(state.windfolk)) return;
+    if ((state._interactionLayer || 1) !== 1 || state.activeDimension !== 'air' || !Array.isArray(state.windfolk)) return;
     const meta = state.airWorldMeta || {};
     retrofitAirThiefQuest && retrofitAirThiefQuest(state);
     const castle = meta.castle || null;
@@ -68,15 +68,19 @@
       if (windy.x < anchorX - 34) windy.dir = 1;
       if (windy.x > anchorX + 34) windy.dir = -1;
 
-      if (windy.chief && castle && !meta.questGiven && !playerHidden) {
+      if (windy.chief && castle && (!meta.questGiven || (!hasMagnet && !meta.thiefBossDefeated)) && !playerHidden) {
         const dx = (windy.x + windy.w / 2) - (state.player.x + state.player.w / 2);
         const dy = (windy.y + windy.h / 2) - (state.player.y + state.player.h / 2);
         if (Math.hypot(dx, dy) <= 96) {
+          if (!hasMagnet && !addToInventory(state, ITEM.AIR_THIEF_MAGNET, 1)) {
+            state.ui.noticeText = 'Воздушный король: Освободи место для магнита.';
+            state.ui.noticeTimer = 3;
+            continue;
+          }
           meta.questGiven = true;
           meta.thiefMagnetGiven = true;
-          if (countItem(state, ITEM.AIR_THIEF_MAGNET) <= 0) addToInventory(state, ITEM.AIR_THIEF_MAGNET, 1);
           revealAirThiefApartments && revealAirThiefApartments(state);
-          state.ui.noticeText = 'Воздушный король: Помоги мне собрать все потерянные ветра. Возьми магнит воздушных воров.';
+          state.ui.noticeText = 'Воздушный король: Возьми магнит в руку, чтобы найти портал. Верни пять потерянных ветров.';
           state.ui.noticeTimer = 6;
         }
       }

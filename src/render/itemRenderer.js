@@ -132,11 +132,6 @@
       ctx.fillStyle = '#a83e66';
       for (const [dx,dy] of [[.25,.35],[.5,.32],[.37,.57]]) ctx.fillRect(x + size * dx, y + size * dy, size * .25, size * .25); return;
     }
-    if (itemId === ITEM.PUMPKIN_FRUIT) {
-      ctx.fillStyle = '#db842b'; ctx.fillRect(x + size * .12, y + size * .25, size * .76, size * .61);
-      ctx.fillStyle = '#ae581d'; ctx.fillRect(x + size * .33, y + size * .25, size * .08, size * .61); ctx.fillRect(x + size * .62, y + size * .25, size * .08, size * .61);
-      ctx.fillStyle = '#557b34'; ctx.fillRect(x + size * .45, y + size * .1, size * .14, size * .2); return;
-    }
     if (typeof itemId === 'string' && /^(raw_)?(berry|meat|pumpkin|carrot)_pie$/.test(itemId)) {
       const raw = itemId.startsWith('raw_');
       ctx.fillStyle = raw ? '#d5bd8f' : '#a15a24'; ctx.fillRect(x + size * .08, y + size * .3, size * .84, size * .5);

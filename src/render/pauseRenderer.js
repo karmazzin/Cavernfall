@@ -5,7 +5,7 @@
   const { countItem } = Game.inventory;
 
   function hasCompassMode(state) {
-    return !!(state.worldMeta && state.worldMeta.mode !== 'survival');
+    return !!(state.worldMeta && !['survival', 'peaceful'].includes(state.worldMeta.mode));
   }
 
   function isMobileClient(state) {
@@ -253,7 +253,8 @@
     const panelWidth = mobile ? Math.min(canvas.width - 16, 340) : 360;
     const creativeExtra = hasCompassMode(state) ? 1 : 0;
     const assistantExtra = isMobileClient(state) ? 0 : 1;
-    const settingsExtra = 2;
+    const canReceive = !state.worldMeta?.mode?.includes('spectator');
+    const settingsExtra = canReceive ? 3 : 2;
     const panelHeight = state.pause.confirmRestart
       ? 240
       : state.pause.showControls
@@ -292,30 +293,21 @@
     }
 
     if (state.pause.showModePicker) {
-      const buttonH = compactHeight ? 36 : 42;
-      const startY = compactHeight ? 84 : 96;
-      const gap = compactHeight ? 8 : 10;
+      const modes = Game.promoCodes?.requiredMode(state.worldMeta?.promoCode) === 'creative'
+        ? [['creative', 'Творческий — единственный режим']]
+        : Game.horror?.isWorld(state)
+          ? [['survival', 'Выживание'], ['hardcore', 'Хардкор']]
+          : [['survival', 'Выживание'], ['peaceful', 'Мирный'], ['hardcore', 'Хардкор'],
+             ['creative', 'Творческий'], ['infinite_inventory', 'Бесконечный инвентарь'], ['spectator', 'Спектатор']];
+      const startY = compactHeight ? 80 : 92;
+      const gap = compactHeight ? 5 : 8;
+      const step = Math.min(compactHeight ? 42 : 50, Math.floor((panel.h - startY - 8) / (modes.length + 1)));
       return {
         panel,
-        buttons: Game.promoCodes?.requiredMode(state.worldMeta?.promoCode) === 'creative'
-          ? [
-              { id: 'mode_creative', label: 'Творческий — единственный режим', x: panel.x + 20, y: panel.y + startY, w: panel.w - 40, h: buttonH },
-              { id: 'mode_back', label: 'Назад', x: panel.x + 20, y: panel.y + panel.h - (compactHeight ? 48 : 62), w: panel.w - 40, h: buttonH },
-            ]
-          : Game.horror?.isWorld(state)
-          ? [
-              { id: 'mode_survival', label: 'Выживание', x: panel.x + 20, y: panel.y + startY, w: panel.w - 40, h: buttonH },
-              { id: 'mode_hardcore', label: 'Хардкор', x: panel.x + 20, y: panel.y + startY + buttonH + gap, w: panel.w - 40, h: buttonH },
-              { id: 'mode_back', label: 'Назад', x: panel.x + 20, y: panel.y + panel.h - (compactHeight ? 48 : 62), w: panel.w - 40, h: buttonH },
-            ]
-          : [
-              { id: 'mode_survival', label: 'Выживание', x: panel.x + 20, y: panel.y + startY, w: panel.w - 40, h: buttonH },
-              { id: 'mode_hardcore', label: 'Хардкор', x: panel.x + 20, y: panel.y + startY + (buttonH + gap), w: panel.w - 40, h: buttonH },
-              { id: 'mode_creative', label: 'Творческий', x: panel.x + 20, y: panel.y + startY + (buttonH + gap) * 2, w: panel.w - 40, h: buttonH },
-              { id: 'mode_infinite_inventory', label: 'Бесконечный инвентарь', x: panel.x + 20, y: panel.y + startY + (buttonH + gap) * 3, w: panel.w - 40, h: buttonH },
-              { id: 'mode_spectator', label: 'Спектатор', x: panel.x + 20, y: panel.y + startY + (buttonH + gap) * 4, w: panel.w - 40, h: buttonH },
-              { id: 'mode_back', label: 'Назад', x: panel.x + 20, y: panel.y + panel.h - (compactHeight ? 48 : 62), w: panel.w - 40, h: buttonH },
-            ],
+        buttons: [...modes, ['back', 'Назад']].map(([mode, label], index) => ({
+          id: 'mode_' + mode, label, x: panel.x + 20, w: panel.w - 40, h: step - gap,
+          y: panel.y + (mode === 'back' ? panel.h - step - 8 : startY + index * step),
+        })),
       };
     }
 
@@ -374,12 +366,14 @@
     if (!isHardcoreSpectator(state)) addButton('choose_mode', 'Выбрать режим');
     if (hasCompassMode(state)) addButton('compass', 'Компас');
     if (!isMobileClient(state)) addButton('assistant', 'Помощник');
+    if (canReceive) addButton('receive-gift', 'Получить подарок');
     addButton('winter', 'Настройки и подарки');
     addButton('toggle_speech', speechEnabled ? 'Фоновые реплики: вкл' : 'Фоновые реплики: выкл');
     addButton('save', 'Сохранить');
     addButton('fullscreen', state.pause.fullscreenLabel || 'Полный экран');
     addButton('restart', 'Перезапустить');
     addButton('exit_to_menu', 'Выйти');
+    if (!isMobileClient(state)) addButton('hints', (state.settings?.controlHints === false ? '☐ ' : '☑ ') + 'Подсказки управления');
     addButton('graphics', (Game.graphics?.enabled ? '☑ ' : '☐ ') + 'Новая графика');
     if (buttons.at(-1).y + buttonH > panel.y + panel.h - 20) {
       const row = (panel.h-startY-20)/buttons.length;
@@ -458,6 +452,7 @@
     } else if (state.pause.showModePicker) {
       const labels = {
         survival: 'Выживание',
+        peaceful: 'Мирный',
         hardcore: 'Хардкор',
         creative: 'Творческий',
         infinite_inventory: 'Бесконечный инвентарь',

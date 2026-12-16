@@ -16,7 +16,7 @@
   const { findMatchingRecipe } = Game.craftingRecipes;
   const { getNearestFurnace } = Game.furnaceSystem;
   const { getNearestChest, getChestAt } = Game.chestSystem;
-  const { isCreativeMode, getCreativeEntries, getSpawnEggCreativeEntries } = Game.creativeInventory;
+  const { isCreativeMode, categories, getCatalogue } = Game.creativeInventory;
   const { getTraderOffers, performTrade } = Game.tradeSystem;
   const { onChestLootTaken, getNearestTrader } = Game.dwarvesEntity;
   const { getNearestHumanTrader } = Game.humansEntity;
@@ -28,7 +28,7 @@
       open: false,
       tab: 'craft',
       creativePage: 0,
-      spawnEggPage: 0,
+      category: 'all', query: '',
       achievementsPage: 0,
       recipesPage: 0,
       grid: Array.from({ length: 9 }, () => createSlot()),
@@ -188,13 +188,12 @@
     const tabs = {
       craft: { x: panel.x + 16, y: panel.y + 36, w: mobile ? 82 : 100, h: 28 },
       creative: { x: panel.x + (mobile ? 102 : 124), y: panel.y + 36, w: mobile ? 96 : 118, h: 28 },
-      spawn_eggs: { x: panel.x + (mobile ? 204 : 248), y: panel.y + 36, w: mobile ? 108 : 128, h: 28 },
-      achievements: { x: panel.x + (mobile ? 318 : 384), y: panel.y + 36, w: mobile ? 122 : 146, h: 28 },
+      achievements: { x: panel.x + (mobile ? 204 : 248), y: panel.y + 36, w: mobile ? 122 : 146, h: 28 },
     };
 
     tabs.recipes = { x: panel.x + panel.w - (mobile ? 140 : 180), y: panel.y + 4, w: mobile ? 126 : 164, h: 28 };
     if (mobile) {
-      const ids = isCreativeMode(state) ? ['craft', 'creative', 'spawn_eggs', 'achievements'] : ['craft', 'achievements'];
+      const ids = isCreativeMode(state) ? ['craft', 'creative', 'achievements'] : ['craft', 'achievements'];
       const width = (panel.w - 28 - (ids.length - 1) * 4) / ids.length;
       ids.forEach((id, index) => { tabs[id] = { x: panel.x + 14 + index * (width + 4), y: panel.y + 36, w: width, h: 28 }; });
     }
@@ -279,11 +278,14 @@
           : slotRect(panel.x + 828, panel.y + 314, 260, 244),
       },
       creative: {
-        area: mobile
-          ? { x: panel.x + 14, y: panel.y + 70, w: panel.w - 28, h: panel.h - 126 }
-          : { x: panel.x + 560, y: panel.y + 76, w: 528, h: 452 },
-      },
-      spawnEggs: {
+        filters: categories.map(([id, label, icon], i) => {
+          const step = (panel.w - 28) / categories.length;
+          const rect = mobile
+            ? slotRect(panel.x + 15 + i * step, panel.y + 72, step - 2, 32)
+            : slotRect(panel.x + 32, panel.y + 76 + i * 50, 500, 44);
+          return { ...rect, id, label, icon };
+        }),
+        header: mobile ? 74 : 48,
         area: mobile
           ? { x: panel.x + 14, y: panel.y + 70, w: panel.w - 28, h: panel.h - 126 }
           : { x: panel.x + 560, y: panel.y + 76, w: 528, h: 452 },
@@ -515,20 +517,10 @@
   }
 
   function getCreativePagination(layout, totalEntries) {
-    const cols = layout.mobile ? 6 : 8;
     const cell = layout.mobile ? 34 : 44;
     const gap = layout.mobile ? 6 : 8;
-    const rows = Math.max(1, Math.floor((layout.creative.area.h - 56) / (cell + gap)));
-    const pageSize = cols * rows;
-    const pageCount = Math.max(1, Math.ceil(totalEntries / pageSize));
-    return { cols, cell, gap, rows, pageSize, pageCount };
-  }
-
-  function getSpawnEggPagination(layout, totalEntries) {
-    const cols = layout.mobile ? 6 : 8;
-    const cell = layout.mobile ? 34 : 44;
-    const gap = layout.mobile ? 6 : 8;
-    const rows = Math.max(1, Math.floor((layout.spawnEggs.area.h - 56) / (cell + gap)));
+    const cols = Math.max(1, Math.floor((layout.creative.area.w - 24 + gap) / (cell + gap)));
+    const rows = Math.max(1, Math.floor((layout.creative.area.h - layout.creative.header) / (cell + gap)));
     const pageSize = cols * rows;
     const pageCount = Math.max(1, Math.ceil(totalEntries / pageSize));
     return { cols, cell, gap, rows, pageSize, pageCount };
@@ -552,7 +544,7 @@
       result: { id: Game.carving.createItemId(Game.carving.presets.smile, true), count: 1 },
     }] : [];
     const paper = Game.items.ITEM.PAPER;
-    const gift = {name:'Подарок (стопка в центре)',pattern:[[paper,paper,paper],[paper,Game.items.ITEM.COAL,paper],[paper,paper,paper]],result:{id:Game.blocks.BLOCK.WRAPPED,count:1}};
+    const gift = {name:'Подарок в обёртке (стопка в центре)',pattern:[[paper,paper,paper],[paper,Game.items.ITEM.COAL,paper],[paper,paper,paper]],result:{id:Game.blocks.BLOCK.WRAPPED,count:1}};
     return [...Game.craftingRecipes.RECIPES, gift, ...lantern, ...smelting];
   }
 
@@ -594,14 +586,9 @@
 
     if (creative && contains(layout.tabs.creative, x, y)) {
       crafting.tab = 'creative';
+      crafting.category = 'all';
+      crafting.query = '';
       crafting.creativePage = 0;
-      input.mouse.justPressed = false;
-      return true;
-    }
-
-    if (creative && contains(layout.tabs.spawn_eggs, x, y)) {
-      crafting.tab = 'spawn_eggs';
-      crafting.spawnEggPage = 0;
       input.mouse.justPressed = false;
       return true;
     }
@@ -621,7 +608,14 @@
     }
 
     if (creative && crafting.tab === 'creative') {
-      const entries = getCreativeEntries();
+      const filter = layout.creative.filters.find(rect => contains(rect, x, y));
+      if (filter) {
+        crafting.category = filter.id;
+        crafting.creativePage = 0;
+        input.mouse.justPressed = false;
+        return true;
+      }
+      const entries = getCatalogue(state);
       const pagination = getCreativePagination(layout, entries.length);
       const { cols, cell, gap, pageSize, pageCount } = pagination;
       crafting.creativePage = Math.max(0, Math.min(crafting.creativePage || 0, pageCount - 1));
@@ -636,39 +630,8 @@
         return true;
       }
       const startX = layout.creative.area.x + 12;
-      const startY = layout.creative.area.y + 48;
+      const startY = layout.creative.area.y + layout.creative.header;
       const pageStart = crafting.creativePage * pageSize;
-      const pageEnd = Math.min(entries.length, pageStart + pageSize);
-      for (let i = pageStart; i < pageEnd; i += 1) {
-        const localIndex = i - pageStart;
-        const col = localIndex % cols;
-        const row = Math.floor(localIndex / cols);
-        const rect = slotRect(startX + col * (cell + gap), startY + row * (cell + gap), cell);
-        if (!contains(rect, x, y)) continue;
-        giveCreativeEntry(state, entries[i], button);
-        input.mouse.justPressed = false;
-        return true;
-      }
-    }
-
-    if (creative && crafting.tab === 'spawn_eggs') {
-      const entries = getSpawnEggCreativeEntries(state);
-      const pagination = getSpawnEggPagination(layout, entries.length);
-      const { cols, cell, gap, pageSize, pageCount } = pagination;
-      crafting.spawnEggPage = Math.max(0, Math.min(crafting.spawnEggPage || 0, pageCount - 1));
-      if (contains(layout.creativeNav.prev, x, y)) {
-        crafting.spawnEggPage = (crafting.spawnEggPage - 1 + pageCount) % pageCount;
-        input.mouse.justPressed = false;
-        return true;
-      }
-      if (contains(layout.creativeNav.next, x, y)) {
-        crafting.spawnEggPage = (crafting.spawnEggPage + 1) % pageCount;
-        input.mouse.justPressed = false;
-        return true;
-      }
-      const startX = layout.spawnEggs.area.x + 12;
-      const startY = layout.spawnEggs.area.y + 48;
-      const pageStart = crafting.spawnEggPage * pageSize;
       const pageEnd = Math.min(entries.length, pageStart + pageSize);
       for (let i = pageStart; i < pageEnd; i += 1) {
         const localIndex = i - pageStart;
@@ -836,7 +799,6 @@
     handleCraftingPointer,
     getArmorSlotRects,
     getCreativePagination,
-    getSpawnEggPagination,
     getAchievementPagination,
     getRecipePagination,
     getRecipeBookEntries,

@@ -440,7 +440,7 @@
           dwarf.attackCd = 0.7;
           hitHostile(threat, 1);
         }
-      } else if (!ignorePlayer && settlement && settlement.hostileToPlayer) {
+      } else if (state.worldMeta.mode !== 'peaceful' && !ignorePlayer && settlement && settlement.hostileToPlayer) {
         dwarf.state = DWARF_STATE.FIGHT;
         dwarf.targetX = Math.floor((state.player.x + state.player.w / 2) / TILE);
         dwarf.targetY = Math.floor((state.player.y + state.player.h / 2) / TILE);
