@@ -96,9 +96,33 @@ test('assistant explains the corridor update',()=>{
     ['Чем ломать стены Подземелья?',/обычной киркой/],
     ['Где найти скелета?',/нет звуков/],
     ['Как включить Неизвестность?',/выключена/],
+    ['Почему темнеет земля?',/темнеет с глубиной/],
     ['Как устроены заброшенные шахты?',/подвесные мосты/],
     ['Как попасть к дворфам?',/ложных входов больше нет/],
     ['Где искать глубокие пещеры?',/разломы/],
     ['Почему меняется биом внутри блока?',/застрял/],
   ]) assert.match(G.gameAssistant.answerQuestion(question),expected,question);
+});
+
+test('unknown keeps distant village floors and soil but conceals underground discoveries',()=>{
+  const {G}=loadGame(),B=G.blocks.BLOCK,s=G.state.createGameState({});
+  const x=40;
+  s.surfaceAt[x]=25;
+  s.biomeAt[x]='plains';
+  for(const [depth,id,expected] of [[0,B.PATH,B.PATH],[0,B.PLANK,B.PLANK],[1,B.DIRT,B.DIRT],
+      [2,B.IRON_ORE,B.DIRT],[3,B.CHEST,B.DIRT],[5,B.AIR,B.STONE]]) {
+    s.world[25+depth][x]=id;
+    assert.equal(G.unknown.cover(s,x,25+depth,depth),expected);
+  }
+});
+
+test('unknown leaves the street, roofs and interiors untouched',()=>{
+  const {G}=loadGame(),s=G.state.createGameState({unknown:true});
+  s.surfaceAt.fill(25);
+  s.humanSettlements.villages=[{houses:[{x:10,x0:6,x1:14,groundY:25}]}];
+  s.player.x=3*16;s.player.y=23*16;
+  for(let y=20;y<=25;y++)s.world[y][6]=G.blocks.BLOCK.PLANK;
+  G.unknown.draw({},s,{x:0,y:0},{width:320,height:24*16});
+  assert.equal(G.unknown.visible(s,160,368),true);
+  assert.match(G.gameAssistant.answerQuestion('Фасады домов'),/дома и улицы выглядят как обычно/);
 });

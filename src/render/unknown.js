@@ -2,6 +2,17 @@
   const G=window.MC2D, B=G.blocks.BLOCK, T=G.constants.TILE;
   const masks=new WeakMap();
 
+  const soil=new Set([B.DIRT,B.GRASS,B.AUTUMN_GRASS,B.SNOW,B.STONE,B.SAND,
+    B.SANDSTONE,B.MUD,B.MOSS,B.PODZOL,B.PACKED_ICE,B.LIMESTONE,B.MOSSY_STONE,B.SILTY_STONE]);
+  const fadeDepth=10;
+  // Keep the landscape continuous without revealing buried ore, rooms or mobs.
+  function cover(s,x,y,depth) {
+    const id=s.world[y][x];
+    if(soil.has(id) || (depth===0 && [B.PATH,B.PLANK,B.WATER,B.ICE].includes(id))) return id;
+    if(depth>=4) return G.biomeCaves.materialAt(s,x,y);
+    return s.biomeAt[x]==='desert'?B.SAND:B.DIRT;
+  }
+
   // Trace to tile centres. Only the exposed face is visible. Shade the next
   // layers with a neutral colour so buried ore never shows through the soil.
   function trace(x0,y0,x,y,opaque) {
@@ -16,21 +27,11 @@
     return depth && !opaque(x,y)?3:depth;
   }
 
-  // Preserve the actual sky (including weather tint) where an intervening
-  // hill hides an outdoor sprite. Never copy the terrain or actors into it.
-  let sky;
-  function captureSky(canvas,s) {
-    if(s.activeDimension!=='overworld') return;
-    const px=Math.floor((s.player.x+s.player.w/2)/T);
-    if(Math.floor((s.player.y+5)/T)>=s.surfaceAt[px]) return;
-    sky ||= document.createElement('canvas');
-    if(sky.width!==canvas.width || sky.height!==canvas.height) {
-      sky.width=canvas.width; sky.height=canvas.height;
-    }
-    sky.getContext('2d').drawImage(canvas,0,0);
-  }
-
   function draw(ctx,s,camera,view) {
+    if(s.activeDimension!=='overworld') {
+      masks.delete(s);
+      return;
+    }
     const p=s.player, px=Math.floor((p.x+p.w/2)/T), py=Math.floor((p.y+5)/T);
     const left=Math.floor(camera.x/T)-1,top=Math.floor(camera.y/T)-1;
     const w=Math.ceil(view.width/T)+3,h=Math.ceil(view.height/T)+3;
@@ -42,49 +43,41 @@
       const id=G.world.getBlock(s,x,y,1);
       walls[index(x,y)]=id===B.DOOR?!s.doors?.[x+','+y]?.open:G.world.blockSolid(id);
     }
-    const outside=s.activeDimension==='overworld' && py<s.surfaceAt[px];
-    const houses=[];
-    for(const v of s.humanSettlements?.villages||[]) for(const house of v.houses||[]) {
-      if(house.x1<left || house.x0>=left+w || house.groundY<top || house.groundY-10>=top+h) continue;
-      if(outside && Math.abs(house.x-px)<30) houses.push(house);
-    }
+    const fades=new Map();
     for(let y=top;y<top+h;y++) for(let x=left;x<left+w;x++) {
-      if(y<s.surfaceAt[x] && houses.some(h=>x>=h.x0-1 && x<=h.x1+1 && y>=h.groundY-10)) continue;
-
+      if(!s.world[y] || x<0 || x>=s.world[y].length || y<=s.surfaceAt[x]) continue;
       const d=trace(px,py,x,y,opaque);
       if(!d || (x===px && y===py+1)) continue;
       shade[index(x,y)]=d;
-      if(outside && y<s.surfaceAt[x] && sky) {
-        const u=x*T-camera.x,v=y*T-camera.y,z=G.constants.VIEW_ZOOM;
-        ctx.drawImage(sky,u*z,v*z,T*z,T*z,u,v,T,T);
-        continue;
-      }
-      ctx.fillStyle=['','#303039','#191b27','#070913'][d];
-      ctx.fillRect(x*T-camera.x-.25,y*T-camera.y-.25,T+.5,T+.5);
-    }
-    for(const house of houses) {
-      const {x0,x1,groundY:g}=house;
-      if(x1<left || x0>=left+w || g<top || g-5>=top+h) continue;
-      if(px>x0 && px<x1 && py<g && py>=g-5) continue;
-      for(let x=x0+1;x<x1;x++) for(let y=g-9;y<g;y++) {
-        if(y<g-4 && ![B.CHEST,B.LADDER].includes(s.world[y]?.[x])) continue;
-        if(s.world[g]?.[x]===B.AIR) continue;
-        const i=index(x,y);
-        if(x<left || x>=left+w || y<top || y>=top+h) continue;
-        // A front window looks into the room from the street.
-        if(Math.abs(x-house.x)===2 && y===g-3) {
-          const u=x*T-camera.x,v=y*T-camera.y;
-          ctx.fillStyle='#b9e8ef52';ctx.fillRect(u,v,T,T);
-          ctx.fillStyle='#603e26';ctx.fillRect(u+7,v,2,T);ctx.fillRect(u,v+7,T,2);
-          continue;
+      const surface=s.surfaceAt[x],depth=y-surface;
+      const u=x*T-camera.x,v=y*T-camera.y;
+      // Use the local ground level, independent of horizontal distance to the player.
+      // Snap mask edges to physical pixels to avoid seams at fractional zoom.
+      const z=G.constants.VIEW_ZOOM;
+      const x0=Math.round(u*z),y0=Math.round(v*z);
+      const x1=Math.round((u+T)*z),y1=Math.round((v+T)*z);
+      if(depth<fadeDepth) {
+        ctx.save();
+        ctx.setTransform(1,0,0,1,x0,y0);
+        ctx.scale((x1-x0)/T,(y1-y0)/T);
+        G.worldRenderer.drawBlock(ctx,cover(s,x,y,depth),0,0);
+        ctx.restore();
+        if(!fades.has(surface)) {
+          const start=surface*T-camera.y;
+          const fade=ctx.createLinearGradient(0,(start+T)*z,0,(start+fadeDepth*T)*z);
+          fade.addColorStop(0,'rgba(7,9,19,0)');
+          fade.addColorStop(.5,'rgba(7,9,19,.58)');
+          fade.addColorStop(1,'#070913');
+          fades.set(surface,fade);
         }
-        shade[i]=3;
-        const u=x*T-camera.x,v=y*T-camera.y;
-        G.worldRenderer.drawBlock(ctx,x===house.x?B.WOOD:B.PLANK,u,v);
-        if(y===g-4 || y===g-1) {
-          ctx.fillStyle='#291a195c';ctx.fillRect(u,v,T,T);
-        }
+        ctx.fillStyle=fades.get(surface);
+      } else {
+        ctx.fillStyle=['','#303039','#191b27','#070913'][d];
       }
+      ctx.save();
+      ctx.resetTransform();
+      ctx.fillRect(x0,y0,x1-x0,y1-y0);
+      ctx.restore();
     }
     masks.set(s,{left,top,w,h,shade});
   }
@@ -153,5 +146,5 @@
       }
     }
   }
-  G.unknown={draw,visible,trace,mineDetails,masonry,captureSky};
+  G.unknown={cover,draw,visible,trace,mineDetails,masonry};
 })();

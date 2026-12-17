@@ -838,7 +838,6 @@
       ctx.restore();
     }
 
-    if (state.worldMeta.unknown) Game.unknown.captureSky(canvas,state);
     ctx.save();
     ctx.scale(VIEW_ZOOM, VIEW_ZOOM);
 
