@@ -70,7 +70,7 @@
     return true;
   }
   function normalizeHealth(e) {
-    e.maxHp = e.kind === 'tiger' ? 24 : e.kind === 'wolf' ? 16 : 6;
+    e.maxHp = e.kind === 'mummy' ? 48 : e.kind === 'tiger' ? 24 : e.kind === 'wolf' ? 16 : 6;
     if (!Number.isFinite(e.hp)) e.hp = e.maxHp;
     e.hp = Math.min(e.hp,e.maxHp);
   }
@@ -160,6 +160,7 @@
       normalizeHealth(e);
       if (e.hp <= 0) continue;
       e.age = (e.age || 0) + dt; e.attackCd = Math.max(0, (e.attackCd || 0) - dt); e.frightCd = Math.max(0, (e.frightCd || 0) - dt);
+      if(['mummy','keeper','resident','underground_king'].includes(e.kind))continue;
       if (Game.ambientNature?.updateEntity(state,e,dt)) continue;
       if (e.kind === 'firefly' || e.kind === 'spirit') {
         if (e.kind === 'spirit' && !isNight(state)) continue;
@@ -218,10 +219,18 @@
           }
         }
       }
-      const destination = target || (following ? state.player : null);
+      const find = following && !target && e.kind==='wolf' && Game.past?.sniff(state,e,dt);
+      const owner=e.kind==='cat' && state.humans?.find(h=>h.id===e.ownerId);
+      if(owner && distance(owner,e)>230){e.x=owner.x;e.y=owner.y+owner.h-e.h;e.vy=0;}
+      if(owner)e.sitting=Math.abs(owner.x-e.x)<18;
+      const destination = target || find || owner || (following ? state.player : null);
       if (e.sitting || e.tamed && !ownerPresent) e.vx = 0;
-      else if (destination) e.vx = Math.abs(destination.x-e.x) > (target ? 12 : 32) ? Math.sign(destination.x-e.x) * (target ? 105 : 85) : 0;
+      else if (destination) e.vx = Math.abs(destination.x-e.x) > (find ? 4 : target ? 12 : owner ? 18 : 32) ? Math.sign(destination.x-e.x) * (target ? 105 : 85) : 0;
       else e.vx = Math.sin(e.age * .3) > .35 ? e.dir * 16 : 0;
+      if(e.kind==='crab'){
+        e.vx=Math.sin(e.age*1.6)>.15?Math.sign(Math.cos(e.age*.6))*18:0;
+        if(Math.abs(e.x-e.homeX)>30)e.vx=Math.sign(e.homeX-e.x)*16;
+      }
       if (e.vx) e.dir = Math.sign(e.vx);
       const frontX = Math.floor((e.x + (e.dir > 0 ? e.w + 2 : -2))/TILE);
       if (e.onGround && e.vx && Game.world.blockSolid(Game.world.getBlock(state,frontX,Math.floor((e.y+e.h-2)/TILE)))) e.vy = -290;
@@ -229,6 +238,7 @@
       Game.physics.moveEntity(state,e,dt); e.stepUpHeight = 0;
       confineToWorld(state,e);
     }
+    for(const e of state.wildlife)if(e.hp<=0&&e.kind==='crab')Game.past.drop(state,e,ITEM.CLAW);
     state.wildlife = state.wildlife.filter(e => e.hp > 0); state.wildlife.push(...births);
   }
   function confineToWorld(state, e) {
@@ -249,6 +259,7 @@
     for (const e of state.wildlife || []) {
       if (e.hp <= 0 || e.kind === 'spirit' && !isNight(state)) continue;
       const x = Math.round(e.x - (camera.x || 0)), y = Math.round(e.y - (camera.y || 0));
+      if (Game.pastArt?.animal(ctx,e,x,y)) continue;
       if (Game.ambientNature?.drawEntity(ctx,state,e,camera)) continue;
       ctx.save();
       Game.graphics?.pose(ctx,e,camera,e.age || 0);

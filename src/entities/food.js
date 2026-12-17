@@ -32,9 +32,8 @@
 
       const centerX = Math.floor((food.x + food.w * 0.5) / Game.constants.TILE);
       const centerY = Math.floor((food.y + food.h * 0.5) / Game.constants.TILE);
-      if (food.itemId === ITEM.FLOUR && getBlock(state, centerX, centerY) === BLOCK.WATER) {
-        food.itemId = ITEM.DOUGH;
-        food.amount = 1;
+      if ([ITEM.FLOUR,ITEM.COCONUT_FLOUR].includes(food.itemId) && getBlock(state, centerX, centerY) === BLOCK.WATER) {
+        food.itemId = food.itemId === ITEM.FLOUR ? ITEM.DOUGH : ITEM.COCONUT_DOUGH;
         food.t = 0;
         continue;
       }

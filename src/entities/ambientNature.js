@@ -1,7 +1,7 @@
 (() => {
   const G = window.MC2D, {TILE:T} = G.constants, B = G.blocks.BLOCK;
   const runtime = new WeakMap();
-  const isAmbient = e => e.kind === 'bird' || e.kind === 'butterfly';
+  const isAmbient = e => e.kind === 'gull' || e.kind === 'bird' || e.kind === 'butterfly';
   const enabled = s => (!s.activeDimension || s.activeDimension === 'overworld') && !G.horror?.isWorld(s) && !G.christmas?.isWorld(s);
   const flowerAt = (s,x,y) => G.blocks.FLOWERS.has(G.world.getBlock(s,x,y,1));
   const night = s => G.dayCycle.phaseInfo(s).phase === 'night';
@@ -60,7 +60,7 @@
     data.timer=4;
     // Stream ambient life around the player rather than spending a global cap
     // on the western end of a large world. Pets and other wildlife are untouched.
-    for(const e of s.wildlife)if(isAmbient(e)&&Math.abs(e.x-s.player.x)>T*75)e.hp=0;
+    for(const e of s.wildlife)if(isAmbient(e)&&e.kind!=='gull'&&!e.summoned&&Math.abs(e.x-s.player.x)>T*75)e.hp=0;
     for(const f of flowersNear(s,s.player.x,s.player.y,22))addButterfly(s,f.tx,f.ty);
     const center=Math.floor(s.player.x/T);
     for(let x=Math.max(2,center-45);x<Math.min(s.biomeAt.length-2,center+45);x++) {
@@ -90,7 +90,7 @@
     if(e.kind==='butterfly') {
       if(!flowerAt(s,e.flowerX,e.flowerY)) {
         const replacement=flowersNear(s,e.x,e.y)[0];
-        if(!replacement){e.hp=0;return true;}
+        if(!replacement){if(e.summoned){e.y=e.homeY+Math.sin(e.age*3)*4;return true;}e.hp=0;return true;}
         e.flowerX=replacement.tx;e.flowerY=replacement.ty;
       }
       if(e.timer<=0) {
@@ -105,7 +105,7 @@
       move(s,e,tx,ty,dt,resting?18:30);
       return true;
     }
-    const supported=G.world.getBlock(s,Math.floor((e.x+e.w/2)/T),Math.floor((e.y+e.h)/T),1)===B.LEAF;
+    const supported=G.world.getBlock(s,Math.floor((e.x+e.w/2)/T),Math.floor((e.y+e.h)/T),1)===(e.kind==='gull'?B.SAND:B.LEAF);
     if(e.behavior==='perched'&&(!supported||afraid||(!night(s)&&e.timer<=0))) {
       e.behavior='flying';e.timer=2+Math.random()*2;
       const dir=afraid?(e.x>=s.player.x?1:-1):(Math.random()<.5?-1:1);
@@ -116,7 +116,7 @@
     if(e.timer<=0) {
       let best=null,bestDistance=Infinity;
       for(let dx=-18;dx<=18;dx++) {
-        const spot=perch(s,Math.floor(e.x/T)+dx);if(!spot)continue;
+        const spot=e.kind==="gull"?null:perch(s,Math.floor(e.x/T)+dx);if(!spot)continue;
         if(visible&&Math.hypot(spot.x-s.player.x,spot.y-s.player.y)<90)continue;
         const d=Math.hypot(spot.x-e.x,spot.y-e.y);
         if(d<bestDistance){best=spot;bestDistance=d;}
@@ -128,7 +128,7 @@
     move(s,e,e.targetX??e.homeX,e.targetY??e.homeY,dt,75);
     if(e.landing&&Math.hypot(e.x-e.targetX,e.y-e.targetY)<2) {
       const at=G.world.getBlock(s,Math.floor((e.targetX+e.w/2)/T),Math.floor((e.targetY+e.h)/T),1);
-      if(at===B.LEAF&&!afraid){e.x=e.targetX;e.y=e.targetY;e.behavior='perched';e.timer=5+Math.random()*9;e.landing=false;}
+      if(at===(e.kind==="gull"?B.SAND:B.LEAF)&&!afraid){e.x=e.targetX;e.y=e.targetY;e.behavior='perched';e.timer=5+Math.random()*9;e.landing=false;}
     }
     return true;
   }
@@ -144,9 +144,9 @@
       ctx.fillStyle='#655343';ctx.fillRect(x+2,y,1,5);
     } else {
       const head=e.dir>0?7:0;
-      ctx.fillStyle=['#638cab','#aa8058','#6f9270'][e.tone||0];ctx.fillRect(x+2,y+2,6,4);ctx.fillRect(x+head,y,4,4);
-      ctx.fillStyle='#dac49b';ctx.fillRect(x+2,y+5,6,2);
-      ctx.fillStyle='#405b69';ctx.fillRect(x+(e.dir>0?0:8),y+3,3,2);
+      ctx.fillStyle=e.kind==='gull'?'#f8faff':['#638cab','#aa8058','#6f9270'][e.tone||0];ctx.fillRect(x+2,y+2,6,4);ctx.fillRect(x+head,y,4,4);
+      ctx.fillStyle=e.kind==='gull'?'#dde5ef':'#dac49b';ctx.fillRect(x+2,y+5,6,2);
+      ctx.fillStyle=e.kind==='gull'?'#8998aa':'#405b69';ctx.fillRect(x+(e.dir>0?0:8),y+3,3,2);
       const flap=e.behavior==='flying'?(Math.sin(e.age*22)>0?-3:3):2;ctx.fillRect(x+3,y+flap,4,3);
       ctx.fillStyle='#e6b05d';ctx.fillRect(x+(e.dir>0?11:-2),y+2,2,1);
       ctx.fillStyle='#1b292c';ctx.fillRect(x+head+(e.dir>0?2:1),y+1,1,1);
@@ -154,5 +154,5 @@
     if(G.graphics?.enabled) G.mobArt.details(ctx,e.kind,e,x,y,e.age);
     return true;
   }
-  G.ambientNature={decorate,prepare,updateEntity,drawEntity};
+  G.ambientNature={create,decorate,prepare,updateEntity,drawEntity};
 })();

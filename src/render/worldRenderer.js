@@ -176,6 +176,7 @@
   }
 
   function drawBlock(ctx, id, x, y, time = 0, growth = 0, variant = 0) {
+    if (Game.pastArt?.tile(ctx,id,x,y,16)) return;
     if (Game.ancientArt?.tile(ctx,id,x,y,16,time,variant)) return;
     if (Game.graphics?.enabled) return Game.graphics.block(ctx,id,x,y,time,growth,paintBlock,variant);
     paintBlock(ctx,id,x,y,time,growth);

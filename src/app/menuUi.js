@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const release = { title: 'Тёмный мрачный коридор', version: '3.5.3.0' };
+  const release = { title: 'Прошлые века', version: '3.6.0.0' };
   const { biomeLabel, getSelectableSingleBiomes, getVillageBiomes } = Game.world;
 
   function escapeHtml(value) {
@@ -53,7 +53,6 @@
         <div class="menu-version">Версия ${release.version}</div>
         <div class="menu-actions">
           <button class="menu-btn menu-btn-primary" data-menu-action="open-new">Создать Новый Мир</button>
-          ${Game.christmas?.isAvailable() ? '<button class="menu-btn menu-btn-christmas" data-menu-action="open-christmas">Рождественский режим</button>' : ''}
           ${Game.horror.isAvailable() ? '<button class="menu-btn menu-btn-horror" data-menu-action="open-horror">Играть в страшном режиме</button>' : ''}
           <button class="menu-btn" data-menu-action="open-load">Загрузить Сохраненные Миры</button>
           <button class="menu-btn" data-menu-action="winter-options">Настройки</button>

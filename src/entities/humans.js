@@ -123,6 +123,8 @@
     const human = createHuman(house, village);
     house.residentId = human.id;
     state.humans.push(human);
+    if(state.wildlife && !state.wildlife.some(e=>e.kind==='cat'&&e.villageId===village.id))
+      state.wildlife.push({...Game.past.create('cat',human.x,human.y+human.h),ownerId:human.id,villageId:village.id});
     return true;
   }
 
@@ -301,6 +303,10 @@
     if (house) {
       house.residentId = null;
       house.respawnTimer = rand(35, 60);
+    }
+    for(const cat of state.wildlife||[])if(cat.kind==='cat'&&cat.ownerId===state.humans[index].id){
+      const other=state.humans.find(h=>h.villageId===cat.villageId&&h.id!==cat.ownerId);
+      cat.ownerId=other?.id;cat.sitting=false;
     }
     state.humans.splice(index, 1);
   }
@@ -514,5 +520,5 @@
   }
 
   const usedDoors = new WeakMap();
-  Game.humansEntity = { updateHumans, getNearestHumanTrader, HUMAN_ROLE };
+  Game.humansEntity = { removeResident, updateHumans, getNearestHumanTrader, HUMAN_ROLE };
 })();

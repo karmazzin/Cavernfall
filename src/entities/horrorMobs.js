@@ -14,12 +14,13 @@
   }
   const vulnerable=s=>!['creative','spectator','hardcore_spectator'].includes(s.worldMeta.mode)
     && !G.invisibilitySystem?.isPlayerUndetectable(s) && (s.player.layer||1)===1;
-  function hit(s,m,damage) {
-    if(m.kind==='bat'||m.hp<=0||m.clickCd>0||(s._interactionLayer||1)!==(m.layer||1))return false;
+  // The spear and arrow already test every segment up to contact.
+  function hit(s,m,damage,contact=false) {
+    if(m.hp<=0||m.clickCd>0||(s._interactionLayer||1)!==(m.layer||1))return false;
     const p=s.player;
-    if(Math.hypot(p.x-m.x,p.y-m.y)>110 || !clearLine(s,p.x+p.w/2,p.y+p.h/2,m.x+m.w/2,m.y+m.h/2))return false;
+    if(!contact && (Math.hypot(p.x-m.x,p.y-m.y)>110 || !clearLine(s,p.x+p.w/2,p.y+p.h/2,m.x+m.w/2,m.y+m.h/2)))return false;
     m.hp-=damage;m.clickCd=.25;G.audio.playHit();
-    if(m.hp<=0)s.foods.push({x:m.x,y:m.y,w:8,h:8,vx:0,vy:-70,onGround:false,itemId:m.kind==='witch'?G.items.ITEM.COAL:G.items.ITEM.STICK,amount:1,t:0,layer:1});
+    if(m.hp<=0)s.foods.push({x:m.x,y:m.y,w:8,h:8,vx:0,vy:-70,onGround:false,itemId:m.kind==='witch'?G.items.ITEM.COAL:G.items.ITEM.STICK,amount:1,t:0,layer:m.layer||1});
     return true;
   }
   function spawn(s) {
@@ -61,7 +62,12 @@
   function update(s,dt) {
     if(s.activeDimension!=='overworld')return;
     const dungeon=!G.horror.isWorld(s);
-    if(dungeon && !s.undergroundSites?.dungeons?.length)return;
+    if(dungeon){
+      if(s.worldMeta.worldType==='normal' && vulnerable(s) && s.worldMeta.mode!=='peaceful' &&
+          G.dayCycle.phaseInfo(s).phase==='night')G.past.witches(s,dt);
+      if(!s.horrorMobs?.length&&!s.horrorShots?.length)return;
+      s.undergroundSites ||= {dungeons:[]};
+    }
     const h=dungeon?s.undergroundSites:s.horror;
     if(!h)return;
     if(dungeon) h.grace=0;
@@ -75,7 +81,7 @@
         m.x=m.anchorX+Math.sin(h.time*1.7+m.phase)*35;
         m.y=m.anchorY+Math.sin(h.time*2.8+m.phase)*12;continue;
       }
-      const p=s.player,dx=p.x-m.x,dy=p.y-m.y,dist=Math.hypot(dx,dy),target=vulnerable(s)&&h.grace<=0&&dist<360;
+      const p=s.player,dx=p.x-m.x,dy=p.y-m.y,dist=Math.hypot(dx,dy),target=G.layers.same(p,m)&&vulnerable(s)&&h.grace<=0&&dist<360;
       const visible=target&&clearLine(s,m.x+m.w/2,m.y+8,p.x+p.w/2,p.y+p.h/2);
       m.dir=dx<0?-1:1;
       m.vx=target && (!visible||dist>150)?m.dir*42:0;
@@ -88,8 +94,8 @@
       }
       if(target && !m.inWater && !m.horrorDigging) G.mobUtils.pursueAcrossLevels(s,m,42,dt);
       if(m.horrorDigging){m.vx=0;m.vy=Math.max(0,m.vy);}
-      G.layers.withLayer(s,1,()=>G.physics.moveEntity(s,m,dt));
-      if(dungeon) m.x=Math.max(m.homeLeft+T,Math.min(m.homeRight-m.w,m.x));
+      G.layers.withLayer(s,m.layer||1,()=>G.physics.moveEntity(s,m,dt));
+      if(dungeon && Number.isFinite(m.homeLeft) && Number.isFinite(m.homeRight)) m.x=Math.max(m.homeLeft+T,Math.min(m.homeRight-m.w,m.x));
       G.mobUtils.applyMobEnvironmentDamage(s,m,dt,was,oldVy);
       if(visible&&m.attackCd<=0&&m.hp>0)shoot(s,m);
     }

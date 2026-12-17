@@ -249,7 +249,7 @@ test('scary_26 starts in creative with a small pumpkin workshop and five kinds o
   assert.equal(app.screen, 'playing', 'saved workshop remains playable after expiry');
   assert.equal(state.worldMeta.mode, 'creative', 'loading enforces the required mode');
 });
-test('special horror eggs are hidden and unusable outside scary_26 and summon correctly inside it', () => {
+test('special horror eggs work in ordinary creative worlds and scary_26', () => {
   const { G } = load(), T = G.constants.TILE;
   for (const [type, kind] of [['SKELETON', 'skeleton'], ['WITCH', 'witch'], ['BAT', 'bat']]) {
     const s = G.state.createGameState({ mode: 'creative' });
@@ -257,9 +257,10 @@ test('special horror eggs are hidden and unusable outside scary_26 and summon co
     assert.ok(id);
     s.world[50][20] = G.blocks.BLOCK.STONE;
     s.player.hotbar[0] = G.inventory.createItemStack(id, 1); s.player.selectedSlot = 0;
-    assert.equal(G.creativeInventory.getSpawnEggCreativeEntries(s).some(slot => slot.id === id), false);
+    assert.equal(G.creativeInventory.getSpawnEggCreativeEntries(s).some(slot => slot.id === id), true);
     G.spawnEggSystem.tryUseSelectedSpawnEgg(s, 20, 49);
-    assert.equal(s.horrorMobs.length, 0);
+    assert.equal(s.horrorMobs[0].kind,kind);
+    s.horrorMobs=[];
     s.worldMeta.promoCode = { id: 'scary_26', effect: { type: 'map', mapId: 'scary-26-workshop', requiredMode: 'creative' } };
     s.worldMeta.worldType = 'horror'; s.horror = { grace: 0 };
     s.player.x = 15 * T; s.player.y = 48 * T;

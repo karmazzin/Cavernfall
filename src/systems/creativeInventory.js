@@ -3,13 +3,9 @@
   const { BLOCK } = Game.blocks;
   const { ITEM, getItemDefinition, getMaxDurability } = Game.items;
   const { createItemStack } = Game.inventory;
-  // Seasonal discoveries remain obtainable in-world, not through the shared
-  // catalogue used by creative and infinite-inventory modes.
+  // Wrapped gifts need contents. Only the prepared stack below is valid.
   const SEASONAL_BLOCKS = new Set([
-    BLOCK.CARVED_PUMPKIN, BLOCK.JACK_O_LANTERN,
-    BLOCK.WRAPPED, BLOCK.BLUE_GIFT, BLOCK.GOLD_GIFT,
-    BLOCK.GIFT, BLOCK.FESTIVE_LEAF, BLOCK.TREE_STAR,
-    BLOCK.SNOWMAN_BODY, BLOCK.ICE, BLOCK.HAY_BALE,
+    BLOCK.JACK_O_LANTERN, BLOCK.WRAPPED, BLOCK.BLUE_GIFT, BLOCK.GOLD_GIFT,
   ]);
 
   function isCreativeMode(state) {
@@ -61,7 +57,7 @@
   function categoryOf(id) {
     const def = getItemDefinition(id);
     if (def.kind === 'spawn_egg') return 'eggs';
-    if (def.kind === 'armor' || def.toolType === 'sword') return 'equipment';
+    if (def.kind === 'armor' || ['sword','bow','spear'].includes(def.toolType)) return 'equipment';
     if (def.kind === 'tool' || def.kind === 'bucket' || id === ITEM.GLASS_JAR) return 'tools';
     if (def.kind === 'food' || def.foodRestore > 0) return 'food';
     if (String(id).endsWith('_seeds') || id === ITEM.GREAT_TREE_SAPLING) return 'nature';

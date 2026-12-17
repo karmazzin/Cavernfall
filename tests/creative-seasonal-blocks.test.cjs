@@ -12,16 +12,15 @@ function loadGame() {
   return context.window.MC2D;
 }
 
-test('shared creative catalogue excludes seasonal discoveries while keeping ordinary materials', () => {
+test('shared creative catalogue contains seasonal materials except reserved blocks', () => {
   const G = loadGame(), B = G.blocks.BLOCK;
   const ids = new Set(G.creativeInventory.getCreativeEntries().map(entry => entry.id));
-  for (const name of ['GIFT', 'FESTIVE_LEAF', 'TREE_STAR', 'SNOWMAN_BODY', 'ICE', 'HAY_BALE',
-    'CARVED_PUMPKIN', 'JACK_O_LANTERN']) {
+  for (const name of ['BLUE_GIFT','GOLD_GIFT','JACK_O_LANTERN']) {
     assert.equal(ids.has(B[name]), false, `${name} must be discovered in play, not taken from the catalogue`);
     assert.ok(G.items.getItemDefinition(B[name]), `${name} remains a valid saved item`);
     assert.ok(G.items.isPlaceableItem(B[name]), `${name} can still be placed after obtaining it`);
   }
-  for (const name of ['SNOW', 'SNOWMAN_HEAD', 'SPRUCE_WOOD', 'SPRUCE_LEAF', 'PUMPKIN', 'PLANK', 'STONE'])
+  for (const name of ['GIFT','FESTIVE_LEAF','TREE_STAR','SNOWMAN_BODY','ICE','HAY_BALE','CARVED_PUMPKIN','SNOW', 'SNOWMAN_HEAD', 'SPRUCE_WOOD', 'SPRUCE_LEAF', 'PUMPKIN', 'PLANK', 'STONE'])
     assert.equal(ids.has(B[name]), true, `${name} remains an ordinary creative material`);
   assert.ok(ids.has(G.items.ITEM.IRON_PICKAXE));
 });

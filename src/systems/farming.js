@@ -80,8 +80,8 @@
       if (preview) return true;
       setBlock(state,x,y,id === I.PUMPKIN_SEEDS ? B.PUMPKIN_FARMLAND : id === I.WHEAT_SEEDS ? B.WHEAT_FARMLAND : B.CARROT_FARMLAND);
     } else if (SAPLINGS.has(id)) {
-      if (isSoil(target) || [B.MOSS,B.PODZOL,B.MUD].includes(target)) y--;
-      if (getBlock(state,x,y) !== B.AIR || ![B.DIRT,B.GRASS,B.AUTUMN_GRASS,B.MOSS,B.PODZOL,B.MUD].includes(getBlock(state,x,y+1))) return false;
+      if (isSoil(target) || id===B.PALM_SAPLING&&target===B.SAND || [B.MOSS,B.PODZOL,B.MUD].includes(target)) y--;
+      if (getBlock(state,x,y) !== B.AIR || ![B.DIRT,B.GRASS,B.AUTUMN_GRASS,B.MOSS,B.PODZOL,B.MUD,...(id===B.PALM_SAPLING?[B.SAND]:[])].includes(getBlock(state,x,y+1))) return false;
       if (preview) return true;
       setBlock(state,x,y,id);
     } else return false;
@@ -91,6 +91,13 @@
   function stageAt(state,x,y) { return Math.min(3, Math.floor((state.farming?.plants?.[key(x,y)]?.elapsed || 0)/30)); }
 
   function growTree(state,x,y,id) {
+    if(id===B.PALM_SAPLING){
+      for(let xx=x-3;xx<=x+3;xx++)for(let yy=y-7;yy<=y;yy++)
+        if((xx!==x||yy!==y)&&Game.world.getBlock(state,xx,yy,null)!==B.AIR)return false;
+      Game.world.setBlock(state,x,y,B.AIR);
+      Game.oases.palm(state,x,y+1);
+      return true;
+    }
     const s = treeBySapling.get(id);
     if (!s || ![B.GRASS,B.DIRT,B.AUTUMN_GRASS,B.MOSS,B.PODZOL,B.MUD].includes(getBlock(state,x,y+1))) return false;
     const cells = new Map();
@@ -200,7 +207,7 @@
       const [x,y]=k.split(',').map(Number);
       normalizeFieldGround(state,x,y);
       if(getBlock(state,x,y)!==p.id) { delete d.plants[k];continue; }
-      if(SAPLINGS.has(p.id) && ![B.DIRT,B.GRASS,B.AUTUMN_GRASS,B.MOSS,B.PODZOL,B.MUD].includes(getBlock(state,x,y+1))) {
+      if(SAPLINGS.has(p.id) && ![B.DIRT,B.GRASS,B.AUTUMN_GRASS,B.MOSS,B.PODZOL,B.MUD,...(p.id===B.PALM_SAPLING?[B.SAND]:[])].includes(getBlock(state,x,y+1))) {
         Game.animalsEntity.spawnFood(state,x*TILE,y*TILE,p.id); setBlock(state,x,y,B.AIR);continue;
       }
       if(p.id===B.BERRY_BUSH) {

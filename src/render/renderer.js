@@ -799,11 +799,11 @@
       : phase.phase === 'night'
         ? '#08111f'
         : phase.phase === 'sunset'
-          ? '#ff9a5a'
+          ? '#ce6370'
           : phase.phase === 'sunrise'
             ? '#ffbf75'
             : '#7ec8ff';
-    const skyBottom = inFireDimension ? '#341017' : phase.phase === 'night' ? '#13243d' : '#cfefff';
+    const skyBottom = inFireDimension ? '#341017' : phase.phase === 'night' ? '#13243d' : phase.phase==='sunset'?'#ffdf92':'#cfefff';
     const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
     gradient.addColorStop(0, skyTop);
     gradient.addColorStop(1, skyBottom);
@@ -827,8 +827,10 @@
 
     if (!inFireDimension && state.activeDimension!=='end') {
       const skyProgress = (state.cycleTime % CYCLE) / CYCLE;
-      const celestialX = canvas.width * skyProgress;
-      const celestialY = 80 + Math.sin(skyProgress * Math.PI) * -140;
+      const daylight=phase.phase==='day'||phase.phase==='sunset';
+      const arc=daylight?(state.cycleTime%CYCLE)/(Game.constants.DAY+Game.constants.SUNSET):skyProgress;
+      const celestialX = canvas.width * (daylight?.12+.76*arc:arc);
+      const celestialY = daylight?canvas.height*(.54-.45*Math.sin(arc*Math.PI)):80-Math.sin(arc*Math.PI)*140;
       ctx.save();
       ctx.globalAlpha = weatherCelestialAlpha(weather.type, weather.intensity);
       ctx.beginPath();
@@ -956,6 +958,10 @@
     }
 
     for (const food of state.foods) {
+      if(food.stuck){
+        Game.pastArt.arrow(ctx,food.x+4-renderCamera.x,food.y+4-renderCamera.y,food.stuck.angle);
+        continue;
+      }
       if (food.itemId != null) drawItem(ctx, food.itemId, food.x - renderCamera.x, food.y - renderCamera.y, 14);
       else {
         ctx.fillStyle = '#d88b39';
@@ -1029,6 +1035,7 @@
     Game.horrorRenderer?.draw(ctx,state,renderCamera);
     Game.wildlife?.draw(ctx,state,renderCamera);
     Game.ancientArt?.actors(ctx,state,renderCamera,time);
+    Game.pastArt?.effects(ctx,state,renderCamera,time);
     if (!state.player.sandTime) drawPlayer(ctx, state, renderCamera, time);
     Game.horrorRenderer?.mist(ctx,state,renderCamera,canvas.width / VIEW_ZOOM,canvas.height / VIEW_ZOOM);
 

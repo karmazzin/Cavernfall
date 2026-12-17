@@ -285,7 +285,8 @@
           o.y > m.y + m.h + 2
         )
           continue;
-        if (!G.christmas.isWorld(s)) {
+        if (!G.christmas.isWorld(s) && !G.past?.protectedMob(s,m)) {
+          if(!Number.isFinite(m.hp))m.hp=6;
           m.hp -= ['fireGuards', 'fireKing', 'fireBoss'].includes(key) ? 1 : 0.5;
           m.snowPush = Math.sign(o.vx) * 85;
         }

@@ -27,6 +27,12 @@
   }
 
   const RECIPES = [
+    {name:'Пальмовые доски',pattern:[[BLOCK.PALM_LOG]],result:{id:BLOCK.PALM_PLANK,count:4}},
+    {name:'Кокосовая мука',pattern:[[BLOCK.COCONUT]],result:{id:ITEM.COCONUT_FLOUR,count:1}},
+    {name:'Нить',pattern:[[BLOCK.COBWEB]],result:{id:ITEM.THREAD,count:1}},
+    {name:'Стрела',pattern:[[ITEM.TIP],[ITEM.STICK]],result:{id:ITEM.ARROW,count:1}},
+    {name:'Копьё',pattern:[[ITEM.TIP],[ITEM.STICK],[ITEM.STICK]],result:{id:ITEM.SPEAR,count:1}},
+    {name:'Лук',pattern:[[null,ITEM.STICK,ITEM.THREAD],[ITEM.STICK,null,ITEM.THREAD],[null,ITEM.STICK,ITEM.THREAD]],result:{id:ITEM.BOW,count:1}},
     ...masonry(BLOCK,ITEM),
     {name:'Бумага',pattern:[[BLOCK.PLANK]],result:{id:ITEM.PAPER,count:4}},
     {name:'Снежки',pattern:[[BLOCK.SNOW]],result:{id:ITEM.SNOWBALL,count:4}},

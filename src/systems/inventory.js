@@ -108,6 +108,7 @@
     const peaceful = state.worldMeta?.mode === 'peaceful';
     if (peaceful && state.player.health >= Game.combat.getMaxHealth(state)) return false;
     if (slot.id===Game.items.ITEM.GINGER) Game.winter?.unlock(state,'cookie');
+    if(slot.id===Game.items.ITEM.COCONUT_BUN)Game.achievementsSystem.unlockAchievement(state,'past_bun');
     const returnsStick = slot.id === Game.items.ITEM.TASTY_STICK;
     removeFromSlot(slot, 1);
     if (returnsStick && !addItem(state, Game.items.ITEM.STICK, 1)) {

@@ -33,10 +33,10 @@ test('Christmas access includes both year boundaries, only local hosts bypass th
     assert.equal(G.christmas.isAvailable({protocol:'https:',hostname},new Date(2026,5,1)),false,hostname);
   assert.equal(G.christmas.isAvailable({protocol:'file:'},new Date(2026,5,1)),true);
 });
-test('Christmas menu keeps ordinary creation settings but hides world and biome type',()=>{
+test('Christmas mode has no creation button, old world labels remain readable',()=>{
   const G=game(),root={classList:{toggle(){}},addEventListener(){},innerHTML:''};
   const ui=G.menuUi.createMenuUi(root,{});ui.render({screen:'menu'});
-  assert.match(root.innerHTML,/data-menu-action="open-christmas"/);
+  assert.doesNotMatch(root.innerHTML,/data-menu-action="open-christmas"/);
   ui.render({screen:'new-world',newWorld:{name:'Winter',seed:'42',worldType:'christmas',mode:'creative'}});
   assert.match(root.innerHTML,/Рождественский режим/);
   assert.match(root.innerHTML,/data-menu-input="name"/);assert.match(root.innerHTML,/data-menu-input="seed"/);
@@ -123,7 +123,7 @@ test('mining a gift grants a reward once, while clicking a sheep causes no damag
   assert.equal(s.world[39][32],B.AIR);assert.equal(G.inventory.countItem(s,B.GIFT),0);
   assert.equal(G.inventory.getStorageSlots(s).filter(x=>x.count&&G.items.getItemDefinition(x.id)?.tier==='iron').length,2);
 });
-test('actual app creates, simulates, saves and reloads Christmas, then switches to an ordinary world',()=>{
+test('actual app opens a legacy world, simulates, saves and reloads Christmas, then switches to an ordinary world',()=>{
   const env={},G=game(env),c=env.context,browser=c.window;
   const root={classList:{toggle(){}},addEventListener(){},innerHTML:''};
   const canvas={width:1280,height:800,getContext:()=>({}),toDataURL:()=>null};
@@ -138,7 +138,9 @@ test('actual app creates, simulates, saves and reloads Christmas, then switches 
   G.input.setupInput=()=>({keys:new Set(),mouse:{x:0,y:0,justPressed:false,down:false},syncUiState(){}});
   G.gameAssistant.createAssistantUi=()=>({setVisible(){},reset(){}});G.renderer.draw=()=>{};
   vm.runInContext(fs.readFileSync('src/main.js','utf8'),c,{filename:'src/main.js'});
-  menu.onAction('open-christmas');menu.onInput('seed','app-christmas');menu.onAction('create-world');
+  const legacy=generate(G,'app-christmas');
+  assert.equal(G.saveSystem.saveWorld(legacy),true);
+  menu.onAction('load-world',legacy.worldMeta.id);
   assert.equal(app.screen,'playing');assert.equal(state.worldMeta.worldType,'christmas');
   const count=state.christmasMobs.length;
   for(let i=1;i<=240;i++)frame(i*16);

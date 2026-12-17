@@ -6349,6 +6349,7 @@
         Game.wildlife?.initialize(state);
         clearMobSpawns(state);
       }
+      Game.oases?.generate(state);
       placePlayerAtWorldCenter(state);
     },
     generateFireDimensionBundle,

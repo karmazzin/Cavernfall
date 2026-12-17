@@ -282,7 +282,7 @@
         options = { ...options, ...Game.promoCodes.mapOptions(result.definition) };
         const promoMap = result.definition?.effect.type === 'map';
         if (!promoMap && options.worldType === 'horror' && !Game.horror.isAvailable()) throw new Error('Страшный режим сейчас недоступен.');
-        if (!promoMap && options.worldType === 'christmas' && !Game.christmas.isAvailable()) throw new Error('Рождественский режим сейчас недоступен.');
+        if (!promoMap && options.worldType === 'christmas') throw new Error('Рождественские миры доступны только из сохранений.');
         options = Game.christmas.prepareOptions(Game.horror.prepareOptions(options));
         // A registered promo map controls its own mode after seasonal defaults.
         options = { ...options, ...Game.promoCodes.mapOptions(result.definition) };
@@ -624,10 +624,6 @@
     onAction(action, worldId) {
       if (app.creatingWorld) return;
       if (action === 'winter-options') { Game.winterUi.options(); return; }
-      if (action === 'open-christmas' && Game.christmas.isAvailable()) {
-        app.newWorld = Game.christmas.prepareOptions({ ...app.newWorld, worldType: 'christmas' });
-        app.screen = 'new-world';
-      }
       if (action === 'open-horror' && Game.horror.isAvailable()) {
         app.newWorld = Game.horror.prepareOptions({ ...app.newWorld, worldType: 'horror' });
         app.screen = 'new-world';
@@ -877,6 +873,7 @@
     Game.horrorSiege.update(state, dt);
     Game.horrorStorm.update(state, dt);
     Game.horrorMobs.update(state, dt);
+    Game.past.update(state,dt);
     Game.wildlife?.initialize(state);
     Game.layers.simulate(state, () => {
     Game.wildlife?.update(state, dt);

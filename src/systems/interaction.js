@@ -43,6 +43,7 @@
 
 
   function getBlockDrop(blockId, state, tx, ty) {
+    if (blockId===BLOCK.PALM_LEAF && Math.random()<.30) return {id:BLOCK.PALM_SAPLING,count:1};
     if (blockId === BLOCK.AMPHORA && Game.items.getItemDefinition(selectedToolId(state))?.toolType !== 'pickaxe')
       return {id:ITEM.COIN,count:1};
     if (blockId === BLOCK.TORCH) return { id: BLOCK.TORCH, count: 1 };
@@ -602,6 +603,8 @@
   function mouseHints(state, input, camera, id, def) {
     const p = state.player;
     if (state.relics?.aim) return [['WASD', 'Направление'], ['ЛКМ', 'Отменить рывок']];
+    if(id===ITEM.BOW)return [['ПКМ','Натянуть и отпустить']];
+    if(id===ITEM.SPEAR)return [['ЛКМ','Укол'],['ПКМ','Выставить копьё']];
     if (id === ITEM.EMBER_CORE || id === ITEM.FOUR_ELEMENTS_ARTIFACT) {
       const cooldown = id === ITEM.EMBER_CORE ? p.emberCooldown : p.elementsCooldown;
       return cooldown > 0 || state.relics?.dash ? [] : [['ЛКМ', 'Активировать']];
@@ -617,12 +620,13 @@
     if (id === ITEM.SNOWBALL) return [['ЛКМ', 'Бросить снежок']];
     if (Game.shows?.parse(id)) return [['ЛКМ', 'Запустить салют']];
     const { tx, ty, wx, wy } = pointer;
-    if (Math.hypot(wx - p.x - p.w / 2, wy - p.y - p.h / 2) > 110) return [];
+    const reach=def?.placeable && countItem(state,ITEM.CLAW)>0 && getBlock(state,tx,ty)===BLOCK.AIR?110+TILE*2:110;
+    if (Math.hypot(wx - p.x - p.w / 2, wy - p.y - p.h / 2) > reach) return [];
     const over = m => m && wx >= m.x && wx <= m.x + m.w && wy >= m.y && wy <= m.y + m.h;
     const dwarf = state.dwarves.find(over);
     if (dwarf) {
       const home = state.dwarfColony?.settlements?.find(s => s.id === dwarf.settlementId);
-      if (home && !home.hostileToPlayer && !home.alertLevel && Game.layers.same(p, dwarf)) return [['ЛКМ', 'Торговать']];
+      if (!selectedToolId(state) && home && !home.hostileToPlayer && !home.alertLevel && Game.layers.same(p, dwarf)) return [['ЛКМ', 'Торговать']];
     }
     const animal = state.animals.find(over);
     if (animal && id === ITEM.WHEAT && Game.layers.same(p, animal)) return [['ЛКМ', 'Покормить']];
@@ -690,6 +694,7 @@
   }
 
   function handleMouse(state, input, camera, dt) {
+    if(state.gameOver||state.pause?.open||state.crafting?.open||state.carving?.open||isSpectator(state))delete state.aim;
     if (isSpectator(state) || state.player.sandTime>0) {
       state.breaking = null;
       input.mouse.justPressed = false;
@@ -713,8 +718,8 @@
     const placementLayer = Game.layers.selected(state, input);
     const pointer = resolvePointerTarget(state, input, camera);
     const { tx, ty } = pointer;
-    const wx = pointer.wx;
-    const wy = pointer.wy;
+    const wx = pointer.worldX;
+    const wy = pointer.worldY;
     const rightClick = input.mouse.button === 2;
     if (!state.gameOver && (state.relics?.aim ||
         [ITEM.EMBER_CORE, ITEM.FOUR_ELEMENTS_ARTIFACT].includes(selectedItemId(state)))) {
@@ -728,6 +733,9 @@
       ty * TILE + TILE / 2 - (state.player.y + state.player.h / 2)
     );
 
+    if (!state.gameOver && Game.past?.input(state,input.mouse,pointer,dt)) {
+      state.breaking=null;input.mouse.justPressed=false;return;
+    }
     if ((!input.mouse.down && !input.mouse.justPressed) || state.gameOver) {
       state._berryHarvestLatch = false;
       state.breaking = null;
@@ -780,9 +788,9 @@
       }
     }
     for (const mob of state.horrorMobs || []) {
-      if (mob.hp <= 0 || mob.kind === 'bat' || (state._interactionLayer || 1) !== (mob.layer || 1)) continue;
+      if (mob.hp <= 0) continue;
       if (wx < mob.x || wx > mob.x + mob.w || wy < mob.y || wy > mob.y + mob.h || dist > 110) continue;
-      if (!rightClick && Game.horrorMobs.hit(state, mob, getAttackDamage(selectedToolId(state)))) useSelectedTool(state);
+      if (!rightClick && Game.layers.withLayer(state,mob.layer||1,()=>Game.horrorMobs.hit(state, mob, getAttackDamage(selectedToolId(state))))) useSelectedTool(state);
       state.breaking = null; input.mouse.justPressed = false; return;
     }
     for (const animal of state.wildlife || []) {
@@ -796,7 +804,7 @@
             state.ui.noticeText=animal.kind==='firefly'?'Светлячок пойман':animal.tamed?(animal.sitting?'Ждёт здесь':'Идёт за тобой'):`Угощений: ${animal.fed}`;
             state.ui.noticeTimer=3;
           }
-        } else if(animal.kind!=='spirit') {Game.wildlife.hit(state,animal,getAttackDamage(selectedToolId(state)));useSelectedTool(state);}
+        } else if(animal.kind!=='underground_king'&&animal.kind!=='mummy') {Game.wildlife.hit(state,animal,getAttackDamage(selectedToolId(state)));useSelectedTool(state);}
       }
       state.breaking=null;input.mouse.justPressed=false;return;
     }
@@ -871,7 +879,7 @@
           input.mouse.justPressed = false;
           return;
         }
-        if (!guard.clickCd || guard.clickCd <= 0) {
+        if (!guard.chief && (!guard.clickCd || guard.clickCd <= 0)) {
           if(state.fireWorldMeta?.defeated)for(const g of state.fireGuards)
             if(Math.hypot(g.x-guard.x,g.y-guard.y)<150)g.anger=15;
           guard.hp -= getAttackDamage(selectedToolId(state));
@@ -972,7 +980,7 @@
           input.mouse.justPressed = false;
           return;
         }
-        if (Game.layers.same(state.player, dwarf) && input.mouse.justPressed && settlement && !settlement.hostileToPlayer && (settlement.alertLevel || 0) === 0) {
+        if (!selectedToolId(state) && Game.layers.same(state.player, dwarf) && input.mouse.justPressed && settlement && !settlement.hostileToPlayer && (settlement.alertLevel || 0) === 0) {
           Game.crafting.openTrade(state, dwarf.settlementId, dwarf.id);
           input.mouse.justPressed = false;
           return;
@@ -989,7 +997,9 @@
       }
     }
 
-    if (dist > 110) {
+    const extended = !rightClick && Game.items.isPlaceableItem(selectedItemId(state)) &&
+      getBlock(state,tx,ty)===BLOCK.AIR && Game.inventory.countItem(state,ITEM.CLAW)>0;
+    if (dist > (extended ? 110+2*TILE : 110)) {
       state.breaking = null;
       input.mouse.justPressed = false;
       return;
@@ -1090,7 +1100,8 @@
         if (id && canPlaceBlock(state, tx, ty, id, placementLayer)) {
           const used = hasCreativePlacement(state) && id !== BLOCK.GIFT && id !== BLOCK.WRAPPED ? id : consumeSelectedPlaceable(state);
           if (used) {
-            Game.layers.place(state, tx, ty, used, placementLayer);
+            const placed=Game.layers.place(state, tx, ty, used, placementLayer);
+            if(extended&&dist>110&&placed)Game.achievementsSystem.unlockAchievement(state,'past_claw');
             if(Game.carving?.parseItemId(heldId)) (state.carvedPumpkins ||= {})[`${tx},${ty}`]=heldId;
             Game.winter?.placed(state,tx,ty,used,heldId,placementLayer);
             Game.layers.notify(state, placementLayer);

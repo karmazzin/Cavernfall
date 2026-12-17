@@ -563,6 +563,17 @@
     [180, 'DUNE_CARVED', 'Резной песчаник', '#bb7645'],
     [181, 'DUNE_GOLD', 'Позолоченный песчаник', '#e6a739'],
     [182, 'AMPHORA', 'Древняя амфора', '#ae5736'],
+    [183, 'SILT', 'Ил', '#766052'],
+    [184, 'PALM_LOG', 'Пальмовая древесина', '#a46b42'],
+    [185, 'PALM_LEAF', 'Пальмовые листья', '#60973e'],
+    [186, 'PALM_PLANK', 'Пальмовые доски', '#d99c62'],
+    [187, 'DRY_PALM', 'Засохшая пальмовая древесина', '#946849'],
+    [188, 'CRACKED_SOIL', 'Растрескавшаяся земля', '#bf8d59'],
+    [189, 'PALM_SAPLING', 'Саженец пальмы', '#539633'],
+    [190, 'COCONUT', 'Кокос', '#925030'],
+    [191, 'RUIN_SAND', 'Подозрительный песок руин', '#eab763'],
+    [192, 'BEACH_SAND', 'Подозрительный песок пляжа', '#f3d489'],
+    [193, 'DUNE_FLOWER', 'Древний цветок', '#d54444'],
   ]) {
     BLOCK[key]=id;
     BLOCK_COLORS[id]=color;
@@ -570,7 +581,8 @@
     BREAK_TIME[id]=2;
     PLACEABLE.add(id);
   }
-  for(const id of [BLOCK.GLOW_VINE,BLOCK.AMPHORA,BLOCK.ECHO_CLUSTER,BLOCK.COALS]) GROUND_COVER.add(id);
+  for(const id of [BLOCK.PALM_SAPLING,BLOCK.COCONUT,BLOCK.DRY_BUSH,BLOCK.DUNE_FLOWER,BLOCK.GLOW_VINE,BLOCK.AMPHORA,BLOCK.ECHO_CLUSTER,BLOCK.COALS]) GROUND_COVER.add(id);
 
+  SAPLINGS.add(BLOCK.PALM_SAPLING);
   Game.blocks = { FLOWERS, SAPLINGS, BLOCK, BLOCK_COLORS, BREAK_TIME, PLACEABLE, NEW_BLOCK_LABELS, SEASON_WOODS, SEASON_LEAVES, GROUND_COVER };
 })();

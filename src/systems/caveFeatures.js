@@ -5,21 +5,29 @@
     [B.SAND,50,1],[I.COAL,15,2],[I.WHEAT,10,2],[I.CARROT,10,2],
     [I.IRON_INGOT,6,1],[I.GOLD_INGOT,3,1],[I.SMALL_DIAMOND,4,1],[I.BIG_DIAMOND,1,1],[I.COIN,1,1],
   ];
-  function rollLoot(random=Math.random) {
+  const tables = new Map([
+    [B.SUSPICIOUS_SAND,loot],
+    [B.BEACH_SAND,[[B.SAND,55,1],[I.COAL,20,2],[I.WHEAT,10,2],[I.CARROT,10,1],[I.IRON_INGOT,5,1]]],
+    [B.RUIN_SAND,[[I.TIP,35,1],[B.SAND,20,1],[I.COAL,15,2],[I.IRON_INGOT,10,1],
+      [I.GOLD_INGOT,7,1],[I.SMALL_DIAMOND,5,1],[I.ANCIENT_SEEDS,4,1],[I.BIG_DIAMOND,2,1],
+      [I.ANCIENT_MASK,1,1],[I.SCARAB,1,1]]],
+  ]);
+  function rollLoot(random=Math.random, sand=B.SUSPICIOUS_SAND) {
     let roll=random()*100;
-    for(const [id,chance,max] of loot) {
+    for(const [id,chance,max] of tables.get(sand)) {
       if(roll<chance)return {id,amount:max===1?1:1+Math.floor(random()*max)};
       roll-=chance;
     }
     return {id:I.COIN,amount:1};
   }
   function wash(s,food) {
-    if(food.itemId!==B.SUSPICIOUS_SAND)return false;
+    if(!tables.has(food.itemId))return false;
     const x=Math.floor((food.x+food.w/2)/T),y=Math.floor((food.y+food.h/2)/T);
     if(G.world.getBlock(s,x,y,food.layer||1)!==B.WATER)return false;
+    if(food.itemId===B.RUIN_SAND)G.achievementsSystem.unlockAchievement(s,'past_wash');
     const results=new Map();
     for(let n=0;n<food.amount;n++) {
-      const drop=rollLoot();results.set(drop.id,(results.get(drop.id)||0)+drop.amount);
+      const drop=rollLoot(Math.random,food.itemId);results.set(drop.id,(results.get(drop.id)||0)+drop.amount);
     }
     const entries=[...results];
     if(!entries.length)return false;

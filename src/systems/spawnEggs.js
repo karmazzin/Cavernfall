@@ -240,9 +240,17 @@
   }
 
   const EGG_DEFS = [
+    {id:ITEM.SPAWN_EGG_SMITH,spawn(s,x,y){s.humans.push(createHuman(x,y,'smith'));}},
+    ...['mummy','santa','reindeer','snowman','snow','scare','pumpkin','bird','butterfly',
+      'keeper','keeper_crystal','keeper_lake','keeper_mushroom','underground_king','resident','crab','gull','cat'].map(kind=>({
+      id:ITEM['SPAWN_EGG_'+kind.toUpperCase()], wTiles:['mummy','reindeer'].includes(kind)?2:1,
+      hTiles:kind==='mummy'?4:['bird','butterfly','gull','cat','crab'].includes(kind)?1:2,
+      hostile:kind==='mummy',
+      spawn(s,x,y,layer){Game.past.summon(s,kind,x,y,this.hTiles,layer);}
+    })),
     ...[[ITEM.SPAWN_EGG_SKELETON, 'skeleton'], [ITEM.SPAWN_EGG_WITCH, 'witch'], [ITEM.SPAWN_EGG_BAT, 'bat']]
-      .map(([id, kind]) => ({ id, wTiles: 1, hTiles: kind === 'bat' ? 1 : 2, workshopOnly: true,
-        spawn(state, tx, ty) { state.horrorMobs.push(Game.horrorMobs.create(kind, tx * TILE + 2, ty * TILE)); } })),
+      .map(([id, kind]) => ({ id, wTiles: 1, hTiles: kind === 'bat' ? 1 : 2, hostile: true,
+        spawn(state, tx, ty, layer) { (state.horrorMobs ||= []).push({...Game.horrorMobs.create(kind, tx * TILE + 2, ty * TILE),layer}); } })),
     ...[
       [ITEM.SPAWN_EGG_TIGER, 'tiger', 2, 2],
       [ITEM.SPAWN_EGG_WOLF, 'wolf', 2, 1],
@@ -266,6 +274,8 @@
     { id: ITEM.SPAWN_EGG_HUMAN_MINER, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.humans.push(createHuman(tx, ty, 'miner')); } },
     { id: ITEM.SPAWN_EGG_HUMAN_MERCHANT, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.humans.push(createHuman(tx, ty, 'merchant')); } },
     { id: ITEM.SPAWN_EGG_HUMAN_GUARD, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.humans.push(createHuman(tx, ty, 'guard', 'guard')); } },
+    ...['basalt','cinder'].map(profession=>({id:ITEM['SPAWN_EGG_'+profession.toUpperCase()],
+      spawn(s,x,y){s.fireGuards.push({...createFireGuard(x,y),profession,id:profession+'-'+Date.now()});}})),
     { id: ITEM.SPAWN_EGG_FIRE_GUARD, hostile: true, wTiles: 1, hTiles: 2, spawn(state, tx, ty) { state.fireGuards.push(createFireGuard(tx, ty)); } },
     { id: ITEM.SPAWN_EGG_FIRE_GUARDIAN, wTiles: 2, hTiles: 3, spawn(state, tx, ty) { state.fireBoss = createFireBoss(tx, ty); } },
     { id: ITEM.SPAWN_EGG_FIRE_KING, wTiles: 5, hTiles: 10, spawn(state, tx, ty) { state.fireKing = createFireKing(tx, ty); } },
@@ -288,12 +298,12 @@
   }
 
   function getSpawnEggEntries(state) {
-    return EGG_DEFS.filter(egg => !egg.workshopOnly || Game.scaryWorkshop?.isWorld(state)).map((entry) => createItemStack(entry.id, 64));
+    return EGG_DEFS.map((entry) => createItemStack(entry.id, 64));
   }
 
   function canSummon(state, id, tx, ty, layer) {
     const egg = EGG_MAP[id];
-    return !!egg && !(egg.hostile && state.worldMeta?.mode === 'peaceful') && (!egg.workshopOnly || Game.scaryWorkshop?.isWorld(state)) &&
+    return !!egg && !(egg.hostile && state.worldMeta?.mode === 'peaceful') &&
       !!findSpawnSpot(state, tx, ty, egg.wTiles || 1, egg.hTiles || 2, layer);
   }
 
@@ -306,11 +316,6 @@
       state.ui.noticeTimer = 3;
       return true;
     }
-    if (egg.workshopOnly && !Game.scaryWorkshop?.isWorld(state)) {
-      state.ui.noticeText = 'Это яйцо призыва доступно только в мире scary_26.';
-      state.ui.noticeTimer = 3;
-      return true;
-    }
     const spot = findSpawnSpot(state, tx, ty, egg.wTiles || 1, egg.hTiles || 2, layer);
     if (!spot) {
       state.ui.noticeText = 'Нет места для призыва.';
@@ -319,7 +324,7 @@
     }
     const before = new Set(Game.layers.arrays.flatMap(key => state[key] || []));
     const bosses = Object.fromEntries(Game.layers.singles.map(key => [key, state[key]]));
-    egg.spawn(state, tx, Math.floor(spot.y / TILE));
+    egg.spawn(state, tx, Math.floor(spot.y / TILE), layer);
     for (const key of Game.layers.arrays) for (const entity of state[key] || []) if (!before.has(entity)) entity.layer = layer;
     for (const key of Game.layers.singles) if (state[key] && state[key] !== bosses[key]) state[key].layer = layer;
     if (!isCreativeLike(state)) removeFromSlot(slot, 1);

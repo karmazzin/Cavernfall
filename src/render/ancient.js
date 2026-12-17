@@ -83,10 +83,12 @@
   function tomb(c,r,cam,t){
     const a=r.coffin,b=r.boss,x=a.x-cam.x,y=a.y-cam.y;
     const lid=a.stage==='closed'?0:a.stage==='rising'?1-a.timer/1.6:1;
+    if(!r.summoned){
     rect(c,'#603941',x,y+8,64,24);rect(c,'#d39247',x+2,y+12,60,16);
     for(let i=0;i<6;i++)gem(c,x+7+10*i,y+19,4,5,'#20b2ab');
     rect(c,'#ffdb86',x-24*lid,y-6*lid,64,8);
     rect(c,'#986344',x-24*lid,y+5-6*lid,64,3);
+    }
     if(!b)return;
     const u=b.x-cam.x,v=b.y-cam.y;
     glow(c,u+16,v+15,55,'#09dfc244');
@@ -127,5 +129,5 @@
     if(p.sandTime>0)for(let j=0;j<40;j++)rect(c,j%2?'#ffd27d':'#eb9959',p.x-cam.x+6+10*Math.sin(t*7+j),p.y-cam.y+j%24,3,2);
     c.restore();
   }
-  G.ancientArt={tile,actors};
+  G.ancientArt={tile,actors,tomb};
 })();

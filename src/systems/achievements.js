@@ -8,6 +8,17 @@
 
   const ACHIEVEMENTS = [
     ...[
+      ['oasis','Мираж?','Найди оазис.',BLOCK.PALM_LOG],
+      ['dry_oasis','Здесь когда-то была жизнь','Найди засохший оазис.',BLOCK.DRY_PALM],
+      ['ruins','Прошлые века','Найди руины.',BLOCK.DUNE_CARVED],
+      ['wash','Археолог','Промой песок руин.',BLOCK.RUIN_SAND],
+      ['sniff','Верный нос','Найди песок с волком.',ITEM.SPAWN_EGG_WOLF],
+      ['spear','Охотник','Создай копьё.',ITEM.SPEAR],
+      ['arrow','В яблочко!','Попади стрелой в цель.',ITEM.BOW],
+      ['bun','Кокосовый завтрак','Съешь кокосовую булочку.',ITEM.COCONUT_BUN],
+      ['claw','На расстоянии клешни','Поставь блок за пределами обычной досягаемости.',ITEM.CLAW],
+    ].map(([id,title,desc,iconId])=>({id:'past_'+id,title,desc,iconId,group:'Прошлые века'})),
+    ...[
       ['wrap','Тайный Санта','Создай подарок.',BLOCK.WRAPPED],
       ['send','От всего сердца','Отправь подарок.',ITEM.PAPER],
       ['open','А что внутри?','Открой подарок.',BLOCK.BLUE_GIFT],
@@ -103,6 +114,7 @@
   }
 
   function recordCraft(state, itemId) {
+    if(itemId===ITEM.SPEAR)unlockAchievement(state,'past_spear');
     const achievementId = CRAFT_UNLOCKS[itemId];
     if (achievementId) unlockAchievement(state, achievementId);
   }
@@ -129,6 +141,14 @@
   }
 
   function scanLocation(state) {
+    if(state.activeDimension==='overworld'){
+      const x=Math.floor(state.player.x/16),biome=state.biomeAt[x];
+      if(['oasis','dry_oasis'].includes(biome)){
+        unlockAchievement(state,'past_'+biome);
+        const y=state.surfaceAt[x];
+        if(state.world.slice(y-7,y+1).some(row=>row.slice(x-5,x+6).includes(BLOCK.DUNE_CARVED)))unlockAchievement(state,'past_ruins');
+      }
+    }
     const tx = Math.floor((state.player.x + state.player.w / 2) / Game.constants.TILE);
     const ty = Math.floor((state.player.y + state.player.h / 2) / Game.constants.TILE);
     const location = getLocationInfo(state, tx, ty);

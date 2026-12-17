@@ -52,6 +52,7 @@
     mushroom_halls: 'Грибные залы',
     end_great_tree: 'Великое Древо',
     lake: 'Озеро',
+    oasis: 'Оазис', dry_oasis: 'Засохший оазис', beach: 'Пляж',
     void: 'Пустота',
   };
   const SINGLE_BIOME_EXCLUDED = new Set(['horror', 'lake', 'void', 'end_great_tree', 'forest_clearing', 'field', 'snowy_peaks', 'lush_caves', 'wet_caves', 'karst_caves', 'ice_caves', 'desert_caves']);

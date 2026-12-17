@@ -1,7 +1,11 @@
 (() => {
   const G=window.MC2D,B=G.blocks.BLOCK,I=G.items.ITEM,T=16;
   const symbols=['Капля','Луна','Лист'];
-  const rooms=s=>s.activeDimension==='overworld'?s.cavesMountains?.structures||[]:[];
+  const rooms=s=>s.activeDimension==='overworld'?(s.cavesMountains?.structures||[]):[];
+  const encounters=s=>[...rooms(s),...(s.wildlife||[]).filter(e=>e.kind==='mummy').map(boss=>({
+    summoned:true,boss,coffin:{x:boss.homeX-16,y:boss.homeY+24,stage:'open'},
+    x0:boss.homeX/T-12,x1:boss.homeX/T+12
+  }))];
   const distance=(p,x,y)=>Math.hypot(p.x+p.w/2-x,p.y+p.h/2-y);
   const center=r=>(r.x0+r.x1)/2;
   function notice(s,text) {s.ui.noticeText=text;s.ui.noticeTimer=4;return true;}
@@ -78,18 +82,19 @@
     }
     return false;
   }
-  function hit(s,x,y){
-    for(const r of rooms(s)){
+  function hit(s,x,y,damage){
+    for(const r of encounters(s)){
       const b=r.boss;
-      if(!b||s.player.sandTime>0||s.worldMeta.mode==='peaceful'||(s.player.layer||1)!==1||
+      if(!b||b.hp<=0||s.player.sandTime>0||s.worldMeta.mode==='peaceful'||(!r.summoned&&(s.player.layer||1)!==1)||
          x<b.x||x>b.x+b.w||y<b.y||y>b.y+b.h)continue;
       if(b.hitCd>0)return true;
-      b.hp-=G.tools.getAttackDamage(G.inventory.selectedToolId(s));
+      b.hp-=damage??G.tools.getAttackDamage(G.inventory.selectedToolId(s));
       b.hitCd=.26;
       const tool=G.inventory.selectedToolSlot(s);
-      if(tool&&s.worldMeta.mode!=='creative')G.inventory.damageSlotTool(tool);
+      if(!damage&&tool&&s.worldMeta.mode!=='creative')G.inventory.damageSlotTool(tool);
       G.audio.playHit();
       if(b.hp<=0){
+        if(r.summoned)return true;
         G.achievementsSystem.unlockAchievement(s,'defeat_mummy');
         G.audio.realmSound('crown');
         delete r.boss;
@@ -105,10 +110,11 @@
     const near=distance(p,a.x+32,a.y+16);
     a.confirm=near>70?0:Math.max(0,(a.confirm||0)-dt);
     if(s.worldMeta.mode==='peaceful'){
+      if(r.summoned){r.boss.hp=0;return;}
       if(r.boss||a.stage==='rising'){delete r.boss;a.stage='closed';}
       return;
     }
-    if(near>400||s.worldMeta.mode.includes('spectator')||(p.layer||1)!==1)return;
+    if(near>400||s.worldMeta.mode.includes('spectator')||(p.layer||1)!==(r.boss?.layer||1))return;
     if(a.stage==='rising'&&(a.timer-=dt)<=0){
       a.stage='open';
       r.boss={isBoss:true,name:'Погребённый царь',x:a.x+16,y:a.y-24,w:32,h:56,
@@ -159,13 +165,13 @@
     if(!p.coalCd&&G.world.getBlock(s,Math.floor((p.x+p.w/2)/T),Math.floor((p.y+p.h-1)/T),p.layer||1)===B.COALS){
       G.combat.applyPlayerDamage(s,1);p.coalCd=1;
     }
-    for(const r of rooms(s)){
+    for(const r of encounters(s)){
       if(!r.coffin)continue;
       fight(s,r,dt);
       const b=r.boss,w=b?.wave;
       if(!w)continue;
       w.x+=w.dir*dt*160;
-      if(distance(p,w.x,w.y)<22&&(p.layer||1)===1){
+      if(distance(p,w.x,w.y)<22&&(p.layer||1)===(b.layer||1)){
         G.combat.applyPlayerDamage(s,2,{attacker:b});delete b.wave;
       }else if(w.x<r.x0*T||w.x>r.x1*T)delete b.wave;
     }

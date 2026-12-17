@@ -1,0 +1,302 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+function game() {
+  const storage = new Map();
+  const c = vm.createContext({
+    window: {},
+    document: { getElementById: () => null },
+    console,
+    localStorage: {
+      getItem: (k) => storage.get(k) || null,
+      setItem: (k, v) => storage.set(k, v),
+      removeItem: (k) => storage.delete(k),
+    },
+  });
+  for (const [, file] of fs.readFileSync('index.html', 'utf8').matchAll(/src="\.\/(src\/[^" ]+\.js)"/g)) {
+    if (file === 'src/app/menuUi.js') break;
+    vm.runInContext(fs.readFileSync(file, 'utf8'), c, { filename: file });
+  }
+  return { G: c.window.MC2D, storage };
+}
+
+const { G } = game(),
+  B = G.blocks.BLOCK;
+const I = G.items.ITEM,
+  T = G.constants.TILE;
+function fixture() {
+  const s = G.state.createGameState({ id: 'past-test', worldType: 'normal', mode: 'survival' });
+  s.wildlife = [];
+  for (let x = 0; x < 100; x++) {
+    s.surfaceAt[x] = 50;
+    s.world[50][x] = B.GRASS;
+  }
+  Object.assign(s.player, { x: 20 * T, y: 50 * T - s.player.h, layer: 1 });
+  return s;
+}
+function hold(s, id, count = 1) {
+  s.player.hotbar[0] = G.inventory.createItemStack(id, count);
+  s.player.selectedSlot = 0;
+}
+function click(s, x, y, button = 0, down = true, dt = 0.05) {
+  const z = G.constants.VIEW_ZOOM;
+  G.interaction.handleMouse(
+    s,
+    { mouse: { x: x * z, y: y * z, button, justPressed: down, down }, keys: new Set() },
+    { x: 0, y: 0 },
+    dt,
+  );
+}
+test('oases, buried walls and village cats persist through a save', () => {
+  for (const seed of ['x', 'oasis2', 'Прошлые века']) {
+    const s = G.state.createGameState(G.saveSystem.createWorldMeta({ seed }));
+    G.random.withSeed(seed, () => G.generation.generateWorld(s));
+    const sites = s.biomeAt.flatMap((b, i) =>
+      ['oasis', 'dry_oasis'].includes(b) && b !== s.biomeAt[i - 1] ? [i] : [],
+    );
+    assert.ok([3, 4].includes(sites.length));
+    for (const start of sites) {
+      const x = start + 25,
+        y = s.surfaceAt[x];
+      assert.equal(s.world[y][x], B.SILT);
+      assert.equal(s.world[y - 1][x], B.WATER);
+    }
+    const ruins = [];
+    s.world.forEach((row, y) =>
+      row.forEach((id, x) => {
+        if (id === B.RUIN_SAND) {
+          assert.match(s.biomeAt[x], /^(dry_)?oasis$/);
+          assert.ok(y >= s.surfaceAt[x]);
+          ruins.push(x);
+        }
+      }),
+    );
+    assert.ok(ruins.length >= 3);
+    G.humansEntity.updateHumans(s, 1 / 60);
+    G.wildlife.update(s, 1 / 60);
+    for (const kind of ['crab', 'gull', 'cat'])
+      assert.ok(
+        s.wildlife.some((e) => e.kind === kind),
+        kind,
+      );
+    if (seed === 'x') {
+      assert.ok(G.saveSystem.saveWorld(s));
+      const loaded = G.saveSystem.loadWorld(s.worldMeta.id);
+      const cat = loaded.wildlife.find((e) => e.kind === 'cat');
+      assert.ok(loaded.humans.some((h) => h.id === cat.ownerId));
+      assert.equal(loaded.biomeAt[sites[0]], s.biomeAt[sites[0]]);
+      assert.ok(loaded.world.some((row) => row.includes(B.RUIN_SAND)));
+    }
+  }
+});
+test('all registered items and blocks have a creative entry apart from explicit exceptions and shared forms', () => {
+  const s = fixture();
+  s.worldMeta.mode = 'creative';
+  const ids = new Set(
+    G.creativeInventory
+      .getCreativeEntries()
+      .concat(G.creativeInventory.getSpawnEggCreativeEntries(s))
+      .map((e) => e.id),
+  );
+  const excluded = [B.AIR, B.BEDROCK, B.JACK_O_LANTERN, B.GOLD_GIFT, B.BLUE_GIFT, B.WRAPPED, B.STALAGMITE];
+  for (const id of [...Object.values(B), ...Object.values(I)])
+    assert.equal(ids.has(id), !excluded.includes(id), String(id));
+  for (const [k, id] of Object.entries(I))
+    if (k.startsWith('SPAWN_EGG_')) {
+      const next = fixture();
+      hold(next, id);
+      assert.ok(G.spawnEggSystem.tryUseSelectedSpawnEgg(next, 20, 49), k);
+      assert.equal(G.past.actors(next).length, 1, k);
+      assert.equal(next.player.hotbar[0].count, 0);
+    }
+});
+test('wolf detects excavations and the three sands keep distinct wash tables', () => {
+  const s = fixture(),
+    e = G.wildlife.create('wolf', 20 * T, 49 * T);
+  s.world[51][23] = B.RUIN_SAND;
+  assert.equal(G.past.sniff(s, e, 0.05).x, 23 * T);
+  assert.equal(G.caveFeatures.rollLoot(() => 0, B.RUIN_SAND).id, I.TIP);
+  assert.equal(G.caveFeatures.rollLoot(() => 0.99, B.SUSPICIOUS_SAND).id, I.COIN);
+  assert.equal(G.caveFeatures.rollLoot(() => 0.99, B.BEACH_SAND).id, I.IRON_INGOT);
+  s.world[48][20] = B.WATER;
+  const sand = { itemId: B.RUIN_SAND, x: 20 * T, y: 48 * T, w: 6, h: 6, amount: 6 };
+  assert.ok(G.caveFeatures.wash(s, sand));
+  assert.notEqual(sand.itemId, B.RUIN_SAND);
+});
+test('bow charges, consumes one arrow on release and hits a mob, spear thrust works', () => {
+  const s = fixture();
+  hold(s, I.BOW);
+  G.inventory.addItem(s, I.ARROW, 2);
+  const target = G.wildlife.create('wolf', 25 * T, 49 * T);
+  s.wildlife.push(target);
+  click(s, 25 * T, 49 * T, 2, true, 1);
+  assert.equal(s.aim.power, 1);
+  click(s, 25 * T, 49 * T, 2, false);
+  assert.equal(G.inventory.countItem(s, I.ARROW), 1);
+  for (let i = 0; i < 15; i++) G.past.update(s, 1 / 60);
+  assert.equal(target.hp, 9);
+  hold(s, I.SPEAR);
+  click(s, 25 * T, 49 * T);
+  assert.equal(target.hp, 5);
+  s.player.vx = 100;
+  G.past.update(s, 0.5);
+  click(s, 25 * T, 49 * T, 2);
+  assert.ok(target.hp <= 0);
+});
+test('claw only extends construction and a defeated crab drops it', () => {
+  const s = fixture(),
+    crab = G.past.create('crab', 20 * T, 50 * T);
+  s.wildlife.push(crab);
+  crab.hp = 0;
+  G.wildlife.update(s, 0.01);
+  assert.equal(s.foods[0].itemId, I.CLAW);
+  hold(s, B.STONE, 3);
+  const place = () => click(s, 28 * T + 8, 49 * T + 8);
+  place();
+  assert.equal(s.world[49][28], B.AIR);
+  G.inventory.addItem(s, I.CLAW, 1);
+  place();
+  assert.equal(s.world[49][28], B.STONE);
+});
+test('swamp witches require night and do not spawn in peaceful mode', () => {
+  const s = fixture();
+  s.biomeAt.fill('swamp');
+  s.cycleTime = 0;
+  G.horrorMobs.update(s, 0.1);
+  assert.equal(s.horrorMobs.length, 0);
+  s.cycleTime = G.constants.DAY + G.constants.SUNSET + 1;
+  s.worldMeta.mode = 'peaceful';
+  G.horrorMobs.update(s, 0.1);
+  assert.equal(s.horrorMobs.length, 0);
+  s.worldMeta.mode = 'survival';
+  G.horrorMobs.update(s, 0.1);
+  assert.equal(s.horrorMobs[0].kind, 'witch');
+  assert.ok(Number.isFinite(s.horrorMobs[0].x));
+});
+test('assistant explains the new rules', () => {
+  for (const [q, word] of [
+    ['Где найти оазис', '3–4'],
+    ['Где искать древние руины', 'внутри оазисов'],
+    ['Что выпадает из песка руин', '35 %'],
+    ['Как волк ищет песок', 'лапой'],
+    ['Как сделать лук', 'три нити'],
+    ['Как сделать стрелу', 'одну стрелу'],
+    ['Как сделать копьё', 'двумя палками'],
+    ['Как добыть нить', 'паутина'],
+    ['Как вырастить пальму', 'саженец'],
+    ['Как испечь кокосовую булочку', 'печи'],
+    ['Где найти пляж', 'чайки'],
+    ['Зачем крабья клешня', 'два блока'],
+    ['Где найти кошку', 'хозяином'],
+    ['Где найти ведьму', 'Ночью'],
+    ['Как призвать мумию', 'Дедушка Мороз'],
+    ['Почему мобы краснеют', 'урон'],
+    ['Как работает рождественский режим', 'убрано'],
+    ['Что такое древние семена', 'цветок'],
+  ])
+    assert.ok(G.gameAssistant.answerQuestion(q).includes(word), q);
+});
+test('new recipes, palm growth, coconut dough and baking work with the real inventories', () => {
+  const s = fixture();
+  const craft = (ids, result) => {
+    const grid = Array.from({ length: 9 }, (_, i) =>
+      ids[i] == null ? G.inventory.createSlot() : G.inventory.createItemStack(ids[i]),
+    );
+    assert.equal(G.craftingRecipes.findMatchingRecipe(grid)?.result.id, result);
+  };
+  craft([B.COBWEB], I.THREAD);
+  craft([null, I.STICK, I.THREAD, I.STICK, null, I.THREAD, null, I.STICK, I.THREAD], I.BOW);
+  craft([I.TIP, null, null, I.STICK], I.ARROW);
+  craft([I.TIP, null, null, I.STICK, null, null, I.STICK], I.SPEAR);
+  craft([B.PALM_LOG], B.PALM_PLANK);
+  craft([B.COCONUT], I.COCONUT_FLOUR);
+  s.world[50][25] = B.SAND;
+  hold(s, B.PALM_SAPLING);
+  assert.ok(G.farming.tryPlant(s, 25, 49));
+  assert.ok(G.farming.growTree(s, 25, 49, B.PALM_SAPLING));
+  assert.equal(s.world[44][24], B.COCONUT);
+  s.foods.push({ itemId: I.COCONUT_FLOUR, amount: 1, x: 24 * T, y: 48 * T, w: 6, h: 6, t: 0 });
+  s.world[48][24] = B.WATER;
+  G.foodEntity.updateFood(s, 0.05);
+  assert.equal(s.foods[0].itemId, I.COCONUT_DOUGH);
+  assert.equal(G.furnaceSystem.getSmeltRecipe(I.COCONUT_DOUGH).id, I.COCONUT_BUN);
+});
+test('summoned mobs survive updates away from flowers, ordinary worlds support witches and mummy combat', () => {
+  const s = fixture();
+  s.worldMeta.mode = 'creative';
+  for (const [i, name] of [
+    'BUTTERFLY',
+    'MUMMY',
+    'WITCH',
+    'GULL',
+    'BIRD',
+    'SANTA',
+    'SNOW',
+    'CAT',
+    'UNDERGROUND_KING',
+  ].entries()) {
+    hold(s, I['SPAWN_EGG_' + name]);
+    G.spawnEggSystem.tryUseSelectedSpawnEgg(s, 22 + i * 3, 49);
+  }
+  for (let i = 0; i < 5; i++) {
+    G.horrorMobs.update(s, 0.05);
+    G.ancient.update(s, 0.05);
+    G.wildlife.update(s, 0.05);
+  }
+  assert.equal(G.past.actors(s).length, 9);
+  for (const { mob } of G.past.actors(s)) assert.ok(Number.isFinite(mob.x) && Number.isFinite(mob.y));
+  const mummy = s.wildlife.find((e) => e.kind === 'mummy');
+  assert.equal(mummy.hp, 48);
+  assert.ok(G.ancient.hit(s, mummy.x + 2, mummy.y + 2, 48));
+  G.wildlife.update(s, 0.05);
+  assert.ok(!s.wildlife.includes(mummy));
+  assert.equal(s.foods.length, 0);
+});
+test('residents can take damage while Santa and peaceful kings remain protected', () => {
+  const s = fixture();
+  for (const name of ['SANTA', 'UNDERGROUND_KING', 'WATERFOLK_CHIEF', 'WATERFOLK', 'HUMAN_FARMER', 'REINDEER']) {
+    hold(s, I['SPAWN_EGG_' + name]);
+    G.spawnEggSystem.tryUseSelectedSpawnEgg(s, 23, 49);
+    const m = G.past.actors(s)[0].mob;
+    s.player.hotbar[0] = G.inventory.createSlot();
+    const before = m.hp ?? 6;
+    click(s, m.x + 4, m.y + 5);
+    assert.equal(m.hp ?? 6, before - (['WATERFOLK', 'HUMAN_FARMER', 'REINDEER'].includes(name) ? 1 : 0), name);
+    s.wildlife = [];
+    s.humans = [];
+    s.waterfolk = [];
+    s.christmasMobs = [];
+  }
+});
+test('distant witches can be hit by arrows and missed shots stick to the first solid wall', () => {
+  const s = fixture();
+  const witch = G.horrorMobs.create('witch', 33 * T, 50 * T - 24);
+  s.horrorMobs.push(witch);
+  const shoot = () => {
+    hold(s, I.BOW);
+    G.inventory.addItem(s, I.ARROW, 1);
+    click(s, 33 * T, 48 * T - 10, 2, true, 1);
+    click(s, 33 * T, 48 * T - 10, 2, false);
+    for (let i = 0; i < 32; i++) G.past.update(s, 1 / 60);
+  };
+  s.world[48][28] = B.STONE;
+  s.world[49][28] = B.STONE;
+  shoot();
+  assert.equal(witch.hp, 5);
+  assert.ok(s.foods.some((m) => m.itemId === I.ARROW && m.stuck));
+  s.world[48][28] = s.world[49][28] = B.AIR;
+  shoot();
+  assert.ok(witch.hp <= 0);
+});
+test('assistant distinguishes sand origins and explains trading, achievements, silt and eggs', () => {
+  for (const [question, expected] of [
+    ['Где найти ил', 'дне'],
+    ['Как торговать с жителем', 'ПКМ'],
+    ['Что выпадает из подозрительного песка руин', '35 %'],
+    ['Что выпадает из подозрительного песка пляжа', '55 %'],
+    ['Какие достижения есть в обновлении Прошлые века', 'девять'],
+    ['Как призвать ведьму', 'без промокода'],
+  ])
+    assert.ok(G.gameAssistant.answerQuestion(question).includes(expected), question);
+});
