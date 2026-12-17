@@ -1001,11 +1001,3 @@ body.touch-mode.inventory-open .touch-close {
 :root body dialog.frost-panel input {accent-color:#ed8e44}
 :root body dialog.frost-panel small {color:#ebcdb1}
 :root body dialog.frost-panel fieldset {border-color:#95674e}
-
-/* Keep the crystal and altar visible next to the main menu. */
-@media (min-width: 1150px) {
-  .menu-root .menu-shell:has(> .menu-hero) {
-    width: 96%;
-    justify-content: flex-start;
-  }
-}
