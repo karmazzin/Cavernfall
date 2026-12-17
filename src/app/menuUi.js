@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const release = { title: 'Тайны древних', version: '3.3.0.1' };
+  const release = { title: 'Бесконечные миры', version: '3.4.0.0' };
   const { biomeLabel, getSelectableSingleBiomes, getVillageBiomes } = Game.world;
 
   function escapeHtml(value) {
@@ -105,6 +105,7 @@
           </div>
         </div>
         ${horror || christmas ? '' : `<div class="menu-field">
+          <label><input type="checkbox" data-menu-input="newGeneration" ${model.newGeneration !== false ? 'checked' : ''}> Новая генерация</label>
           <span>Тип мира</span>
           <div class="menu-mode-row">
             <button class="menu-mode-btn ${model.worldType === 'normal' ? 'is-active' : ''}" data-menu-world-type="normal">Обычный</button>

@@ -43,7 +43,7 @@
   }
 
   function spawnAnimals(state) {
-    state.animals.length = 0;
+    if (!state.worldMeta?.newGeneration) state.animals.length = 0;
 
     for (let i = 0; i < ANIMAL_SPAWN_ATTEMPTS; i += 1) {
       const tx = Math.floor(rand(4, Game.constants.WORLD_W - 4));

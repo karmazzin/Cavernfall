@@ -170,9 +170,11 @@
   }
   function tree(s){
     const m=s.endWorldMeta,c=m.centerX,p=brush(s,c,0),wood=B.GREAT_TREE_WOOD;
+    const random=G.random.createSeededRandom(s.worldMeta.seed+':end:branches');
+    const bend=s.worldMeta.newGeneration?random()*6:0;
     for(let y=1;y<127;y++)for(let x=-42;x<=42;x++)p(x,-y,B.AIR);
     for(let y=17;y<=117;y++){
-      const radius=4+Math.floor((y-10)/20),dx=Math.round(2*Math.sin(y/13));
+      const radius=4+Math.floor((y-10)/20),dx=Math.round(2*Math.sin(y/13+bend));
       for(let x=-radius;x<=radius;x++)p(x+dx,-y,wood,3);
     }
     for(const a of [-1,1]){
@@ -182,7 +184,7 @@
       }
     }
     for(let n=0;n<12;n++){
-      const a=n%2?-1:1,y=107-n*8,len=16+Math.round(6*Math.sin(n*2));
+      const a=n%2?-1:1,y=107-n*8,len=s.worldMeta.newGeneration?12+Math.floor(random()*16):16+Math.round(6*Math.sin(n*2));
       for(let i=-3;i<=len;i++){
         const h=-y+Math.floor(Math.max(0,i)/5);
         p(i*a,h,wood);

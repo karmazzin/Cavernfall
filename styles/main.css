@@ -1001,3 +1001,18 @@ body.touch-mode.inventory-open .touch-close {
 :root body dialog.frost-panel input {accent-color:#ed8e44}
 :root body dialog.frost-panel small {color:#ebcdb1}
 :root body dialog.frost-panel fieldset {border-color:#95674e}
+
+.world-loading {
+  width: min(660px, 85vw, 125vh);
+  padding: clamp(10px, 3vh, 26px);
+  background: #171622;
+  border: 2px solid #bf8950;
+  color: #ffe3b2;
+  text-align: center;
+  font: 16px/1.5 system-ui, sans-serif;
+  border-radius: 12px;
+}
+.world-loading::backdrop { background: #080815eb; }
+.world-loading strong { font-size: clamp(16px, 3.5vh, 25px); }
+.world-loading video { display: block; width: 100%; aspect-ratio: 8/3; image-rendering: pixelated; margin: 2vh auto; }
+.world-loading progress { width: 100%; accent-color: #efab58; }

@@ -244,15 +244,20 @@
     Game.horror.seedInventory(state);
   }
 
-  function buildNewWorldState(meta) {
-    const nextState = createGameState(meta);
+  function buildNewWorldState(meta, nextState = null) {
+    const generated = !!nextState;
+    nextState ||= createGameState(meta);
+    Game.constants.WORLD_W = nextState.worldMeta.width;
     replaceState(nextState);
-    withSeed(meta.seed, () => {
+    if (!generated) withSeed(meta.seed, () => {
       if (meta.promoCode?.effect.type === 'map') Game.promoCodes.generateMap(state, meta.promoCode);
       else generateWorld(state);
     });
     ensureDimensions(state);
-    if (!Game.horror.isWorld(state) && !Game.christmas.isWorld(state)) spawnAnimals(state);
+    if (!Game.horror.isWorld(state) && !Game.christmas.isWorld(state)) {
+      if (meta.newGeneration) withSeed(meta.seed+':animals',()=>spawnAnimals(state));
+      else spawnAnimals(state);
+    }
     state.player.spawnPoint = {
       dimension: 'overworld',
       x: state.player.x,
@@ -288,27 +293,37 @@
           worldType: options.worldType || 'normal',
           singleBiome: options.singleBiome || 'forest',
           cavernBiome: options.cavernBiome || 'mix',
+          newGeneration: options.newGeneration !== false,
           landscape3d: !!options.landscape3d,
           seed,
           preview: null,
           promoCode: Game.promoCodes.snapshot(result.definition),
         });
-        buildNewWorldState(meta);
-        // Keep promo creation under the lock until its first durable save.
-        const enterWorld = () => {
-          app.currentWorldId = meta.id;
-          app.screen = 'playing';
-          app.pendingInitialSave = !result.definition;
-          if (result.definition) refreshWorldList();
-        };
-        if (result.definition) return Promise.resolve(saveWorld(state)).then(saved => {
-          if (!saved) throw new Error(state.saveError || 'Не удалось сохранить мир. Промокод не использован.');
+        const complete = generated => {
+          buildNewWorldState(meta, generated);
+          // Keep promo creation under the lock until its first durable save.
+          const enterWorld = () => {
+            app.currentWorldId = meta.id;
+            app.screen = 'playing';
+            app.pendingInitialSave = !result.definition;
+            if (result.definition) refreshWorldList();
+          };
+          if (result.definition) return Promise.resolve(saveWorld(state)).then(saved => {
+            if (!saved) throw new Error(state.saveError || 'Не удалось сохранить мир. Промокод не использован.');
+            enterWorld();
+          });
           enterWorld();
-        });
-        enterWorld();
+        };
+        if (Game.loading && !promoMap) return Game.loading.run(meta,'overworld',()=>{
+          const next = createGameState(meta);
+          withSeed(meta.seed,()=>generateWorld(next));
+          return next;
+        }).then(complete);
+        return complete();
       };
       if (String(options.promoCode || '').trim()) return Game.promoCodes.withCreationLock(create, options.promoCode).then(finish, fail);
-      create();
+      const pending = create();
+      if (pending) return pending.then(finish,fail);
       finish();
     } catch (error) { fail(error); }
     function finish() {
@@ -1068,6 +1083,7 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    if (Game.loading?.busy) { input.keys.clear(); input.mouse.down=false; requestAnimationFrame(loop); return; }
     Game.winterUi?.music(app.screen==='playing' && !state.pause.open && !state.gameOver && !document.hidden && !state.carving?.open, dt, state);
     if (Game.winterUi?.busy()) {
       input.mouse.down=false; input.mouse.justPressed=false; input.keys?.clear();

@@ -122,6 +122,7 @@
       worldMeta: {
         width: Game.constants.WORLD_W,
         interworld: !!worldMeta?.interworld,
+        newGeneration: !!worldMeta?.newGeneration,
         id: worldMeta && worldMeta.id ? worldMeta.id : null,
         name: worldMeta && worldMeta.name ? worldMeta.name : 'Новый мир',
         seed: worldMeta && worldMeta.seed ? worldMeta.seed : '',

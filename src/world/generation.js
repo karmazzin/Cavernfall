@@ -321,7 +321,12 @@
     }
   }
 
-  function generateBiomeBands(state, start = 0) {
+  function phase(n) {
+    Game.generation.onPhase?.(n);
+  }
+
+  // The legacy iterator draws the next region only after the previous terrain is complete.
+  function* biomeRegions(state, start) {
     const { WORLD_W } = Game.constants;
     let x = start;
     let lastBiome = state.biomeAt[start - 1] || 'plains';
@@ -343,6 +348,41 @@
 
       const segmentStart = x;
       const segmentEnd = Math.min(WORLD_W - 1, x + segLen - 1);
+      yield {start:segmentStart, end:segmentEnd, biome, climate, segLen};
+      x = segmentEnd + 1;
+      lastBiome = biome;
+      lastClimate = climate;
+    }
+  }
+
+  function mergeMarkers(markers) {
+    const bands = [];
+    for (let i=0; i<markers.length; i++) {
+      const mark = markers[i], prev = bands.at(-1);
+      const bridge = prev && markers[i+1]?.biome === prev.biome && mark.end-mark.start < 32;
+      if (prev && (prev.biome === mark.biome || bridge)) prev.end = mark.end;
+      else bands.push({...mark});
+    }
+    return bands;
+  }
+
+  function generateBiomeBands(state, start = 0) {
+    let regions = biomeRegions(state,start);
+    if (state.worldMeta?.newGeneration && start === 0) {
+      const markers = [];
+      for (const region of regions) {
+        for (let x=region.start; x<=region.end; x+=26) {
+          const biome = x>region.start && Math.random()<0.16
+            ? chooseBiomeForClimate(region.climate,region.biome) : region.biome;
+          markers.push({start:x,end:Math.min(region.end,x+25),biome,climate:climateForBiome(biome)});
+        }
+      }
+      phase(2);
+      regions = mergeMarkers(markers).map(r=>({...r,segLen:r.end-r.start+1}));
+      phase(3);
+    }
+    for (const {start:segmentStart,end:segmentEnd,biome,climate,segLen} of regions) {
+      let x = segmentStart;
       const center = (segmentStart + segmentEnd) / 2;
       const half = Math.max(1, (segmentEnd - segmentStart) / 2);
       const peakLift = biome === 'mountains' ? rand(10, 18) : biome === 'forest' || biome === 'sequoia_forest' ? rand(1, 3) : biome === 'desert' ? rand(0, 1.4) : biome === 'snow_plains' ? rand(0.4, 1.8) : rand(0, 1.2);
@@ -373,15 +413,13 @@
         state.climateAt[x] = climate;
       }
 
-      if (biome === 'mountains' && Math.random() < 0.24) {
+      if (biome === 'mountains' && (!state.worldMeta?.newGeneration || segLen>=46) && Math.random() < 0.24) {
         const width = Math.floor(rand(26, 46));
         const volcanoStart = clamp(segmentStart + Math.floor(rand(8, Math.max(9, segLen - width - 8))), segmentStart, segmentEnd - width + 1);
         const volcanoEnd = Math.min(segmentEnd, volcanoStart + width - 1);
         applyVolcanoSegment(state, volcanoStart, volcanoEnd);
       }
 
-      lastBiome = biome;
-      lastClimate = climate;
     }
   }
 
@@ -661,6 +699,13 @@
   }
 
   function addSpider(state, tx, ty) {
+    if (state._spawnQueue) {
+      state._spawnQueue.push(()=> {
+        const id=getBlock(state,tx,ty,1);
+        if (!Game.world.blockSolid(id) && id!==BLOCK.LAVA && id!==BLOCK.WATER) addSpider(state,tx,ty);
+      });
+      return;
+    }
     state.spiders.push({
       x: tx * TILE + 1,
       y: ty * TILE + 4,
@@ -2408,6 +2453,10 @@
   }
 
   function spawnVillageSheep(state, tx, groundY, dir = 1) {
+    if (state._spawnQueue) {
+      state._spawnQueue.push(()=>spawnVillageSheep(state,tx,groundY,dir));
+      return;
+    }
     const animal = {
       x: tx * TILE + 2,
       y: (groundY - 1) * TILE,
@@ -2690,7 +2739,7 @@
     return segments;
   }
 
-  function generateHumanVillage(state, segment, type, index) {
+  function generateHumanVillage(state, segment, type, index, plan) {
     const { WORLD_W } = Game.constants;
     const village = {
       id: `human-village-${index}`,
@@ -2724,55 +2773,73 @@
     }
     if (!candidates.length) return;
     candidates.sort((a,b) => Math.abs(a-preferredStart)-Math.abs(b-preferredStart));
+    if (plan) {
+      plan.villages.push(() => {
+        const start = candidates.find(x => plan.free(x-28,x+totalWidth+50));
+        if (start==null) return;
+        const y = state.surfaceAt[start+Math.floor(totalWidth/2)];
+        const left = start-20, right = start+totalWidth+20;
+        plan.reserve(left-8,right+30,()=>build(start));
+        plan.approach(left,-1,y,8);
+        plan.approach(right,1,y,2);
+        // Beyond the far bank of the village field.
+        plan.approach(right+21,1,y,8);
+      });
+      return;
+    }
     const startX = candidates[0];
     const well = state.waterWell && state.waterWell.bounds;
     // The well owns its terrain first. Cancel the whole planned village,
     // including its reserved field, before placing houses or NPC metadata.
     if (well && startX - 20 <= well.x1 + 1 && startX + totalWidth + 42 >= well.x0 - 1) return;
-    village.centerX = startX + Math.floor(totalWidth / 2);
-    const groundY = state.surfaceAt[village.centerX];
-    const centerNodes = [];
-    const roadX0 = startX - 12;
-    const roadX1 = startX + totalWidth + 12;
+    build(startX);
 
-    prepareVillageGround(state, roadX0 - 8, roadX1 + 8, groundY, type);
-    for (let i = 0; i < houseCount; i += 1) {
-      const x = startX + i * spacing;
-      const roadNode = addHumanNode(state, village.id, 'center', x, groundY - 1);
-      centerNodes.push(roadNode);
-      if (i > 0) addHumanEdge(state, centerNodes[i - 1], roadNode, 'walk');
-    }
+    function build(startX) {
+      village.centerX = startX + Math.floor(totalWidth / 2);
+      const groundY = state.surfaceAt[village.centerX];
+      const centerNodes = [];
+      const roadX0 = startX - 12;
+      const roadX1 = startX + totalWidth + 12;
 
-    const leftTower = planTower(state, village, roadX0 - 6, groundY, 1);
-    const rightTower = planTower(state, village, roadX1 + 6, groundY, -1);
-    addHumanEdge(state, leftTower.baseNode, centerNodes[0], 'walk');
-    addHumanEdge(state, centerNodes[centerNodes.length - 1], rightTower.baseNode, 'walk');
+      prepareVillageGround(state, roadX0 - 8, roadX1 + 8, groundY, type);
+      for (let i = 0; i < houseCount; i += 1) {
+        const x = startX + i * spacing;
+        const roadNode = addHumanNode(state, village.id, 'center', x, groundY - 1);
+        centerNodes.push(roadNode);
+        if (i > 0) addHumanEdge(state, centerNodes[i - 1], roadNode, 'walk');
+      }
 
-    for (let i = 0; i < houseCount; i += 1) {
-      const x = startX + i * spacing;
-      const profession = i === houseCount-1 ? 'farmer' : i === 1 ? 'smith' : chooseVillageProfession(village.type);
-      const { houseNode, workNode, house } = planHouse(state, village, x, groundY, profession);
-      addHumanEdge(state, houseNode, centerNodes[i], 'walk');
-      addHumanEdge(state, workNode, centerNodes[i], 'walk');
-    }
+      const leftTower = planTower(state, village, roadX0 - 6, groundY, 1);
+      const rightTower = planTower(state, village, roadX1 + 6, groundY, -1);
+      addHumanEdge(state, leftTower.baseNode, centerNodes[0], 'walk');
+      addHumanEdge(state, centerNodes[centerNodes.length - 1], rightTower.baseNode, 'walk');
 
-    village.bounds = { x0: roadX0 - 8, x1: roadX1 + 8, y0: groundY - 12, y1: groundY + 3 };
-    const fieldX = village.bounds.x1 + 3, fieldWidth = 18;
-    prepareVillageGround(state, fieldX - 1, fieldX + fieldWidth, groundY, type);
-    for (let x = fieldX - 1; x <= fieldX + fieldWidth; x++) {
-      // This plot belongs to the new settlement, even if the old terrain was a lake.
-      state.biomeAt[x] = type === 'mountain_village' ? 'mountains' : 'field';
-      for (let y = 0; y < groundY; y++) setBlock(state,x,y,BLOCK.AIR);
+      for (let i = 0; i < houseCount; i += 1) {
+        const x = startX + i * spacing;
+        const profession = i === houseCount-1 ? 'farmer' : i === 1 ? 'smith' : chooseVillageProfession(village.type);
+        const { houseNode, workNode, house } = planHouse(state, village, x, groundY, profession);
+        addHumanEdge(state, houseNode, centerNodes[i], 'walk');
+        addHumanEdge(state, workNode, centerNodes[i], 'walk');
+      }
+
+      village.bounds = { x0: roadX0 - 8, x1: roadX1 + 8, y0: groundY - 12, y1: groundY + 3 };
+      const fieldX = village.bounds.x1 + 3, fieldWidth = 18;
+      prepareVillageGround(state, fieldX - 1, fieldX + fieldWidth, groundY, type);
+      for (let x = fieldX - 1; x <= fieldX + fieldWidth; x++) {
+        // This plot belongs to the new settlement, even if the old terrain was a lake.
+        state.biomeAt[x] = type === 'mountain_village' ? 'mountains' : 'field';
+        for (let y = 0; y < groundY; y++) setBlock(state,x,y,BLOCK.AIR);
+      }
+      const channel = type === 'winter_village' ? BLOCK.SNOW : type === 'desert_village' ? BLOCK.AIR : BLOCK.WATER;
+      if (Game.farming.createField(state,fieldX,groundY,fieldWidth,channel)) {
+        village.field = {x:fieldX,y:groundY,width:fieldWidth};
+        if (type === 'mountain_village') for (let x=fieldX;x<fieldX+fieldWidth;x++) state.biomeAt[x]='mountains';
+      }
+      state.humanSettlements.villages.push(village);
     }
-    const channel = type === 'winter_village' ? BLOCK.SNOW : type === 'desert_village' ? BLOCK.AIR : BLOCK.WATER;
-    if (Game.farming.createField(state,fieldX,groundY,fieldWidth,channel)) {
-      village.field = {x:fieldX,y:groundY,width:fieldWidth};
-      if (type === 'mountain_village') for (let x=fieldX;x<fieldX+fieldWidth;x++) state.biomeAt[x]='mountains';
-    }
-    state.humanSettlements.villages.push(village);
   }
 
-  function generateVillages(state) {
+  function generateVillages(state, plan) {
     state.humanSettlements = { villages: [], nodes: [], edges: [] };
     const plains = [...findBiomeSegments(state, 'plains'), ...findBiomeSegments(state, 'field')].filter((segment) => segment.end - segment.start >= 120);
     const snowPlains = findBiomeSegments(state, 'snow_plains').filter((segment) => segment.end - segment.start >= 96);
@@ -2780,14 +2847,14 @@
     const deserts = findBiomeSegments(state, 'desert').filter((segment) => segment.end - segment.start >= 72);
     let index = 0;
     plains.sort((a, b) => (b.end - b.start) - (a.end - a.start));
-    if (plains[0]) generateHumanVillage(state, plains[0], 'plains_village', index++);
+    if (plains[0]) generateHumanVillage(state, plains[0], 'plains_village', index++, plan);
     snowPlains.sort((a, b) => (b.end - b.start) - (a.end - a.start));
-    if (snowPlains[0]) generateHumanVillage(state, snowPlains[0], 'winter_village', index++);
+    if (snowPlains[0]) generateHumanVillage(state, snowPlains[0], 'winter_village', index++, plan);
     mountains.sort((a, b) => (b.end - b.start) - (a.end - a.start));
-    if (mountains[0]) generateHumanVillage(state, mountains[0], 'mountain_village', index++);
+    if (mountains[0]) generateHumanVillage(state, mountains[0], 'mountain_village', index++, plan);
     deserts.sort((a, b) => (b.end - b.start) - (a.end - a.start));
-    if (deserts[0]) generateHumanVillage(state, deserts[0], 'desert_village', index++);
-    if (plains[1]) generateHumanVillage(state, plains[1], 'plains_village', index++);
+    if (deserts[0]) generateHumanVillage(state, deserts[0], 'desert_village', index++, plan);
+    if (plains[1]) generateHumanVillage(state, plains[1], 'plains_village', index++, plan);
   }
 
   function applySingleBiomeSurface(state, biome) {
@@ -3384,6 +3451,68 @@
     state.player.y = (spawnTop - 3) * TILE;
   }
 
+  function planSurface(state, fluids, biome) {
+    phase(4);
+    const width = Game.constants.WORLD_W;
+    const plots = [];
+    const paths = [];
+    const plan = {
+      villages: [],
+      approach(edge,dir,y,length) {
+        for (let i=1;i<=length;i++) {
+          const x = edge+dir*i, old = state.surfaceAt[x];
+          if (i>3) y += Math.sign(old-y);
+          paths.push({x,y,old});
+        }
+      },
+      free(a,b) { return a>=2 && b<width-2 && plots.every(p=>b<p.a-1 || a>p.b+1); },
+      reserve(a,b,build) { plots.push({a,b,build}); }
+    };
+    const candidates = (test, preferred) => {
+      const list = [];
+      for (let x=15;x<width-15;x++) {
+        if (fluids.has(x) || state.surfaceAt[x]<14) continue;
+        const score = test(state,x) ? 0 : state.biomeAt[x]===preferred ? 1 : 2;
+        list.push({x,score,tie:Math.random()});
+      }
+      return list.sort((a,b)=>a.score-b.score || a.tie-b.tie);
+    };
+    const normal = ['normal','seasons'].includes(state.worldMeta.worldType);
+    const sites = [];
+    if (normal || biome==='snow_plains') sites.push([candidates(canHostWaterWell,'snow_plains'),9,stampWaterWell]);
+    if (normal || biome==='desert') sites.push([candidates(canHostFirePyramid,'desert'),8,stampFirePyramid]);
+    generateVillages(state,plan);
+    phase(5);
+    for (const [choices,r,stamp] of sites) {
+      const site = choices.find(({x})=>{
+        if (!plan.free(x-r-4,x+r+4)) return false;
+        for (let i=x-r-4;i<=x+r+4;i++) if (fluids.has(i)) return false;
+        return true;
+      });
+      if (!site) continue;
+      plan.reserve(site.x-r-4,site.x+r+4,()=>stamp(state,site.x));
+      for (const dir of [-1,1]) plan.approach(site.x+dir*r,dir,state.surfaceAt[site.x],4);
+    }
+    for (const reserve of plan.villages) reserve();
+    phase(6);
+    for (const {a,b,build} of plots) {
+      build();
+      for (let x=a;x<=b;x++) fluids.add(x);
+    }
+    for (const {x,y,old} of paths) {
+      for (let j=Math.max(1,Math.min(old,y-3));j<y;j++) {
+        const id = getBlock(state,x,j,1);
+        if (Game.world.blockSolid(id) || id===BLOCK.WATER || id===BLOCK.LAVA) setBlock(state,x,j,BLOCK.AIR);
+      }
+      for (let j=y;j<=Math.max(y,old);j++) {
+        setBlock(state,x,j,BLOCK.AIR);
+        setBlock(state,x,j,j===y?BLOCK.PATH:BLOCK.DIRT,1);
+      }
+      state.surfaceAt[x]=y;
+    }
+    state._treeExclusions = fluids;
+  }
+
   function generateFlatWorld(state) {
     const { WORLD_W } = Game.constants;
     state.biomeAt = Array(WORLD_W).fill('plains');
@@ -3391,10 +3520,13 @@
     state.surfaceAt = Array(WORLD_W).fill(Math.round(SURFACE_BASE + 4));
     fillTerrain(state);
     reinforceSurfaceLayer(state, new Set());
-    plantTrees(state, new Set());
-    reinforceSurfaceLayer(state, new Set());
-    generateVillages(state);
-    generateWaterWell(state);
+    if (state.worldMeta.newGeneration) planSurface(state,new Set(),null);
+    else {
+      plantTrees(state, new Set());
+      reinforceSurfaceLayer(state, new Set());
+      generateVillages(state);
+      generateWaterWell(state);
+    }
     state.firePyramid = null;
     for (let tx = 0; tx < WORLD_W; tx += 1) setBlock(state, tx, WORLD_H - 1, BLOCK.BEDROCK);
     const spawnX = chooseSpawnColumn(state, new Set());
@@ -3477,16 +3609,23 @@
     generateDeepOre(state);
     for (const basin of basins) fillSurfaceBasin(state, basin);
     reinforceSurfaceLayer(state, surfaceFluidColumns);
-    plantTrees(state, surfaceFluidColumns);
-    removeFloatingDebris(state);
-    reinforceSurfaceLayer(state, surfaceFluidColumns);
-    carveCaveEntrances(state, surfaceFluidColumns, Math.floor(rand(6, 10)));
-    generateVillages(state);
-    if (biome === 'snow_plains') generateWaterWell(state);
-    else state.waterWell = null;
-    if (biome === 'desert') generateFirePyramid(state);
-    else state.firePyramid = null;
-    if (biome === 'desert') plantDesertFlora(state, surfaceFluidColumns);
+    if (state.worldMeta.newGeneration) {
+      removeFloatingDebris(state);
+      reinforceSurfaceLayer(state,surfaceFluidColumns);
+      carveCaveEntrances(state,surfaceFluidColumns,Math.floor(rand(6,10)));
+      planSurface(state,surfaceFluidColumns,biome);
+    } else {
+      plantTrees(state, surfaceFluidColumns);
+      removeFloatingDebris(state);
+      reinforceSurfaceLayer(state, surfaceFluidColumns);
+      carveCaveEntrances(state, surfaceFluidColumns, Math.floor(rand(6, 10)));
+      generateVillages(state);
+      if (biome === 'snow_plains') generateWaterWell(state);
+      else state.waterWell = null;
+      if (biome === 'desert') generateFirePyramid(state);
+      else state.firePyramid = null;
+      if (biome === 'desert') plantDesertFlora(state, surfaceFluidColumns);
+    }
 
     for (let tx = 0; tx < WORLD_W; tx += 1) setBlock(state, tx, WORLD_H - 1, BLOCK.BEDROCK);
 
@@ -3763,7 +3902,7 @@
     generateDeepOre(state);
     generateInfiniteDwarfComplex(state);
 
-    const leftX=32, rightX=WORLD_W-33;
+    const [leftX,rightX] = landmarks(state,[[32,12],[WORLD_W-33,12]]);
     const village={id:'human-village-infinite',type,centerX:Math.floor(WORLD_W/2),
       alertLevel:0,alertTimer:0,palette:VILLAGER_PALETTES[0],houses:[],towers:[],
       bounds:{x0:leftX-4,x1:rightX+4,y0:groundY-12,y1:groundY+3}};
@@ -3932,14 +4071,21 @@
     generateDeepOre(state);
     for (const basin of basins) fillSurfaceBasin(state, basin);
     reinforceSurfaceLayer(state, surfaceFluidColumns);
-    plantTrees(state, surfaceFluidColumns);
-    removeFloatingDebris(state);
-    reinforceSurfaceLayer(state, surfaceFluidColumns);
-    carveCaveEntrances(state, surfaceFluidColumns, Math.floor(rand(6, 10)));
-    generateWaterWell(state);
-    generateVillages(state);
-    generateFirePyramid(state);
-    plantDesertFlora(state, surfaceFluidColumns);
+    if (state.worldMeta.newGeneration) {
+      removeFloatingDebris(state);
+      reinforceSurfaceLayer(state,surfaceFluidColumns);
+      carveCaveEntrances(state,surfaceFluidColumns,Math.floor(rand(6,10)));
+      planSurface(state,surfaceFluidColumns,null);
+    } else {
+      plantTrees(state, surfaceFluidColumns);
+      removeFloatingDebris(state);
+      reinforceSurfaceLayer(state, surfaceFluidColumns);
+      carveCaveEntrances(state, surfaceFluidColumns, Math.floor(rand(6, 10)));
+      generateWaterWell(state);
+      generateVillages(state);
+      generateFirePyramid(state);
+      plantDesertFlora(state, surfaceFluidColumns);
+    }
 
     for (let tx = 0; tx < WORLD_W; tx += 1) setBlock(state, tx, WORLD_H - 1, BLOCK.BEDROCK);
 
@@ -4264,7 +4410,56 @@
     return { tx, ty, visited: false, guardianSpawned: false, guardianDefeated: false };
   }
 
+  // Interpolate ridges and basins before placing dimension landmarks.
+  function dimensionRelief(state, width) {
+    phase(1);
+    const markers = [];
+    if (state.worldMeta.newGeneration) {
+      for (let x=0;x<width;x+=24) {
+        markers.push({start:x,end:Math.min(width-1,x+23),biome:Math.random()<0.5?'ridge':'basin'});
+      }
+    }
+    phase(2);
+    const regions = mergeMarkers(markers);
+    phase(3);
+    const heights = new Float32Array(width);
+    for (const {start,end,biome} of regions) {
+      const amplitude = rand(.55,1)*(biome==='ridge'?-1:1);
+      const shift = rand(0,20);
+      for (let x=start;x<=end;x++) {
+        const edge = Math.min(1,(x-start)/10,(end-x)/10);
+        heights[x] = edge*amplitude*(.75+.25*Math.sin((x+shift)/12))+.12*Math.sin(x/4);
+      }
+    }
+    return heights;
+  }
+
+  // Reserve the entire approach to each landmark before stamping its blocks.
+  function landmarks(s, proposals) {
+    phase(4);
+    const sites = proposals.map(([x,r])=>({x,r}));
+    phase(5);
+    if (s.worldMeta.newGeneration) {
+      const placed = [];
+      for (const site of sites) {
+        const fits = x => x-site.r>0 && x+site.r<Game.constants.WORLD_W-1 &&
+          placed.every(p=>Math.abs(p.x-x)>p.r+site.r+1);
+        for (let offset=0;offset<Game.constants.WORLD_W;offset++) {
+          const x = fits(site.x+offset) ? site.x+offset : fits(site.x-offset) ? site.x-offset : null;
+          if (x==null) continue;
+          site.x=x;
+          placed.push(site);
+          break;
+        }
+        if (!placed.includes(site)) throw new Error('Нет места для постройки');
+      }
+    }
+    phase(6);
+    return sites.map(site=>site.x);
+  }
+
   function generateFireDimension(state) {
+    const relief = dimensionRelief(state,Game.constants.WORLD_W);
     const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('red_land');
@@ -4324,7 +4519,7 @@
     const floor = Array(WORLD_W).fill(lavaLakeStart - 24);
     for (let tx = 0; tx < WORLD_W; tx += 1) {
       const ceiling = Math.round(8 + Math.sin((tx+offset) / 21) * 1.8 + Math.sin(tx / 9) * 1.1);
-      let floorY = Math.round(40 + Math.sin((tx+offset) / 31) * 4 + Math.sin(tx / 14) * 2.3);
+      let floorY = Math.round(40 + relief[tx]*8 + Math.sin((tx+offset) / 31) * 4 + Math.sin(tx / 14) * 2.3);
       if (state.biomeAt[tx] === 'lava_lake') floorY += 3;
       ceil[tx] = clamp(ceiling, 6, 13);
       floor[tx] = clamp(floorY, 32, lavaLakeStart - 6);
@@ -4364,7 +4559,7 @@
     decorateAshFields(state, ashRange.x0, ashRange.x1, floor);
     decorateBlazingGardens(state, gardenRange.x0, gardenRange.x1, floor);
 
-    const portalX = Math.floor(WORLD_W / 2);
+    const [portalX,castleCenterX,dungeonCenterX] = landmarks(state,[[origin,18],[WORLD_W-72,36],[origin-132,27]]);
     const portalY = modern ? 32 : Math.floor((ceil[portalX] + floor[portalX]) / 2);
     carveFireArrivalChamber(state, portalX, portalY);
     for (let tx = portalX - 18; tx <= portalX + 18; tx += 1) {
@@ -4375,17 +4570,23 @@
       if (getBlock(state, tx, portalY + 5) === BLOCK.AIR) setBlock(state, tx, portalY + 5, BLOCK.BASALT);
     }
 
-    const castleCenterX = WORLD_W - 72;
     const roadY = modern ? 35 : Math.min(lavaLakeStart - 10, Math.max(portalY + 9, floor[Math.min(WORLD_W - 1, castleCenterX)] - 2));
     carveFireCastleRoad(state, portalX + 12, castleCenterX - 23, roadY);
     const castle = buildFireKingCastle(state, castleCenterX, roadY);
-    const dungeonCenterX = Math.max(52, portalX - 132);
     const dungeonBaseY = modern ? 65 : Math.min(lavaLakeStart - 10, Math.max(roadY + 18, floor[dungeonCenterX] + 10));
     const fireDungeon = buildFireDungeon(state, dungeonCenterX, dungeonBaseY);
     const dungeonAccess = carveFireDungeonAccess(state, fireDungeon, roadY);
     const burnedTower = buildBurnedTower(state, ashX+32, floor[ashX+32]);
     const ashCache = buildAshCache(state, ashX+54, floor[ashX+54]);
 
+    phase(7);
+    if (state.worldMeta.newGeneration) {
+      for (let x=10;x<ashRange.x0-10;x+=9) {
+        if (state.biomeAt[x]==='red_land' && getBlock(state,x,floor[x]-1)===BLOCK.AIR)
+          setBlock(state,x,floor[x]-1,BLOCK.DRY_BUSH,3);
+      }
+    }
+    phase(8);
     for (const spot of castle.guardSpots) {
       spawnFireGuard(state, spot.tx, spot.ty, spot.tx < castleCenterX ? 1 : -1);
     }
@@ -4460,14 +4661,53 @@
     state.player.y = (portalY - 2) * TILE;
   }
 
-  function generateFireDimensionBundle(worldMeta, seed) {
-    const temp = createGameState(worldMeta);
+  function clearMobSpawns(state) {
+    // Test the whole body against the finished foreground, including castle walls.
+    for (const group of [state.waterfolk,state.windfolk,state.fireGuards,state.zombies,state.spiders,state.animals]) {
+      for (const mob of group || []) {
+        const fits = (x,y) => {
+          for (let tx=Math.floor(x/TILE);tx<=Math.floor((x+mob.w-1)/TILE);tx++) {
+            for (let ty=Math.floor(y/TILE);ty<=Math.floor((y+mob.h-1)/TILE);ty++) {
+              const id=getBlock(state,tx,ty,mob.layer || 1);
+              if (Game.world.blockSolid(id) || id===BLOCK.LAVA) return false;
+            }
+          }
+          return true;
+        };
+        if (fits(mob.x,mob.y)) continue;
+        search: for (let radius=1;radius<=12;radius++) {
+          for (let dx=-radius;dx<=radius;dx++) {
+            const dy=radius-Math.abs(dx);
+            for (const offset of [-dy,dy]) {
+              const x=mob.x+dx*TILE, y=mob.y+offset*TILE;
+              if (!fits(x,y)) continue;
+              mob.x=x;
+              mob.y=y;
+              if (Number.isFinite(mob.anchorX)) mob.anchorX=x;
+              if (Number.isFinite(mob.anchorY)) mob.anchorY=y;
+              break search;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function dimensionBundle(meta,seed,name,generate) {
+    const temp = createGameState(meta);
     temp._newLayerWorld = true;
-    temp.activeDimension = 'fire';
-    withSeed(`${seed || ''}:fire`, () => generateFireDimension(temp));
-    if (temp.worldMeta.interworld) Game.interworld.finish(temp);
+    if (name!=='end' || temp.worldMeta.interworld) temp.activeDimension = name;
+    withSeed(`${seed || ''}:${name}`, () => {
+      generate(temp);
+      if (temp.worldMeta.interworld) Game.interworld.finish(temp);
+    });
     Game.layers.initialize(temp);
+    if (temp.worldMeta.newGeneration) clearMobSpawns(temp);
     return captureDimensionState(temp);
+  }
+
+  function generateFireDimensionBundle(worldMeta, seed) {
+    return dimensionBundle(worldMeta,seed,'fire',generateFireDimension);
   }
 
   function buildWaterHouse(state, centerX, baseY, width = 10, height = 6) {
@@ -4860,6 +5100,7 @@
   }
 
   function generateWaterDimension(state) {
+    const relief = dimensionRelief(state,Game.constants.WORLD_W);
     const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('water_surface');
@@ -4900,17 +5141,29 @@
     state.fluidTick = 0;
 
     const floorStart = Math.floor(WORLD_H * 0.52);
-    for (let tx = 0; tx < WORLD_W; tx += 1) {
+    const seaBed = [];
+    const mid = Math.floor(WORLD_W/2);
+    for (let tx=0;tx<WORLD_W;tx++) {
+      // Keep the quest bases level. The eastern road becomes a bridge above trenches.
+      const west = clamp(Math.min(tx-210,mid-20-tx)/24,0,1);
+      const east = clamp(Math.min(tx-mid-128,WORLD_W-205-tx)/30,0,1);
+      const delta = state.worldMeta.newGeneration
+        ? west*(relief[tx]*21+3*Math.sin(tx/11)) + east*(13+relief[tx]*12) : 0;
+      const bottom = seaBed[tx] = floorStart+Math.round(delta);
       state.surfaceAt[tx] = 5;
-      for (let ty = 0; ty < WORLD_H; ty += 1) {
-        if (ty === WORLD_H - 1) {
-          setBlock(state, tx, ty, BLOCK.BEDROCK);
-        } else if (ty >= floorStart) {
-          state.biomeAt[tx] = 'water_surface';
-          setBlock(state, tx, ty, ty < floorStart + 3 ? BLOCK.SAND : BLOCK.STONE);
-        } else {
-          setBlock(state, tx, ty, BLOCK.WATER);
-        }
+      state.biomeAt[tx] = 'water_surface';
+      for (let ty=0;ty<WORLD_H;ty++) {
+        setBlock(state,tx,ty,ty===WORLD_H-1 ? BLOCK.BEDROCK : ty<bottom ? BLOCK.WATER :
+          ty<bottom+3 ? BLOCK.SAND : BLOCK.STONE);
+      }
+    }
+    const grottoes = [];
+    if (state.worldMeta.newGeneration) {
+      for (let x=254;x<mid-64;x+=Math.floor(rand(65,102))) {
+        const y=seaBed[x]+12;
+        carveCircle(state,x,y,7,BLOCK.WATER);
+        for (let j=seaBed[x]-1;j<y;j++) carveCircle(state,x,j,2,BLOCK.WATER);
+        grottoes.push(x);
       }
     }
 
@@ -4919,11 +5172,12 @@
     decorateCoralGardens(state, coralRange.x0, coralRange.x1, floorStart + 1);
     decorateGlowKelpFields(state, glowRange.x0, glowRange.x1, floorStart + 2);
 
-    const portalX = Math.floor(WORLD_W / 2);
+    const [portalX,gardenX,palaceX,wreckX,treasureX] = landmarks(state,[
+      [mid,14],[56,32],[WORLD_W-74,33],[132,20],[184,9]]);
     const portalY = 18;
     const arrivalDome = buildWaterArrivalDome(state, portalX, portalY);
-    const goldenGarden = buildGoldenGarden(state, 56, floorStart);
-    const castle = buildWaterCastle(state, WORLD_W - 74, floorStart - 1);
+    const goldenGarden = buildGoldenGarden(state, gardenX, floorStart);
+    const castle = buildWaterCastle(state, palaceX, floorStart - 1);
     // Keep the entire 19-block well west of the two palace houses.
     const mainWellCenterX = state.worldMeta.interworld ? castle.x0 - 64
       : Math.round((goldenGarden.centerX + castle.centerX) / 2);
@@ -4940,8 +5194,8 @@
     const roadStartX = portalX + 14;
     const roadEndX = castle.x0 - 1;
     buildWaterRoad(state, roadStartX, roadEndX, floorStart - 1);
-    const shipwreck = buildShipwreck(state, 132, floorStart + 1);
-    const pirateTreasure = buildPirateTreasure(state, 184, floorStart + 2);
+    const shipwreck = buildShipwreck(state, wreckX, floorStart + 1);
+    const pirateTreasure = buildPirateTreasure(state, treasureX, floorStart + 2);
     const houses = [
       buildWaterHouse(state, roadStartX + 18, floorStart - 1, 10, 6),
       buildWaterHouse(state, roadStartX + 38, floorStart - 2, 12, 7),
@@ -4952,6 +5206,15 @@
       buildWaterHouse(state, castle.x0 - 34, floorStart - 1, 10, 6),
     ];
 
+    phase(7);
+    if (state.worldMeta.newGeneration) {
+      for (let x=220;x<mid-22;x+=Math.floor(rand(4,11))) {
+        if (grottoes.some(c=>Math.abs(x-c)<5)) continue;
+        if (seaBed[x]<floorStart-3) placeCoralCluster(state,x,seaBed[x]-1);
+        else setBlock(state,x,seaBed[x]-1,BLOCK.GLOW_ALGAE);
+      }
+    }
+    phase(8);
     const pirateZombies = [
       { x: shipwreck.centerX - 7, y: shipwreck.floorY - 4, dir: -1 },
       { x: shipwreck.centerX + 2, y: shipwreck.floorY - 5, dir: 1 },
@@ -5074,13 +5337,7 @@
   }
 
   function generateWaterDimensionBundle(worldMeta, seed) {
-    const temp = createGameState(worldMeta);
-    temp._newLayerWorld = true;
-    temp.activeDimension = 'water';
-    withSeed(`${seed || ''}:water`, () => generateWaterDimension(temp));
-    if (temp.worldMeta.interworld) Game.interworld.finish(temp);
-    Game.layers.initialize(temp);
-    return captureDimensionState(temp);
+    return dimensionBundle(worldMeta,seed,'water',generateWaterDimension);
   }
 
   function carveCloudIsland(state, centerX, centerY, rx, ry, thickness = 4) {
@@ -5255,6 +5512,7 @@
   }
 
   function generateUndergroundDimension(state) {
+    const relief = dimensionRelief(state,Game.constants.WORLD_W);
     const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('underground_plains');
@@ -5321,7 +5579,7 @@
       const inRoots = !inGarden && tx >= rootsX0 && tx <= rootsX1;
       const inMushroom = tx >= mushroomX0 && tx <= mushroomX1;
       const terrainTop = Math.round(
-        baseY
+        baseY + relief[tx]*5
         + Math.sin(tx / 27) * 2
         + Math.sin(tx / 9) * 0.8
         + (inLakes ? 2.2 + Math.sin(tx / 4.5) * 1.3 : 0)
@@ -5349,7 +5607,7 @@
         const vaultTop = Math.max(
           3,
           Math.round(
-            8
+            8 - relief[tx]*4
             + Math.sin(tx / 21) * 2
             + Math.sin(tx / 7) * 1.5
             + (inCrystal ? -1 : 0)
@@ -5477,8 +5735,10 @@
       }
     }
 
-    const castle = buildUndergroundCastle(state, Math.floor(WORLD_W * 0.18), baseY - 1);
-    const echoTemple = Game.ancientSites.sanctum(state, Math.floor((crystalX0 + crystalX1) / 2), Math.min(state.surfaceAt[Math.floor((crystalX0 + crystalX1) / 2)] + 1, baseY + 1));
+    const [castleX,templeX,shrineX] = landmarks(state,[
+      [Math.floor(WORLD_W*.18),39],[Math.floor((crystalX0+crystalX1)/2),14],[Math.floor((rootsX0+gardenX0)/2),14]]);
+    const castle = buildUndergroundCastle(state, castleX, baseY - 1);
+    const echoTemple = Game.ancientSites.sanctum(state, templeX, Math.min(state.surfaceAt[templeX] + 1, baseY + 1));
     const echoShardDepth = { tx: crystalX0 + 9, ty: Math.max(10, state.surfaceAt[crystalX0 + 9] - 4), itemId: ITEM.DEPTH_CRYSTAL };
     const echoShardLake = { tx: Math.floor((lakeX0 + lakeX1) / 2), ty: Math.max(10, state.surfaceAt[Math.floor((lakeX0 + lakeX1) / 2)] - 4), itemId: ITEM.LAKE_CRYSTAL };
     const echoShardRift = { tx: Math.floor((lavaX0 + lavaX1) / 2), ty: Math.max(10, state.surfaceAt[Math.floor((lavaX0 + lavaX1) / 2)] - 5), itemId: ITEM.RIFT_CRYSTAL };
@@ -5486,7 +5746,17 @@
       setBlock(state, shard.tx, shard.ty + 1, BLOCK.ECHO_SHARD_PEDESTAL);
       setBlock(state, shard.tx, shard.ty, BLOCK.ECHO_CORE);
     }
-    const rootShrine = Game.ancientSites.sanctum(state, Math.floor((rootsX0 + gardenX0) / 2), Math.min(WORLD_H - 10, gardenGroundY + 24),true);
+    const rootShrine = Game.ancientSites.sanctum(state, shrineX, Math.min(WORLD_H - 10, gardenGroundY + 24),true);
+    phase(7);
+    if (state.worldMeta.newGeneration) {
+      for (let x=rootsX0;x<rootsX1;x+=8) {
+        for (let y=2;y<20;y++) if (getBlock(state,x,y)===BLOCK.AIR) {
+          for (let i=0;i<4;i++) if (getBlock(state,x,y+i)===BLOCK.AIR) setBlock(state,x,y+i,BLOCK.VINE,3);
+          break;
+        }
+      }
+    }
+    phase(8);
     const keepers = [
       { x: Math.floor((lakeX0 + lakeX1) / 2) * TILE - 8, y: (state.surfaceAt[Math.floor((lakeX0 + lakeX1) / 2)] - 2) * TILE, w: 16, h: 24, dir: 1, kind: 'lake', anchorPhase: 0.15 },
       { x: Math.floor((crystalX0 + crystalX1) / 2) * TILE - 8, y: (Math.min(state.surfaceAt[Math.floor((crystalX0 + crystalX1) / 2)], baseY) - 2) * TILE, w: 16, h: 24, dir: 1, kind: 'crystal', anchorPhase: 0.4 },
@@ -5706,7 +5976,7 @@
   function retrofitAirThiefQuest(state) {
     const meta = state.airWorldMeta;
     if (!meta || !Array.isArray(meta.islands) || !Array.isArray(meta.houses)) return false;
-    const refuge = meta.thiefRefuge ||= buildAirThiefRefuge(state, 58, 34);
+    const refuge = meta.thiefRefuge ||= buildAirThiefRefuge(state, refugeX, 34);
     const apartments = meta.hiddenApartments;
     let entrance = apartments?.find?.(room => room?.withPortal);
     if (!entrance || !Number.isFinite(entrance.portalX) || !Number.isFinite(entrance.portalY) ||
@@ -5735,6 +6005,7 @@
   }
 
   function generateAirDimension(state) {
+    const relief = dimensionRelief(state,Game.constants.WORLD_W);
     const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('air_plains');
@@ -5785,16 +6056,21 @@
     islands.push({ ...startIsland, kind: 'start' });
     islands.push({ ...castleIsland, kind: 'castle' });
     const randomCenters = [46, 118, 190, 262, 334, 406, 478, 550, 622, 694];
+    if (state.worldMeta.newGeneration) {
+      randomCenters.length=0;
+      for (let x=120;x<WORLD_W-175;x+=Math.floor(rand(78,100))) randomCenters.push(x);
+    }
     for (let i = 0; i < randomCenters.length; i += 1) {
       const cx = randomCenters[i];
       if (Math.abs(cx - startIsland.centerX) < 72 || Math.abs(cx - castleIsland.centerX) < 78) continue;
-      const cy = 28 + (i % 4) * 7 + Math.floor(rand(0, 4));
-      const rx = 22 + (i % 3) * 8;
+      const cy = 28 + (i % 4) * 7 + Math.floor(rand(0, 4)) + Math.round(7*relief[cx]);
+      const rx = state.worldMeta.newGeneration ? Math.floor(rand(19,36)) : 22 + (i % 3) * 8;
       const ry = 7 + (i % 2) * 2;
       const thickness = 7 + (i % 3);
       islands.push({ ...carveCloudIsland(state, cx, cy, rx, ry, thickness), kind: 'wild' });
     }
 
+    const [refugeX] = landmarks(state,[[58,18],[startIsland.centerX,40],[castleIsland.centerX,52]]);
     const reservedIsland = islands.find(island => island.kind === 'wild' && island.x0 > 78);
     const houses = [];
     for (const island of islands) {
@@ -5829,6 +6105,17 @@
     const portalY = startIsland.topY - 1;
     setBlock(state, portalX, portalY, BLOCK.AIR_DIMENSION_PORTAL);
 
+    phase(7);
+    if (state.worldMeta.newGeneration) {
+      for (const island of islands.filter(i=>i.kind==='wild')) {
+        const x=island.centerX+island.rx-6;
+        for (let y=island.topY;y<=island.centerY;y++) if (getBlock(state,x,y)===BLOCK.CLOUD) {
+          if (getBlock(state,x,y-1)===BLOCK.AIR) setBlock(state,x,y-1,BLOCK.PINK_FLOWERS,3);
+          break;
+        }
+      }
+    }
+    phase(8);
     for (const house of houses) {
       state.windfolk.push({
         x: house.centerX * TILE - 7,
@@ -5903,23 +6190,11 @@
   }
 
   function generateAirDimensionBundle(worldMeta, seed) {
-    const temp = createGameState(worldMeta);
-    temp._newLayerWorld = true;
-    temp.activeDimension = 'air';
-    withSeed(`${seed || ''}:air`, () => generateAirDimension(temp));
-    if (temp.worldMeta.interworld) Game.interworld.finish(temp);
-    Game.layers.initialize(temp);
-    return captureDimensionState(temp);
+    return dimensionBundle(worldMeta,seed,'air',generateAirDimension);
   }
 
   function generateUndergroundDimensionBundle(worldMeta, seed) {
-    const temp = createGameState(worldMeta);
-    temp._newLayerWorld = true;
-    temp.activeDimension = 'underground';
-    withSeed(`${seed || ''}:underground`, () => generateUndergroundDimension(temp));
-    if (temp.worldMeta.interworld) Game.interworld.finish(temp);
-    Game.layers.initialize(temp);
-    return captureDimensionState(temp);
+    return dimensionBundle(worldMeta,seed,'underground',generateUndergroundDimension);
   }
 
   function stampEndTrunk(state, centerX, topY, bottomY, halfWidth) {
@@ -6024,6 +6299,7 @@
   }
 
   function generateEndDimension(state) {
+    const relief = dimensionRelief(state,Game.constants.WORLD_W);
     const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('end_great_tree');
@@ -6062,16 +6338,17 @@
     state.fireWorldMeta = null;
     state.waterWorldMeta = null;
 
-    const centerX = Math.floor(WORLD_W * 0.5);
+    const [centerX] = landmarks(state,[[Math.floor(WORLD_W * 0.5),42]]);
     const trunkTopY = 14;
     const trunkBottomY = WORLD_H - 12;
-    const trunkHalfWidth = 4;
+    const trunkHalfWidth = 4 + Math.round(relief[centerX]);
     stampEndTrunk(state, centerX, trunkTopY, trunkBottomY, trunkHalfWidth);
     for (let i = 0; i < 8; i += 1) {
       carveEndLedge(state, centerX, trunkBottomY - 12 - i * 18, 8 + (i % 3) * 2, i % 2 === 0 ? -1 : 1);
     }
 
     const summitY = trunkTopY + 8;
+    phase(7);
     stampMossCrown(state, centerX, summitY);
     carveEndCrownApproach(state, centerX, summitY);
     const artifactChestX = centerX;
@@ -6080,6 +6357,7 @@
     const artifactChest = ensureChestAt(state, artifactChestX, artifactChestY, null);
     artifactChest.slots[0] = createItemStack(ITEM.FOUR_ELEMENTS_ARTIFACT, 1);
 
+    phase(8);
     const spawnRoom = carveEndSpawnRoom(state, centerX, trunkBottomY - 10);
     const spawnX = centerX;
     const spawnY = spawnRoom.y0 + 2;
@@ -6137,13 +6415,7 @@
   }
 
   function generateEndDimensionBundle(worldMeta, seed) {
-    const temp = createGameState(worldMeta);
-    temp._newLayerWorld = true;
-    if (temp.worldMeta.interworld) temp.activeDimension = 'end';
-    withSeed(`${seed || ''}:end`, () => generateEndDimension(temp));
-    if (temp.worldMeta.interworld) Game.interworld.finish(temp);
-    Game.layers.initialize(temp);
-    return captureDimensionState(temp);
+    return dimensionBundle(worldMeta,seed,'end',generateEndDimension);
   }
 
   function placePlayerAtWorldCenter(state) {
@@ -6213,6 +6485,10 @@
       state._newLayerWorld = true;
       if (Game.christmas?.isWorld(state)) { Game.christmasWorld.generate(state); return; }
       if (Game.horror?.isWorld(state)) { Game.horrorWorld.generate(state); return; }
+      const modern = state.worldMeta.newGeneration;
+      if (modern) state._spawnQueue=[];
+      phase(1);
+      if (state.worldMeta.worldType !== 'normal' || !modern) { phase(2); phase(3); }
       generateWorld(state);
       if (state.worldMeta.interworld && ['normal','seasons'].includes(state.worldMeta.worldType)) {
         // Reserve fallback ground before fields and structures are finished.
@@ -6231,16 +6507,34 @@
       Game.farming.generateFields(state);
       if (state.worldMeta.worldType === 'single_biome' && state.worldMeta.singleBiome === 'field') Game.farming.generateFieldBiome(state);
       Game.farming.refreshFieldGround(state);
+      if (modern) {
+        Game.biomeCaves.generate(state);
+        constructVillages(state);
+        phase(7);
+        if (state._treeExclusions) {
+          plantTrees(state,state._treeExclusions);
+          plantDesertFlora(state,state._treeExclusions);
+          delete state._treeExclusions;
+        }
+      }
       Game.seasons.decorate(state);
       Game.natureBiomes?.decorate(state);
       Game.biomeTransitions?.decorate(state);
       Game.ambientNature?.decorate(state);
-      Game.biomeCaves.generate(state);
-      Game.wildlife?.initialize(state);
+      if (!modern) Game.biomeCaves.generate(state);
+      if (!modern) Game.wildlife?.initialize(state);
       if (state.worldMeta.worldType === 'seasons') Game.seasons.initialize(state);
-      constructVillages(state);
+      if (!modern) constructVillages(state);
       Game.layers.initialize(state);
       Game.winter?.trees(state);
+      phase(8);
+      if (modern) {
+        const spawns = state._spawnQueue;
+        delete state._spawnQueue;
+        for (const spawn of spawns) spawn();
+        Game.wildlife?.initialize(state);
+        clearMobSpawns(state);
+      }
       placePlayerAtWorldCenter(state);
     },
     generateFireDimensionBundle,

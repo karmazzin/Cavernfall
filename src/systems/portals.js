@@ -270,6 +270,24 @@
 
   function teleportViaPortal(state, touched) {
     if (!touched) return false;
+    const target = touched.type;
+    if (Game.loading && Object.hasOwn(state.dimensions,target) && !state.dimensions[target]) {
+      if (Game.loading.busy) return true;
+      const meta = state.worldMeta;
+      const name = target[0].toUpperCase()+target.slice(1);
+      Game.loading.run(meta,target,()=>Game.generation['generate'+name+'DimensionBundle'](meta,meta.seed))
+        .then(bundle=>{
+          if (state.worldMeta.id !== meta.id) return;
+          state.dimensions[target] = bundle;
+          teleportViaPortal(state,touched);
+        }).catch(error=>{
+          console.error(error);
+          state.player.portalCooldown = 3;
+          state.ui.noticeText = 'Не удалось создать измерение';
+          state.ui.noticeTimer = 3;
+        });
+      return true;
+    }
     if (touched.type === 'elemental_home') {
       if (Game.endQuestSystem && Game.endQuestSystem.startEndingScene) {
         Game.endQuestSystem.startEndingScene(state);
@@ -389,6 +407,7 @@
         if ((entity.portalCooldown || 0) > 0) continue;
         const touched = findTouchedPortalForRect(state, entity);
         if (!touched) continue;
+        if (state.worldMeta.newGeneration && !state.dimensions[touched.type]) continue;
         const targetInfo = ensureTargetBundle(state, touched);
         if (!targetInfo || !targetInfo.bundle || !targetInfo.portal) continue;
         ensureEntityArrays(targetInfo.bundle);
