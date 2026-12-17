@@ -496,6 +496,9 @@
       if (button.id === 'compass_prev_page') state.pause.compassPage = Math.max(0, (state.pause.compassPage || 0) - 1);
       if (button.id === 'compass_next_page') state.pause.compassPage = (state.pause.compassPage || 0) + 1;
       if (button.id === 'assistant') state.pause.showAssistant = true;
+      if (button.id === 'compass_track_dungeon') {
+        state.pause.activeCompassTarget = state.pause.activeCompassTarget === 'dungeon' ? null : 'dungeon';
+      }
       if (button.id === 'compass_track_fire_caves') {
         state.pause.activeCompassTarget = state.pause.activeCompassTarget === 'fire_caves' ? null : 'fire_caves';
       }
@@ -933,7 +936,10 @@
       const px = state.player.x + state.player.w / 2;
       const py = state.player.y + state.player.h / 2;
       let reached = false;
-      if (state.pause.activeCompassTarget === 'fire_caves') reached = currentBiome === 'fire_caves';
+      if (state.pause.activeCompassTarget === 'dungeon') {
+        const target = Game.corridors.nearestDungeon(state);
+        reached = target && target.distance <= Game.constants.TILE * 2;
+      } else if (state.pause.activeCompassTarget === 'fire_caves') reached = currentBiome === 'fire_caves';
       else if (state.pause.activeCompassTarget === 'water_caves') reached = currentBiome === 'water_caves';
       else if (state.pause.activeCompassTarget === 'air_caves') reached = currentBiome === 'air_caves';
       else if (state.pause.activeCompassTarget === 'fire_pyramid' && state.firePyramid) {

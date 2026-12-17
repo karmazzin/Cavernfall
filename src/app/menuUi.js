@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const release = { title: 'Тёмный мрачный коридор', version: '3.5.0.1' };
+  const release = { title: 'Тёмный мрачный коридор', version: '3.5.1.0' };
   const { biomeLabel, getSelectableSingleBiomes, getVillageBiomes } = Game.world;
 
   function escapeHtml(value) {

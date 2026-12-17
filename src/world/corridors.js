@@ -166,28 +166,90 @@
       while(y>8 && !(s.world[y][x]===B.AIR && s.world[y-1][x]===B.AIR)) y--;
       ladder(s,x,y,top+4);
     } else entrance(s,x,top+4,false);
+    // Keep the 3.5 placement stream for the next mine. Each tunnel uses
+    // its own random walk so extra bends do not move other structures.
+    const plans=[];
     for(let k=0;k<3;k++) {
-      const y=top+k*9, lo=left+roll(12),hi=left+width-roll(12);
-      const bridge=lo+14+roll(hi-lo-36);
+      const length=roll(30),offset=roll(24),seed=roll(0x1000000);
+      const spider=s.worldMeta.mode==='peaceful'?null:G.spidersEntity.createSpider(x,top);
+      plans.push({length,offset,seed,spider});
+    }
+    const end=left+width;
+    const mainLength=Math.min(width,79+plans[0].length);
+    const start=Math.max(left,Math.min(end-mainLength,x-Math.floor(mainLength/2)+plans[0].offset-12));
+    const mainEnd=start+mainLength;
+    for(let k=0;k<3;k++) {
+      const plan=plans[k],random=G.random.createSeededRandom(String(plan.seed));
+      // Shorter branches grow in opposite directions from the main gallery.
+      const length=k===1?mainLength:Math.floor(mainLength*(.45+plan.length/120));
+      const shift=(k===0?-1:1)*(5+plan.offset);
+      const lo=k===1?start:Math.max(start,x+7-length,Math.min(mainEnd-length,x-7,x-Math.floor(length/2)+shift));
+      const hi=lo+length,base=top+4+k*9;
+      const exits=[];
+      const floor=[];
+      let dy=0;
       for(let i=lo;i<=hi;i++) {
-        const span=i>=bridge && i<=bridge+12;
-        put(s,i,y,B.PLANK);
-        put(s,i,y+5,B.PLANK);
-        for(let h=1;h<=4;h++) put(s,i,y+h,!span && (i-lo)%7===0?B.PILLAR:B.AIR);
-        if(span && k<2) for(let h=6;h<=8;h++) put(s,i,y+h,B.AIR);
-        if(!span && (i-lo)%19===4 && (i-lo)%7!==0) put(s,i,y+2,B.TORCH);
-        if(!span && (i-lo)%23===2 && (i-lo)%7!==0) put(s,i,y+1,B.COBWEB);
+        if(Math.abs(i-x)<=5) dy=0;
+        else if(random()<.14) dy=Math.max(-1,Math.min(1,dy+(random()<.5?-1:1)));
+        floor.push(base+dy);
       }
-      if(k<2) bridges.push({x:bridge,y:y+5});
-      carts.push({x:lo+9,y:y+4});
-      levels.push({lo,hi,y:y+4});
-      if(s.worldMeta.mode!=='peaceful') s.spiders.push(G.spidersEntity.createSpider(hi-5,y+4));
+      // Flatten only the span itself and its two supports.
+      let bridge=null;
+      if(k<2) {
+        const far=x-lo>hi-x?lo+2:hi-14;
+        bridge=far;
+        floor.fill(base,far-lo-1,far-lo+14);
+        bridges.push({x:far,y:base+1});
+      }
+      for(let i=lo;i<=hi;i++) {
+        const y=floor[i-lo],span=bridge!==null && i>=bridge && i<=bridge+12;
+        const support=!span && ((i-lo)%7===6 || (bridge!==null && (i===bridge-1 || i===bridge+13)));
+        put(s,i,y-4,B.PLANK);
+        put(s,i,y+1,B.PLANK);
+        for(let h=0;h<4;h++) put(s,i,y-h,support?B.PILLAR:B.AIR);
+        if(span) for(let h=2;h<=3;h++) put(s,i,y+h,B.AIR);
+        if(!support && random()<.12) put(s,i,y-3,B.COBWEB);
+        if(!support && (i-lo)%19===4) put(s,i,y-2,B.TORCH);
+      }
+      levels.push({lo,hi,y:base,floor,exits});
+      if(plan.spider) {
+        const i=x-lo>hi-x?lo+3:hi-3;
+        Object.assign(plan.spider,{x:i*T+1,y:floor[i-lo]*T+4});
+        s.spiders.push(plan.spider);
+      }
     }
     ladder(s,x,top,top+4);
     for(let k=1;k<levels.length;k++) {
-      const a=levels[k-1],b=levels[k],i=k===1?Math.max(a.lo,b.lo)+5:Math.min(a.hi,b.hi)-5;
-      ladder(s,i,a.y-1,b.y);
-      b.ladder=i;
+      const upper=levels[k-1],lower=levels[k];
+      lower.exits.push(x);
+      for(const dir of [-1,1]) {
+        const extent=dir<0?x-Math.max(upper.lo,lower.lo):Math.min(upper.hi,lower.hi)-x;
+        let last=0;
+        for(let distance=extent-2;distance>=8;distance--) {
+          const i=x+dir*distance;
+          if(bridges.some(b=>b.y===upper.y+1 && i>=b.x-1 && i<=b.x+13)) continue;
+          if(last && last-distance<18) continue;
+          lower.exits.push(i);
+          last=distance;
+        }
+      }
+      for(const i of lower.exits) {
+        const y=upper.floor[i-upper.lo],bottom=lower.floor[i-lower.lo];
+        ladder(s,i,y-1,bottom);
+        for(const row of [y,bottom]) put(s,i+1,row-2,B.TORCH);
+      }
+    }
+    for(const level of levels) {
+      // A cart needs a flat bed and must not cover an exit or a support.
+      const {lo,hi,floor}=level;
+      for(const dir of [1,-1]) for(let i=x+3*dir;i>lo && i<hi;i+=dir) {
+        const y=floor[i-lo];
+        if(carts.some(c=>Math.abs(c.y-y)<3 && Math.abs(c.x-i)<17)) continue;
+        if(![-1,0,1].every(dx=>s.world[y+1][i+dx]===B.PLANK &&
+          [B.AIR,B.PILLAR].includes(s.world[y][i+dx]))) continue;
+        if(s.world[y][i]===B.PILLAR && Math.abs(i-x)>3) continue;
+        carts.push({x:i,y});
+      }
     }
     s.undergroundSites.mines.push({x,levels,bridges,carts});
   }
@@ -270,5 +332,16 @@
     // Clearing ice formations during generation must not spawn falling loot.
     s.foods.length=drops;
   }
-  G.corridors={build,deepCaves};
+  function nearestDungeon(s) {
+    if(s.activeDimension!=='overworld') return null;
+    const px=s.player.x+s.player.w/2,py=s.player.y+s.player.h/2;
+    let best=null;
+    for(const site of s.undergroundSites?.dungeons||[]) {
+      const x=(site.x+.5)*T,y=(s.surfaceAt[site.x]-.5)*T;
+      const distance=Math.hypot(x-px,y-py);
+      if(!best || distance<best.distance) best={label:'Ближайшее Подземелье',x,y,distance};
+    }
+    return best;
+  }
+  G.corridors={build,deepCaves,nearestDungeon};
 })();

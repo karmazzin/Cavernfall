@@ -31,6 +31,10 @@ function reachable(G,s,x,y) {
     seen.add(key);
     const climb=s.world[j][i]===B.LADDER || s.world[j-1][i]===B.LADDER;
     if(climb) todo.push([i,j-1]);
+    // A one-block rise is jumpable with two tiles of headroom.
+    if(solid(i,j+1) && !solid(i,j-2)) for(const dx of [-1,1]) {
+      if(solid(i+dx,j)) todo.push([i+dx,j-1]);
+    }
     if(climb || solid(i,j+1) || s.world[j+1]?.[i]===B.LADDER) todo.push([i-1,j],[i+1,j]);
     todo.push([i,j+1]);
   }
@@ -39,7 +43,7 @@ function reachable(G,s,x,y) {
 
 test('two surface mazes, accessible mines and dwarf galleries across seeds',()=>{
   const {G}=loadGame(),B=G.blocks.BLOCK,layouts=new Set();
-  for(const seed of ['8','15','7','corridor']) {
+  for(const seed of ['166','8','15','7','corridor']) {
     const s=generate(G,{id:seed,seed,worldType:'normal',newGeneration:seed!=='corridor',interworld:true,unknown:true},seed);
     const u=s.undergroundSites;
     assert.equal(u.dungeons.length,2);
@@ -54,7 +58,13 @@ test('two surface mazes, accessible mines and dwarf galleries across seeds',()=>
     }
     for(const m of u.mines) {
       const open=reachable(G,s,m.x,s.surfaceAt[m.x]-1);
-      for(const l of m.levels) assert.ok(open(l.lo,l.y)&&open(l.hi,l.y),seed+' mine '+JSON.stringify(l));
+      for(const [k,l] of m.levels.entries()) {
+        for(let i=l.lo;i<=l.hi;i++) assert.ok(open(i,l.floor[i-l.lo]),seed+' mine '+i+' level '+k);
+        assert.ok(m.carts.some(c=>Math.abs(c.x-m.x)===3 && c.y===l.y));
+        if(k>0) assert.ok(l.exits.length>=2);
+      }
+      for(let y=s.surfaceAt[m.x];y<=m.levels.at(-1).y;y++) assert.equal(s.world[y][m.x],B.LADDER);
+      for(const cart of m.carts) assert.equal(s.world[cart.y+1][cart.x],B.PLANK);
       assert.equal(m.bridges.length,2);
     }
     const c=s.dwarfColony;
@@ -93,6 +103,9 @@ test('assistant explains the corridor update',()=>{
   const {G}=loadGame();
   for(const [question,expected] of [
     ['Где найти Подземелье?',/два Подземелья/],
+    ['Как найти ближайшее Подземелье?',/В путь/],
+    ['Как перейти между этажами шахты?',/главная лестница/],
+    ['Где вагонетки?',/с углём/],
     ['Чем ломать стены Подземелья?',/обычной киркой/],
     ['Где найти скелета?',/нет звуков/],
     ['Как включить Неизвестность?',/выключена/],
@@ -125,4 +138,36 @@ test('unknown leaves the street, roofs and interiors untouched',()=>{
   G.unknown.draw({},s,{x:0,y:0},{width:320,height:24*16});
   assert.equal(G.unknown.visible(s,160,368),true);
   assert.match(G.gameAssistant.answerQuestion('Фасады домов'),/дома и улицы выглядят как обычно/);
+});
+
+test('compass selects the nearest surface entrance and skips missing or off-world sites',()=>{
+  const {G}=loadGame(),s=G.state.createGameState({mode:'creative'});
+  const canvas={width:1024,height:768};
+  s.pause.showCompass=true;
+  const button=()=>G.pauseRenderer.getPauseLayout(canvas,s).buttons.find(b=>b.id==='compass_track_dungeon');
+  assert.equal(button(),undefined);
+  s.undergroundSites={dungeons:[{x:60},{x:120}]};
+  s.surfaceAt[60]=30;s.surfaceAt[120]=18;
+  s.player.x=63*16;
+  assert.equal(button().label,'В путь');
+  assert.equal(G.corridors.nearestDungeon(s).x,60.5*16);
+  s.pause.activeCompassTarget='dungeon';
+  s.player.x=118*16;
+  assert.equal(button().label,'Убрать');
+  assert.equal(G.corridors.nearestDungeon(s).y,17.5*16);
+  s.activeDimension='fire';
+  assert.equal(button(),undefined);
+  assert.equal(G.corridors.nearestDungeon(s),null);
+});
+
+test('compass navigation and target buttons fit on compact screens',()=>{
+  const {G}=loadGame(),s=G.state.createGameState({mode:'creative'});
+  s.pause.showCompass=true;
+  s.undergroundSites={dungeons:[{x:60}]};
+  for(const [width,height] of [[800,640],[390,740],[768,360],[1200,800]]) {
+    const {buttons}=G.pauseRenderer.getPauseLayout({width,height},s);
+    const prev=buttons.find(b=>b.id==='compass_prev_page');
+    for(const b of buttons.filter(b=>b.id.startsWith('compass_track_')))assert.ok(b.y+b.h<prev.y);
+    assert.ok(buttons.at(-1).y+buttons.at(-1).h<=height);
+  }
 });

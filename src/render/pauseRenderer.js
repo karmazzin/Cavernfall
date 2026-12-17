@@ -188,7 +188,7 @@
     if (state.airWorldMeta && state.airWorldMeta.castle) keys.push('air_castle');
     if (state.undergroundWorldMeta && state.undergroundWorldMeta.garden) keys.push('great_tree_garden');
     if (state.undergroundWorldMeta && state.undergroundWorldMeta.castle) keys.push('underground_castle');
-    return keys.map((key) => ({
+    const entries = keys.map((key) => ({
       key,
       target: getCompassTarget(state, key),
       label:
@@ -222,26 +222,27 @@
                             ? 'Замок подземного короля'
                   : 'Водный колодец',
     }));
+    const dungeon=Game.corridors.nearestDungeon(state);
+    if(dungeon) entries.unshift({key:'dungeon',target:dungeon,label:dungeon.label});
+    return entries;
   }
 
-  function getCompassPageSize(compactHeight) {
-    return compactHeight ? 4 : 5;
-  }
-
-  function getCompassPagedEntries(state, compactHeight) {
+  function getCompassPagedEntries(state, panel, compactHeight) {
     const entries = getCompassEntries(state);
-    const pageSize = getCompassPageSize(compactHeight);
+    const space = panel.h - (compactHeight ? 214 : 254);
+    const pageSize = Math.max(1, Math.min(compactHeight ? 4 : 5, Math.floor(space/54)));
     const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));
     const page = Math.max(0, Math.min(pageCount - 1, state.pause && Number.isFinite(state.pause.compassPage) ? state.pause.compassPage : 0));
     const pageEntries = entries.slice(page * pageSize, page * pageSize + pageSize);
     return { entries, pageEntries, page, pageCount, pageSize };
   }
 
-  function getCompassMetrics(panel, compactHeight) {
+  function getCompassMetrics(panel, compactHeight, count) {
+    const space = panel.h - (compactHeight ? 214 : 254);
     return {
       titleY: panel.y + (compactHeight ? 68 : 80),
       rowsStartY: panel.y + (compactHeight ? 116 : 130),
-      rowStep: compactHeight ? 88 : 98,
+      rowStep: Math.min(compactHeight ? 72 : 82, Math.floor(space/count)),
       buttonW: compactHeight ? 90 : 106,
       buttonH: compactHeight ? 30 : 34,
     };
@@ -312,11 +313,8 @@
     }
 
     if (state.pause.showCompass) {
-      const { pageEntries, pageCount } = getCompassPagedEntries(state, compactHeight);
-      const metrics = getCompassMetrics(panel, compactHeight);
-      const pageNavExtra = pageCount > 1 ? (compactHeight ? 48 : 56) : 0;
-      const contentBottom = metrics.rowsStartY + Math.max(0, pageEntries.length - 1) * metrics.rowStep + metrics.buttonH + 28 + pageNavExtra;
-      panel.h = Math.max(panel.h, contentBottom - panel.y + (compactHeight ? 68 : 78));
+      const { pageEntries, pageCount } = getCompassPagedEntries(state, panel, compactHeight);
+      const metrics = getCompassMetrics(panel, compactHeight, pageEntries.length);
       return {
         panel,
         buttons: [
@@ -400,7 +398,7 @@
     if (!state.pause || !state.pause.open) return;
 
     const layout = getPauseLayout(canvas, state);
-    const compactHeight = !!(state.ui && state.ui.controlMode === 'touch') && canvas.height < 760;
+    const compactHeight = canvas.height < 700 || ((isMobileClient(state) || canvas.width < 900) && canvas.height < 760);
     ctx.fillStyle = 'rgba(0,0,0,0.68)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -467,12 +465,12 @@
       const px = state.player.x + state.player.w / 2;
       const py = state.player.y + state.player.h / 2;
       const baseX = layout.panel.x + 24;
-      const metrics = getCompassMetrics(layout.panel, compactHeight);
-      const { pageEntries, page, pageCount } = getCompassPagedEntries(state, compactHeight);
+      const { pageEntries, page, pageCount } = getCompassPagedEntries(state, layout.panel, compactHeight);
+      const metrics = getCompassMetrics(layout.panel, compactHeight, pageEntries.length);
       let lineY = metrics.titleY;
       ctx.font = `${compactHeight ? 13 : 15}px Arial`;
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      ctx.fillText('Компас для уникальных структур и пещер.', baseX, lineY);
+      ctx.fillText('Компас', baseX, lineY);
       if (pageCount > 1) {
         ctx.textAlign = 'right';
         ctx.fillStyle = 'rgba(255,255,255,0.72)';
@@ -489,12 +487,8 @@
         const dx = target ? target.x - px : 0;
         const dy = target ? target.y - py : 0;
         const dist = target ? Math.round(Math.hypot(dx, dy) / TILE) : null;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(label, baseX, rowY);
-        if (state.pause.activeCompassTarget === key) {
-          ctx.fillStyle = 'rgba(140,255,180,0.96)';
-          ctx.fillText('На HUD', baseX + 180, rowY);
-        }
+        ctx.fillStyle = state.pause.activeCompassTarget === key ? '#8cffb4' : '#ffffff';
+        ctx.fillText(label, baseX, rowY, layout.panel.w-metrics.buttonW-54);
         ctx.fillStyle = 'rgba(255,210,150,0.92)';
         if (target) {
           drawCompassArrow(ctx, baseX + 22, rowY + (compactHeight ? 17 : 20), dx, dy, compactHeight ? 0.9 : 1);

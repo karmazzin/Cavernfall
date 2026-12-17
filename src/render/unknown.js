@@ -134,15 +134,25 @@
         }
       }
       for(const c of m.carts) {
-        if(s.world[c.y+1][c.x]!==B.PLANK || s.world[c.y][c.x]!==B.AIR) continue;
-        const x=c.x*T-camera.x,y=c.y*T-camera.y;
-        ctx.fillStyle='#282534';ctx.fillRect(x-4,y,25,11);
-        ctx.fillStyle='#72808b';ctx.fillRect(x-2,y+2,21,8);
-        ctx.fillStyle='#afbbc0';ctx.fillRect(x-5,y,27,2);
-        for(const dx of [-1,12]) {
-          ctx.fillStyle='#24232d';ctx.fillRect(x+dx,y+10,6,6);
-          ctx.fillStyle='#afbbc0';ctx.fillRect(x+dx+2,y+12,2,2);
+        if(s.world[c.y+1][c.x]!==B.PLANK || ![B.AIR,B.PILLAR].includes(s.world[c.y][c.x])) continue;
+        const x=Math.round(c.x*T-camera.x),y=Math.round(c.y*T-camera.y);
+        if(x < -40 || x > ctx.canvas.width+40 || y < -40 || y > ctx.canvas.height+40) continue;
+        const r=(color,u,v,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x+u,y+v,w,h);};
+        r('#261e24',-10,13,36,3);
+        for(const u of [-5,11]) {
+          r('#1a1b24',u,7,9,9);r('#949da2',u+1,8,7,7);
+          r('#353e49',u+2,9,5,5);r('#e0b26e',u+3,10,3,3);
         }
+        r('#242635',-7,-6,30,15);
+        r('#536373',-5,-4,26,10);
+        r('#8496a0',-4,-3,24,5);
+        for(const u of [-4,6,17]) {
+          r('#384354',u,-4,3,11);r('#ffcd75',u+1,-2,1,2);
+        }
+        for(const [u,v] of [[-5,-10],[2,-13],[10,-10],[15,-9]]) {
+          r('#232633',u,v,7,6);r('#535664',u+1,v,4,2);
+        }
+        r('#2a2932',-9,-7,34,4);r('#ced8dd',-8,-7,32,2);
       }
     }
   }

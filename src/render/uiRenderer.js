@@ -76,6 +76,7 @@
   const biomeLabel = biome => Game.world.biomeLabel(biome);
 
   function getTrackedCompassTarget(state, key) {
+    if (key === 'dungeon') return Game.corridors.nearestDungeon(state);
     if (key === 'fire_pyramid') {
       const pyramid = state.firePyramid;
       if (!pyramid) return null;
