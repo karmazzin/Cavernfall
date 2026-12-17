@@ -141,7 +141,7 @@
   }
 
   function getBlock(state, tx, ty, layer = state._interactionLayer) {
-    if (tx < 0 || tx >= Game.constants.WORLD_W || ty < 0 || ty >= WORLD_H) return BLOCK.BEDROCK;
+    if (tx < 0 || ty < 0 || ty >= WORLD_H || tx >= state.world[ty].length) return BLOCK.BEDROCK;
     // The grid keeps the rear block and its metadata. Mining targets the torch first.
     if (state.world[ty][tx] !== BLOCK.AIR && (layer == null || layer === 1) && state.wallTorches?.[`${tx},${ty}`]) return BLOCK.TORCH;
     if (layer != null && Game.layers && Game.layers.at(state, tx, ty) !== layer) return BLOCK.AIR;
@@ -149,7 +149,7 @@
   }
 
   function setBlock(state, tx, ty, id, layer = state._interactionLayer) {
-    if (tx < 0 || tx >= Game.constants.WORLD_W || ty < 0 || ty >= WORLD_H) return;
+    if (tx < 0 || ty < 0 || ty >= WORLD_H || tx >= state.world[ty].length) return;
     const previousLayer = layer ?? (Game.layers?.at(state, tx, ty) || 1);
     const key = `${tx},${ty}`;
     if (state.world[ty][tx] !== BLOCK.AIR && state.wallTorches?.[key]) {

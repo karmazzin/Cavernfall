@@ -116,8 +116,8 @@
   }
 
   function createGameState(worldMeta = null) {
-    Game.constants.WORLD_W = worldMeta?.width === Game.constants.MAX_SAVED_WIDTH
-      ? Game.constants.MAX_SAVED_WIDTH : Game.constants.DEFAULT_WORLD_WIDTH;
+    Game.constants.WORLD_W = worldMeta?.width === Game.constants.DIMENSION_WIDTH
+      ? Game.constants.DIMENSION_WIDTH : Game.constants.DEFAULT_WORLD_WIDTH;
     return {
       worldMeta: {
         width: Game.constants.WORLD_W,
@@ -343,6 +343,7 @@
 
   function applyDimensionState(state, bundle) {
     if (!bundle) return;
+    Game.constants.WORLD_W = bundle.world[0].length;
     for (const key of DIMENSION_KEYS) state[key] = bundle[key];
     enforcePeacefulMode(state);
     if (Game.doorSystem) Game.doorSystem.restoreDoors(state, state.doors);

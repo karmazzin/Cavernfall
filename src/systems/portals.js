@@ -134,7 +134,7 @@
       state.dimensions.air = generateAirDimensionBundle(state.worldMeta, state.worldMeta && state.worldMeta.seed);
     }
     if (!state.portalLinks.airGate) {
-      const airMeta = state.dimensions.air.airWorldMeta || { portalX: Math.floor(Game.constants.WORLD_W / 2), portalY: 24 };
+      const airMeta = state.dimensions.air.airWorldMeta || { portalX: Math.floor(state.dimensions.air.world[0].length / 2), portalY: 24 };
       state.portalLinks.airGate = {
         overworld: { x: originPortal.tx, y: originPortal.ty },
         air: { x: airMeta.portalX, y: airMeta.portalY },
@@ -167,7 +167,7 @@
         for (let dy = -radius; dy <= radius; dy += 1) {
           const tx = baseX + dx;
           const ty = baseY + dy;
-          if (tx < 2 || tx >= Game.constants.WORLD_W - 2 || ty < 2 || ty >= state.dimensions.underground.world.length - 2) continue;
+          if (tx < 2 || tx >= state.dimensions.underground.world[0].length - 2 || ty < 2 || ty >= state.dimensions.underground.world.length - 2) continue;
           if (getBlock(state.dimensions.underground, tx, ty) !== BLOCK.AIR) continue;
           const below = getBlock(state.dimensions.underground, tx, ty + 1);
           if (below === BLOCK.AIR) continue;
@@ -185,7 +185,7 @@
       syncActiveDimension(state);
       state.dimensions.underground = generateUndergroundDimensionBundle(state.worldMeta, state.worldMeta && state.worldMeta.seed);
     }
-    const meta = state.dimensions.underground.undergroundWorldMeta || { spawnX: Math.floor(Game.constants.WORLD_W * 0.18), spawnY: 32 };
+    const meta = state.dimensions.underground.undergroundWorldMeta || { spawnX: Math.floor(state.dimensions.underground.world[0].length * 0.18), spawnY: 32 };
     const links = ensureUndergroundGateMap(state);
     const key = undergroundSourceKey(state.activeDimension, originPortal.tx, originPortal.ty);
     const isQuestPortal = !!(
@@ -217,7 +217,7 @@
       state.dimensions.end = generateEndDimensionBundle(state.worldMeta, state.worldMeta && state.worldMeta.seed);
     }
     if (!state.portalLinks.endGate) {
-      const meta = state.dimensions.end.endWorldMeta || { spawnX: Math.floor(Game.constants.WORLD_W * 0.5), spawnY: 88 };
+      const meta = state.dimensions.end.endWorldMeta || { spawnX: Math.floor(state.dimensions.end.world[0].length * 0.5), spawnY: 88 };
       state.portalLinks.endGate = {
         source: { x: originPortal.tx, y: originPortal.ty },
         end: { x: meta.spawnX, y: meta.spawnY },

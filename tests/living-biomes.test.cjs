@@ -7,7 +7,7 @@ function setup(storage=new Map()) {
  return {G:ctx.window.MC2D,storage};
 }
 function flat(G,biome='plains') {const s=G.state.createGameState();s.biomeAt.fill(biome);s.surfaceAt.fill(30);for(let x=0;x<G.constants.WORLD_W;x++){s.world[30][x]=G.blocks.BLOCK.GRASS;s.world[31][x]=G.blocks.BLOCK.DIRT;}s.wildlife=[];s.player.x=1000;s.player.y=28*G.constants.TILE;return s;}
-test('world width returns to original size while depth stays unchanged',()=>{const {G}=setup();assert.equal(G.constants.WORLD_W,1680);assert.equal(G.constants.WORLD_H,128);});
+test('overworld keeps the larger width and unchanged depth',()=>{const {G}=setup();assert.equal(G.constants.WORLD_W,3360);assert.equal(G.constants.WORLD_H,128);});
 test('transition influence stays at edges, preserves short biome centers and biome IDs',()=>{
  const {G}=setup(),s=flat(G);s.biomeAt.fill('forest',100,200);s.biomeAt.fill('desert',200,208);s.biomeAt.fill('snow_plains',208);
  const original=s.biomeAt.slice();assert.ok(G.biomeTransitions);
@@ -85,12 +85,12 @@ test('simulating the surface with a hidden player preserves existing ambient ani
  G.wildlife.update(s,5);assert.ok(s.wildlife.includes(bird));assert.ok(bird.hp>0);
 });
 
-test('Wide saves retain their eastern edge across reloads and do not widen the next new world',()=>{
+test('Wide saves retain their eastern edge across reloads including previously generated wide dimensions',()=>{
  const {G,storage}=setup(),B=G.blocks.BLOCK;
  const s=G.state.createGameState({id:'wide',seed:'wide',width:3360,interworld:true});
  s.world[27][3359]=B.PLANK;
  s.player.x=3310*16;
- s.dimensions.fire=G.generation.generateFireDimensionBundle(s.worldMeta,'wide');
+ s.dimensions.fire=G.state.captureDimensionState(G.state.createGameState(s.worldMeta));
  s.dimensions.fire.world[23][3300]=B.CHEST;
  delete s.worldMeta.width;
  assert.ok(G.saveSystem.saveWorld(s));
@@ -107,7 +107,40 @@ test('Wide saves retain their eastern edge across reloads and do not widen the n
  const second=fresh.saveSystem.loadWorld('wide');
  assert.equal(fresh.world.getBlock(second,3300,23),B.CHEST);
  assert.equal(second.dimensions.overworld.world[27][3359],B.PLANK);
- const small=fresh.state.createGameState(fresh.saveSystem.createWorldMeta({seed:'small'}));
+ const small=fresh.generation.generateFireDimensionBundle(second.worldMeta,'small');
  assert.equal(small.world[0].length,1680);
  assert.equal(fresh.world.getBlock(small,1680,27),B.BEDROCK);
+});
+
+test('Saving on either side of a portal keeps independent map bounds and both eastern edges',()=>{
+ const {G,storage}=setup(),B=G.blocks.BLOCK;
+ const s=G.state.createGameState({id:'mixed',seed:'mixed',interworld:true,newGeneration:true});
+ s.world[27][3359]=B.PLANK;
+ s.dimensions.water=G.generation.generateWaterDimensionBundle(s.worldMeta,'mixed');
+ const water=s.dimensions.water;
+ assert.equal(G.constants.WORLD_W,3360);
+ G.world.setBlock(water,1680,27,B.PLANK);
+ assert.equal(water.world[27].length,1680);
+ water.world[27][1679]=B.CHEST;
+ G.state.switchDimension(s,'water');
+ assert.equal(G.constants.WORLD_W,1680);
+ assert.equal(G.world.getBlock(s.dimensions.overworld,3359,27),B.PLANK);
+ assert.ok(G.saveSystem.saveWorld(s));
+ const fresh=setup(storage).G;
+ const loaded=fresh.saveSystem.loadWorld('mixed');
+ assert.equal(loaded.activeDimension,'water');
+ assert.equal(loaded.worldMeta.width,3360);
+ assert.equal(fresh.constants.WORLD_W,1680);
+ assert.equal(fresh.world.getBlock(loaded,1679,27),B.CHEST);
+ assert.equal(fresh.world.getBlock(loaded,1680,27),B.BEDROCK);
+ fresh.state.switchDimension(loaded,'overworld');
+ assert.equal(fresh.constants.WORLD_W,3360);
+ assert.equal(fresh.world.getBlock(loaded,3359,27),B.PLANK);
+ assert.ok(fresh.saveSystem.saveWorld(loaded));
+ const again=fresh.saveSystem.loadWorld('mixed');
+ assert.equal(again.world[0].length,3360);
+ assert.equal(again.dimensions.water.world[0].length,1680);
+ fresh.state.switchDimension(again,'water');
+ assert.equal(fresh.constants.WORLD_W,1680);
+ assert.equal(fresh.world.getBlock(again,1679,27),B.CHEST);
 });

@@ -260,13 +260,21 @@
     });
   }
 
+  function savedWidth(bundle) {
+    const { DIMENSION_WIDTH, MAX_SAVED_WIDTH } = Game.constants;
+    let width = DIMENSION_WIDTH;
+    for (const row of bundle?.world || []) width = Math.max(width, row.length);
+    if (width > MAX_SAVED_WIDTH) throw new Error('Saved world is wider than supported');
+    return width > DIMENSION_WIDTH ? MAX_SAVED_WIDTH : DIMENSION_WIDTH;
+  }
+
   // Extend old saves only to the right; never regenerate the explored portion.
   function expandSavedDimension(state, bundle, dimensionName) {
     if (!bundle || !Array.isArray(bundle.world) || !bundle.world.length) return;
-    const { WORLD_W, SURFACE_BASE, DEEP_START } = Game.constants;
+    const { SURFACE_BASE, DEEP_START } = Game.constants;
+    const WORLD_W = savedWidth(bundle);
     const B = Game.blocks.BLOCK;
     const oldWidth = Math.max(...bundle.world.map(row => row.length));
-    if (oldWidth > WORLD_W) throw new Error('Saved world is wider than supported');
     bundle.wildlife = Array.isArray(bundle.wildlife) ? bundle.wildlife : null;
     bundle.carvedPumpkins = bundle.carvedPumpkins && typeof bundle.carvedPumpkins === 'object' ? bundle.carvedPumpkins : {};
     const defaults = { biomeAt: 'plains', climateAt: 'temperate', surfaceAt: SURFACE_BASE };
@@ -287,7 +295,13 @@
         : dimensionName === 'overworld' && y >= DEEP_START ? B.DEEPSTONE : stone;
       while (row.length < WORLD_W) row.push(id);
     }
-    Game.natureBiomes?.expandBundle?.(state, bundle, oldWidth, dimensionName);
+    const previousWidth = Game.constants.WORLD_W;
+    try {
+      Game.constants.WORLD_W = WORLD_W;
+      Game.natureBiomes?.expandBundle?.(state, bundle, oldWidth, dimensionName);
+    } finally {
+      Game.constants.WORLD_W = previousWidth;
+    }
     bundle.backdrop = null;
   }
 
@@ -411,13 +425,11 @@
       const raw = storage.get(worldId)?.raw || localStorage.getItem(worldStorageKey(worldId));
       if (!raw) return null;
       const data = decodeSnapshot(raw);
-      // Scan the grids, including inactive dimensions and saves without width metadata.
-      let width = Game.constants.DEFAULT_WORLD_WIDTH;
-      for (const bundle of [data, ...Object.values(data.dimensions || {})]) {
-        for (const row of bundle?.world || []) width = Math.max(width, row.length);
-      }
-      if (width > Game.constants.MAX_SAVED_WIDTH) return null;
-      const state = createGameState({ ...data.worldMeta, width });
+      // The active grid is stored at the root. Other maps have independent bounds.
+      const activeWidth = savedWidth(data);
+      const width = data.activeDimension && data.activeDimension !== 'overworld'
+        ? savedWidth(data.dimensions?.overworld) : activeWidth;
+      const state = createGameState({ ...data.worldMeta, width: activeWidth });
 
       state.worldMeta = {
         ...state.worldMeta,

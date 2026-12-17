@@ -4633,16 +4633,22 @@
   }
 
   function dimensionBundle(meta,seed,name,generate) {
-    const temp = createGameState(meta);
-    temp._newLayerWorld = true;
-    if (name!=='end' || temp.worldMeta.interworld) temp.activeDimension = name;
-    withSeed(`${seed || ''}:${name}`, () => {
-      generate(temp);
-      if (temp.worldMeta.interworld) Game.interworld.finish(temp);
-    });
-    Game.layers.initialize(temp);
-    if (temp.worldMeta.newGeneration) clearMobSpawns(temp);
-    return captureDimensionState(temp);
+    // Preparing a portal destination must not resize the map still being played.
+    const previousWidth = Game.constants.WORLD_W;
+    try {
+      const temp = createGameState({ ...meta, width: Game.constants.DIMENSION_WIDTH });
+      temp._newLayerWorld = true;
+      if (name!=='end' || temp.worldMeta.interworld) temp.activeDimension = name;
+      withSeed(`${seed || ''}:${name}`, () => {
+        generate(temp);
+        if (temp.worldMeta.interworld) Game.interworld.finish(temp);
+      });
+      Game.layers.initialize(temp);
+      if (temp.worldMeta.newGeneration) clearMobSpawns(temp);
+      return captureDimensionState(temp);
+    } finally {
+      Game.constants.WORLD_W = previousWidth;
+    }
   }
 
   function generateFireDimensionBundle(worldMeta, seed) {

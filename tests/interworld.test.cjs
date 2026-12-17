@@ -18,13 +18,16 @@ for(let index=Number(process.env.START||0);index<count+Number(process.env.START|
   const s=G.state.createGameState(meta);
   if(k==='overworld'){
    G.random.withSeed(seed,()=>G.generation.generateWorld(s));
+   assert.ok(s.world.every(row=>row.length===3360));
    assert.ok(s.waterWell&&s.firePyramid&&s.airCaves,'well/pyramid/air '+[!!s.waterWell,!!s.firePyramid,!!s.airCaves]);
    G.generation.spawnAirEntrance(s);
    assert.ok(s.airCaves.entrance.spawned);
    continue;
   }
   s.dimensions[k]=G.generation['generate'+k[0].toUpperCase()+k.slice(1)+'DimensionBundle'](meta,seed);
+  assert.equal(G.constants.WORLD_W,3360);
   G.state.switchDimension(s,k);
+  assert.equal(G.constants.WORLD_W,1680);
   const m=s[k+'WorldMeta'];
   assert.ok(s.world.every(row=>row.length===1680));
   assert.equal(s.biomeAt.length,1680);
@@ -156,7 +159,8 @@ test('assistant explains updated routes and inhabitants',()=>{
  for (const [question,expected] of [
   ['Как найти главный колодец','64 блока влево'],
   ['Что делать, если нет места для награды','повторно нажми E'],
-  ['Какой размер мира','1680'],
+  ['Какой размер мира','3360 × 128'],
+  ['Ширина мира','1680 × 128'],
   ['Где зомби-пираты','не тонут'],
   ['Как найти пиратский клад','под морским дном'],
   ['Что делает портал домой','нажми E'],
@@ -412,7 +416,7 @@ test('Карта ведёт до открытия пиратского сунд�
 
 test('Запасное место для структуры на узкой карте не выходит за границы мира',()=>{
  const seed='iw-9';
- const s=G.state.createGameState({seed,id:seed,worldType:'normal',mode:'survival',interworld:true,landscape3d:true});
+ const s=G.state.createGameState({seed,id:seed,width:1680,worldType:'normal',mode:'survival',interworld:true,landscape3d:true});
  G.random.withSeed(seed,()=>G.generation.generateWorld(s));
  assert.ok(s.world.every(row=>row.length===1680));
  for(const structure of [s.waterWell,s.firePyramid]){

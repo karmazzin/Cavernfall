@@ -4,9 +4,10 @@
   Game.constants = {
     TILE: 16,
     VIEW_ZOOM: 1.2,
-    // One active world per game. Loaded wide saves keep their original bounds.
-    WORLD_W: 1680,
-    DEFAULT_WORLD_WIDTH: 1680,
+    // WORLD_W follows the active map, including legacy saves.
+    WORLD_W: 3360,
+    DEFAULT_WORLD_WIDTH: 3360,
+    DIMENSION_WIDTH: 1680,
     MAX_SAVED_WIDTH: 3360,
     WORLD_H: 128,
     SURFACE_BASE: 28,

@@ -8,8 +8,7 @@ function setup() {
     localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
   for (const [,file] of fs.readFileSync('index.html','utf8').matchAll(/src="\.\/(src\/[^" ]+\.js)"/g)) {
     if (file === 'src/app/menuUi.js') break;
-    let source = fs.readFileSync(file,'utf8');
-    if (file === 'src/config/constants.js') source = source.replace(/WORLD_W: \d+/, 'WORLD_W: 1680');
+    const source = fs.readFileSync(file,'utf8');
     vm.runInContext(source,context,{filename:file});
   }
   return {G:context.window.MC2D,storage};

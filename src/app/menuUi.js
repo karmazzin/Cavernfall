@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const release = { title: 'Бесконечные миры', version: '3.4.0.1' };
+  const release = { title: 'Бесконечные миры', version: '3.4.0.2' };
   const { biomeLabel, getSelectableSingleBiomes, getVillageBiomes } = Game.world;
 
   function escapeHtml(value) {

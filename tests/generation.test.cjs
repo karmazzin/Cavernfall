@@ -24,6 +24,9 @@ function generate(name,seed){
     G.state.applyDimensionState(s,bundle);
   }
   delete G.generation.onPhase;
+  const width=name==='overworld'?3360:1680;
+  assert.equal(G.constants.WORLD_W,width);
+  assert.ok(s.world.every(row=>row.length===width));
   assert.deepEqual(seen,phases,name);
   return s;
 }
@@ -68,7 +71,7 @@ for(const name of ['water','air','fire','underground','end'])test(name+' varies 
 test('Only the first player visit generates a dimension, including after reload',async()=>{
   const s=generate('overworld','gate4');
   G.state.ensureDimensions(s);
-  const x=35,y=16;
+  const x=3300,y=16;
   G.world.setBlock(s,x,y,B.WATER_DIMENSION_PORTAL);
   s.animals.push({x:x*16,y:y*16,w:12,h:10});
   G.portalSystem.updatePortals(s,1/60);
@@ -89,24 +92,27 @@ test('Only the first player visit generates a dimension, including after reload'
     delete s.player.arrivalPortal;
     G.portalSystem.updatePortals(s,2);
     assert.equal(s.activeDimension,'overworld');
+    assert.equal(G.constants.WORLD_W,3360);
+    assert.ok(s.player.x>3200*G.constants.TILE);
     assert.ok(await G.saveSystem.saveWorld(s));
     const loaded=await G.saveSystem.loadWorld(s.worldMeta.id);
     assert.equal(loaded.worldMeta.newGeneration,true);
     delete loaded.player.arrivalPortal;
     G.portalSystem.updatePortals(loaded,2);
     assert.equal(loaded.activeDimension,'water');
+    assert.equal(G.constants.WORLD_W,1680);
     assert.equal(G.world.getBlock(loaded,42,18),B.PLANK);
     assert.equal(jobs,1);
   } finally {delete G.loading;}
 });
 
-test('Seed 14 has two contained surface lakes just east of spawn',()=>{
-  const s=generate('overworld','14');
+test('Seed 8 has two contained surface lakes west of spawn',()=>{
+  const s=generate('overworld','8');
   const spawn=(s.player.x+s.player.w/2)/G.constants.TILE;
-  const lakes=[[855,867,B.WATER,3],[871,877,B.LAVA,2]];
-  assert.equal(lakes[0][0]-spawn,15);
-  for(const [left,right,id,depth] of lakes){
-    const y=29;
+  const lakes=[[1607,1613,B.LAVA,2,31],[1577,1595,B.WATER,5,30]];
+  assert.equal(spawn-lakes[0][1],67);
+  assert.equal(lakes[0][0]-lakes[1][1]-1,11);
+  for(const [left,right,id,depth,y] of lakes){
     for(const bank of [left-1,right+1])assert.ok(s.surfaceAt[bank]<y);
     assert.equal(s.surfaceAt[(left+right)/2],y+depth);
     for(let x=left;x<=right;x++){
@@ -121,9 +127,9 @@ test('Seed 14 has two contained surface lakes just east of spawn',()=>{
       }
     }
   }
-  const section=()=>s.world.slice(25,36).map(row=>row.slice(853,880));
+  const section=()=>s.world.slice(25,37).map(row=>row.slice(1575,1616));
   const before=section();
   for(let i=0;i<24;i++) G.fluids.updateFluids(s);
   assert.deepEqual(section(),before);
-  assert.match(G.gameAssistant.answerQuestion('Где найти рядом озёра воды и лавы?'),/сидом 14.*вправо.*углублениях/);
+  assert.match(G.gameAssistant.answerQuestion('Где найти рядом озёра воды и лавы?'),/сидом 8.*влево.*67.*углублениях/);
 });
