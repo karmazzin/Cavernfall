@@ -1780,91 +1780,73 @@
     }
   }
 
-  function hasLeakPath(state, x0, x1, liquidTop) {
-    for (let tx = x0; tx <= x1; tx += 1) {
-      const edge = tx === x0 || tx === x1;
-      const floorY = state.surfaceAt[tx] - 1;
-      if (edge && floorY <= liquidTop + 1) return true;
-      for (let ty = liquidTop; ty <= Math.min(floorY, liquidTop + 1); ty += 1) {
-        if (getBlock(state, tx - 1, ty) === BLOCK.AIR || getBlock(state, tx + 1, ty) === BLOCK.AIR) return true;
-      }
-    }
-    return false;
-  }
-
-  function carveSurfaceBasin(state, options) {
+  function planSurfaceBasins(state, blocked) {
     const { WORLD_W } = Game.constants;
-    const allowedCenters = [];
-    for (let tx = options.minX; tx <= options.maxX; tx += 1) {
-      const biome = state.biomeAt[tx];
-      if ((biome === 'plains' || biome === 'forest') && tx > 4 && tx < WORLD_W - 5) allowedCenters.push(tx);
+    const centers = [];
+    for (let x=12; x<WORLD_W-12; x++) {
+      if (['plains','forest'].includes(state.biomeAt[x])) centers.push(x);
     }
-    if (allowedCenters.length === 0) return null;
-    const center = allowedCenters[Math.floor(rand(0, allowedCenters.length))];
-    const radius = Math.floor(rand(options.minRadius, options.maxRadius));
-    const depth = Math.floor(rand(options.minDepth, options.maxDepth));
-    const x0 = clamp(center - radius, 3, WORLD_W - 4);
-    const x1 = clamp(center + radius, 3, WORLD_W - 4);
-    for (let tx = x0; tx <= x1; tx += 1) {
-      const biome = state.biomeAt[tx];
-      if (biome !== 'plains' && biome !== 'forest') return null;
+    const basins = [];
+    if (!centers.length) return basins;
+    const waterCount = Math.floor(rand(10,16));
+    const lavaCount = Math.floor(rand(3,6));
+    // Alternate types so even a short stretch of suitable ground can host both.
+    for (let i=0; i<waterCount; i++) {
+      for (const fluid of i<lavaCount ? [BLOCK.WATER,BLOCK.LAVA] : [BLOCK.WATER]) {
+        const water = fluid===BLOCK.WATER;
+        for (let attempt=0; attempt<12; attempt++) {
+          const center = centers[Math.floor(rand(0,centers.length))];
+          const radius = Math.floor(water ? rand(5,11) : rand(4,8));
+          const left = center-radius, right = center+radius;
+          if (left<=WORLD_W/2+2 && right>=WORLD_W/2-3) continue;
+          if (state.biomeAt.slice(left,right+1).some((b,k)=>
+            !['plains','forest'].includes(b) || blocked.has(left+k))) continue;
+          const ground = state.surfaceAt.slice(left,right+1);
+          if (Math.max(...ground)-Math.min(...ground)>3) continue;
+          // Y increases downwards. Both banks must rise above the liquid.
+          const top = Math.max(ground[0],ground[ground.length-1])+1;
+          const depth = Math.floor(water ? rand(3,6) : rand(2,5));
+          basins.push({left,right,center,radius,top,depth,fluid});
+          for (let x=left-1;x<=right+1;x++) blocked.add(x);
+          break;
+        }
+      }
     }
-    const original = state.surfaceAt.slice(x0, x1 + 1);
-    const rimDelta = Math.abs(original[0] - original[original.length - 1]);
-    if (rimDelta > 3) return null;
-    for (let tx = x0; tx <= x1; tx += 1) {
-      const edgeDistance = Math.abs(tx - center) / Math.max(1, radius);
-      const curve = 1 - edgeDistance * edgeDistance;
-      const carve = Math.max(0, Math.round(depth * curve));
-      state.surfaceAt[tx] = clamp(state.surfaceAt[tx] + carve, 18, 42);
-    }
-    const liquidTop = Math.min(original[0], original[original.length - 1]);
-    const filledColumns = [];
-    for (let tx = x0 + 1; tx <= x1 - 1; tx += 1) {
-      if (state.surfaceAt[tx] - 2 >= liquidTop) filledColumns.push(tx);
-    }
-    if (filledColumns.length < 4) return null;
-    return { type: options.type, x0, x1, liquidTop, filledColumns, stable: !hasLeakPath(state, x0, x1, liquidTop) };
+    return basins;
   }
 
-  function carveFallbackBasin(state, type) {
-    const { WORLD_W } = Game.constants;
-    for (let attempt = 0; attempt < 42; attempt += 1) {
-      const center = Math.floor(rand(12, WORLD_W - 12));
-      if (state.biomeAt[center] !== 'plains' && state.biomeAt[center] !== 'forest') continue;
-      const radius = type === 'water' ? Math.floor(rand(4, 8)) : Math.floor(rand(3, 5));
-      const depth = type === 'water' ? Math.floor(rand(2, 4)) : Math.floor(rand(2, 3));
-      const x0 = center - radius;
-      const x1 = center + radius;
-      let valid = true;
-      for (let tx = x0; tx <= x1; tx += 1) {
-        if (tx < 3 || tx >= WORLD_W - 3) { valid = false; break; }
-        const biome = state.biomeAt[tx];
-        if (biome !== 'plains' && biome !== 'forest') { valid = false; break; }
+  function fillSurfaceBasins(state, basins) {
+    const natural = new Set([BLOCK.AIR,BLOCK.GRASS,BLOCK.DIRT,BLOCK.STONE,
+      BLOCK.COAL_ORE,BLOCK.IRON_ORE,BLOCK.GOLD_ORE]);
+    for (const {left,right,center,radius,top,depth,fluid} of basins) {
+      // A village or its field may have claimed this site during construction.
+      if (state.humanSettlements.villages.some(v =>
+        left<=v.bounds.x1+30 && right>=v.bounds.x0-8)) continue;
+      if ([state.waterWell,state.firePyramid].some(site =>
+        site && left<=site.bounds.x1+5 && right>=site.bounds.x0-5)) continue;
+      const bottom = top+depth;
+      let clear = true;
+      for (let x=left;x<=right && clear;x++) {
+        for (let y=Math.min(top-1,state.surfaceAt[x]);y<=bottom+1;y++) {
+          if (!natural.has(getBlock(state,x,y))) { clear=false; break; }
+        }
       }
-      if (!valid) continue;
-      const rim = Math.round((state.surfaceAt[x0] + state.surfaceAt[x1]) / 2);
-      for (let tx = x0; tx <= x1; tx += 1) {
-        const dist = Math.abs(tx - center) / Math.max(1, radius);
-        const carve = Math.max(0, Math.round(depth * (1 - dist * dist)));
-        state.surfaceAt[tx] = clamp(Math.max(state.surfaceAt[tx], rim + carve), 18, 42);
+      if (!clear) continue;
+      const bed = fluid===BLOCK.WATER ? BLOCK.DIRT : BLOCK.STONE;
+      for (let x=left;x<=right;x++) {
+        const bank = x===left || x===right;
+        const old = state.surfaceAt[x];
+        const curve = 1-((x-center)/radius)**2;
+        const floor = bank ? old : top+Math.max(1,Math.round(depth*curve));
+        // Seal the entire cross-section, including steps beside deeper columns.
+        for (let y=Math.min(old,top);y<=bottom+1;y++) {
+          const id = y>=floor ? (bank && y===floor ? BLOCK.GRASS : bed)
+            : y>=top ? fluid : BLOCK.AIR;
+          setBlock(state,x,y,id);
+        }
+        state.surfaceAt[x]=floor;
+        if (!bank && fluid===BLOCK.WATER) state.biomeAt[x]='lake';
       }
-      const filledColumns = [];
-      for (let tx = x0 + 1; tx <= x1 - 1; tx += 1) {
-        if (state.surfaceAt[tx] - 2 >= rim) filledColumns.push(tx);
-      }
-      if (filledColumns.length < 3) continue;
-      return { type, x0, x1, liquidTop: rim, filledColumns, stable: true };
-    }
-    return null;
-  }
-
-  function fillSurfaceBasin(state, basin) {
-    if (!basin.stable) return;
-    const fluidId = basin.type === 'water' ? BLOCK.WATER : BLOCK.LAVA;
-    for (const tx of basin.filledColumns) {
-      for (let ty = basin.liquidTop; ty < state.surfaceAt[tx] - 1; ty += 1) setBlock(state, tx, ty, fluidId);
-      if (basin.type === 'water') state.biomeAt[tx] = 'lake';
     }
   }
 
@@ -3557,7 +3539,6 @@
       generateSingleBiomeAirWorld(state, biome);
       return;
     }
-    const basins = [];
     const surfaceFluidColumns = new Set();
     applySingleBiomeSurface(state, biome);
     Game.mountains.shape(state);
@@ -3568,29 +3549,8 @@
     const volcanoSegments = biome === 'volcano' ? collectSingleBiomeVolcanoSegments(state) : [];
     if (biome === 'volcano') shapeVolcanoes(state, volcanoSegments);
 
-    if (biome === 'plains' || biome === 'forest') {
-      const waterBasinCount = Math.floor(rand(10, 16));
-      const lavaBasinCount = Math.floor(rand(3, 6));
-      for (let i = 0; i < waterBasinCount; i += 1) {
-        const basin = carveSurfaceBasin(state, { type: 'water', minX: 16, maxX: WORLD_W - 17, minRadius: 6, maxRadius: 11, minDepth: 3, maxDepth: 6 });
-        if (basin && basin.stable) basins.push(basin);
-      }
-      for (let i = 0; i < lavaBasinCount; i += 1) {
-        const basin = carveSurfaceBasin(state, { type: 'lava', minX: 22, maxX: WORLD_W - 23, minRadius: 4, maxRadius: 7, minDepth: 2, maxDepth: 4 });
-        if (basin && basin.stable) basins.push(basin);
-      }
-      if (basins.filter((b) => b.type === 'water').length < 2) {
-        const fallback = carveFallbackBasin(state, 'water');
-        if (fallback) basins.push(fallback);
-      }
-      if (basins.filter((b) => b.type === 'lava').length < 1) {
-        const fallback = carveFallbackBasin(state, 'lava');
-        if (fallback) basins.push(fallback);
-      }
-      for (const basin of basins) {
-        for (const tx of basin.filledColumns) surfaceFluidColumns.add(tx);
-      }
-    }
+    const basins = biome==='plains' || biome==='forest'
+      ? planSurfaceBasins(state,surfaceFluidColumns) : [];
 
     fillTerrain(state);
     carveUpperCaves(state);
@@ -3607,7 +3567,6 @@
     generateIronOre(state);
     generateGoldOre(state);
     generateDeepOre(state);
-    for (const basin of basins) fillSurfaceBasin(state, basin);
     reinforceSurfaceLayer(state, surfaceFluidColumns);
     if (state.worldMeta.newGeneration) {
       removeFloatingDebris(state);
@@ -3629,6 +3588,7 @@
 
     for (let tx = 0; tx < WORLD_W; tx += 1) setBlock(state, tx, WORLD_H - 1, BLOCK.BEDROCK);
 
+    fillSurfaceBasins(state,basins);
     const spawnX = chooseSpawnColumn(state, surfaceFluidColumns);
     state.player.x = spawnX * TILE;
     state.player.y = (state.surfaceAt[spawnX] - 3) * TILE;
@@ -3946,7 +3906,6 @@
     const worldType = state.worldMeta && state.worldMeta.worldType ? state.worldMeta.worldType : 'normal';
     const singleBiome = state.worldMeta && state.worldMeta.singleBiome ? state.worldMeta.singleBiome : 'forest';
     const cavernBiome = state.worldMeta && state.worldMeta.cavernBiome ? state.worldMeta.cavernBiome : 'mix';
-    const basins = [];
     const surfaceFluidColumns = new Set();
     state.spiders.length = 0;
     state.humans.length = 0;
@@ -4031,27 +3990,7 @@
     }
     shapeVolcanoes(state, volcanoSegments);
 
-    const waterBasinCount = Math.floor(rand(10, 16));
-    const lavaBasinCount = Math.floor(rand(3, 6));
-    for (let i = 0; i < waterBasinCount; i += 1) {
-      const basin = carveSurfaceBasin(state, { type: 'water', minX: 16, maxX: WORLD_W - 17, minRadius: 6, maxRadius: 11, minDepth: 3, maxDepth: 6 });
-      if (basin && basin.stable) basins.push(basin);
-    }
-    for (let i = 0; i < lavaBasinCount; i += 1) {
-      const basin = carveSurfaceBasin(state, { type: 'lava', minX: 22, maxX: WORLD_W - 23, minRadius: 4, maxRadius: 7, minDepth: 2, maxDepth: 4 });
-      if (basin && basin.stable) basins.push(basin);
-    }
-    if (basins.filter((b) => b.type === 'water').length < 2) {
-      const fallback = carveFallbackBasin(state, 'water');
-      if (fallback) basins.push(fallback);
-    }
-    if (basins.filter((b) => b.type === 'lava').length < 1) {
-      const fallback = carveFallbackBasin(state, 'lava');
-      if (fallback) basins.push(fallback);
-    }
-    for (const basin of basins) {
-      for (const tx of basin.filledColumns) surfaceFluidColumns.add(tx);
-    }
+    const basins = planSurfaceBasins(state,surfaceFluidColumns);
 
     fillTerrain(state);
     carveUpperCaves(state);
@@ -4069,7 +4008,6 @@
     generateIronOre(state);
     generateGoldOre(state);
     generateDeepOre(state);
-    for (const basin of basins) fillSurfaceBasin(state, basin);
     reinforceSurfaceLayer(state, surfaceFluidColumns);
     if (state.worldMeta.newGeneration) {
       removeFloatingDebris(state);
@@ -4089,6 +4027,7 @@
 
     for (let tx = 0; tx < WORLD_W; tx += 1) setBlock(state, tx, WORLD_H - 1, BLOCK.BEDROCK);
 
+    fillSurfaceBasins(state,basins);
     const spawnX = chooseSpawnColumn(state, surfaceFluidColumns);
     state.player.x = spawnX * TILE;
     state.player.y = (state.surfaceAt[spawnX] - 3) * TILE;
