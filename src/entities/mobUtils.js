@@ -68,7 +68,7 @@
       mob.lavaDamageTimer = Math.max(0, mob.lavaDamageTimer - dt);
     }
 
-    if (mob.underwater) {
+    if (mob.underwater && !mob.pirate) {
       mob.breath -= dt;
       if (mob.breath <= 0) mob.hp -= dt * 1.4;
     } else {

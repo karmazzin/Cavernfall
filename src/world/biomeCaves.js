@@ -48,28 +48,13 @@
     return true;
   }
   function stampRoom(s,cx,kind) {
-    const x0=cx-10,x1=cx+10,y0=39,y1=49;
-    if(!safeRect(s,x0-2,y0,x1+2,y1))return false;
     const style=kind==='shrine'?'wet_caves':'desert_caves';
-    for(let x=x0-2;x<=x1+2;x++)if(at(s,x,44)!==style)return false;
-    const put=(x,y,id)=>G.world.setBlock(s,x,y,id);
-    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++) {
-      const shell=x===x0||x===x1||y===y0||y===y1;
-      put(x,y,shell?(kind==='shrine'?B.MOSS:B.SANDSTONE):kind==='shrine'&&y>=45?B.WATER:B.AIR);
+    for(const w of [16,13,10]){
+      if(!safeRect(s,cx-w-2,39,cx+w+2,49))continue;
+      if(Array.from({length:2*w+5},(_,i)=>cx-w-2+i).every(x=>at(s,x,44)===style))
+        return G.ancientSites.cave(s,cx,w,kind);
     }
-    // Open the entrances above the waterline so the room remains half flooded.
-    for(const side of [-1,1])for(let x=cx+side*10-1;x<=cx+side*10+1;x++)for(let y=42;y<=44;y++)put(x,y,B.AIR);
-    if(kind==='shrine') {
-      for(let x=cx-2;x<=cx+2;x++)put(x,48,B.LIMESTONE);
-      for(let x=cx-1;x<=cx+1;x++)put(x,47,B.LIMESTONE);
-      put(cx,46,B.ALTAR);
-      for(const x of [x0+3,x1-3]) {put(x,40,B.VINE);put(x,41,B.VINE);}
-    } else {
-      for(let x=x0+1;x<x1;x++)put(x,48,x%3===0?B.SUSPICIOUS_SAND:B.SAND);
-      for(const x of [x0+3,x1-3])for(let y=40;y<48;y++)put(x,y,B.SANDSTONE);
-    }
-    s.cavesMountains.structures.push({kind,x0,x1,y0,y1});
-    return true;
+    return false;
   }
   const hostRock = new Set([B.STONE,B.DIRT,B.SANDSTONE,B.SAND,B.MOSS,B.MUD,B.PODZOL,B.ICE,B.LIMESTONE]);
 

@@ -32,7 +32,7 @@ body {
   -webkit-overflow-scrolling: touch;
   background:
     linear-gradient(180deg, rgba(28, 16, 10, 0.16) 0%, rgba(14, 12, 10, 0.42) 100%),
-    url("../assets/interworld.png") center center / cover no-repeat;
+    url("../assets/ancient-echo.png") center center / cover no-repeat;
 }
 
 .menu-root.is-hidden {
@@ -765,7 +765,7 @@ body.menu-open .touch-controls {
 
 /* Мороз и праздники */
 .menu-root.frost {
-  background: linear-gradient(#18649a0d,#12387549),url("../assets/interworld.png") center/cover no-repeat;
+  background: linear-gradient(#18649a0d,#12387549),url("../assets/ancient-echo.png") center/cover no-repeat;
   isolation:isolate;
 }
 .frost::before,.frost::after {
@@ -863,7 +863,7 @@ body.touch-mode.inventory-open .touch-close {
 }
 .graphics-choice input {width:20px;height:20px;accent-color:#619f68;cursor:pointer}
 .renewed .menu-root {
-  background:linear-gradient(#1424390a,#05142344),url("../assets/interworld.png") center/cover no-repeat;
+  background:linear-gradient(#1424390a,#05142344),url("../assets/ancient-echo.png") center/cover no-repeat;
   image-rendering:pixelated;
 }
 .renewed .menu-root .menu-card,.renewed .frost-panel {
@@ -938,9 +938,9 @@ body.touch-mode.inventory-open .touch-close {
 }
 #catalogueSearch:focus { outline: 1px solid #ffdc93; }
 
-/* Междумирье. The settlement stays visible in both graphics modes. */
+/* Тайны древних. Снимок Храма кристального эха. */
 .menu-root:has(.menu-card) {
-  background-image:linear-gradient(#1b10131a,#1e101630),url("../assets/interworld.png");
+  background-image:linear-gradient(#1b10131a,#1e101630),url("../assets/ancient-echo.png");
   image-rendering:pixelated;
 }
 .menu-root.frost:has(.menu-card)::before,
@@ -1001,3 +1001,11 @@ body.touch-mode.inventory-open .touch-close {
 :root body dialog.frost-panel input {accent-color:#ed8e44}
 :root body dialog.frost-panel small {color:#ebcdb1}
 :root body dialog.frost-panel fieldset {border-color:#95674e}
+
+/* Keep the crystal and altar visible next to the main menu. */
+@media (min-width: 1150px) {
+  .menu-root .menu-shell:has(> .menu-hero) {
+    width: 96%;
+    justify-content: flex-start;
+  }
+}

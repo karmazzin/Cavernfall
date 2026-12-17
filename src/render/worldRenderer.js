@@ -176,6 +176,7 @@
   }
 
   function drawBlock(ctx, id, x, y, time = 0, growth = 0, variant = 0) {
+    if (Game.ancientArt?.tile(ctx,id,x,y,16,time,variant)) return;
     if (Game.graphics?.enabled) return Game.graphics.block(ctx,id,x,y,time,growth,paintBlock,variant);
     paintBlock(ctx,id,x,y,time,growth);
   }
@@ -1098,7 +1099,7 @@
   // Only static, tile-sized materials belong here: doors, growing plants and
   // animated blocks must keep their state-dependent drawing path. Cache size is bounded
   // by this material list, independent of world size and number of houses.
-  const secondLayerMaterials = new Set([BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.STONE, BLOCK.CACTUS,
+  const secondLayerMaterials = new Set([BLOCK.ECHO_SHARD_PEDESTAL, BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.STONE, BLOCK.CACTUS,
     BLOCK.SPRUCE_LEAF, BLOCK.FESTIVE_LEAF, BLOCK.TREE_STAR, BLOCK.PILLOW, BLOCK.CHEST,
     BLOCK.FURNACE, BLOCK.PILLAR, BLOCK.DEEPSTONE, BLOCK.WOOD, BLOCK.SPRUCE_WOOD,
     BLOCK.COAL_ORE, BLOCK.GOLD_ORE, BLOCK.IRON_ORE, BLOCK.BLACKSTONE, BLOCK.BASALT,
@@ -1106,7 +1107,7 @@
     BLOCK.WATER_FRAME, BLOCK.MOSSY_STONE, BLOCK.GLOW_MUSHROOM_CAP]);
   const secondLayerSprites = new Map();
   function drawSecondLayerBlock(ctx, id, x, y) {
-    if (!secondLayerMaterials.has(id)) return false;
+    if (!secondLayerMaterials.has(id) && !(id>=BLOCK.DARK_BRICK && id<=BLOCK.AMPHORA)) return false;
     const key = Game.graphics?.enabled ? ~id : id;
     let sprite = secondLayerSprites.get(key);
     if (!sprite) {

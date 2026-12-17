@@ -195,6 +195,7 @@
     const tx = Math.floor(px / TILE);
     const ty = Math.floor(py / TILE);
     const block = getBlock(state, tx, ty, ent ? (ent.layer || 1) : (state._interactionLayer || 1));
+    if(ent && ent===state.player && ent.sandTime>0 && (block===BLOCK.SAND||block===BLOCK.SANDSTONE)) return false;
     // A village shaft has a walkable path across its mouth. Only the player
     // climbing through the paired ladder segments can cross this tile.
     if (block === BLOCK.PATH && ent && ent === state.player &&

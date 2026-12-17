@@ -26,6 +26,13 @@
     player.caveSpikeCooldown = Math.max(0, (player.caveSpikeCooldown || 0) - dt);
     player.cactusDamageCooldown = Math.max(0, (player.cactusDamageCooldown || 0) - dt);
     player.respawnInvuln = Math.max(0, (player.respawnInvuln || 0) - dt);
+    if(player.sandTime>0){
+      const key=k=>!state.crafting.open&&input.keys.has(k);
+      player.vx=165*(key('KeyD')-key('KeyA'));
+      player.vy=165*(key('KeyS')-(key('KeyW')||key('Space')));
+      moveEntity(state,player,dt);
+      return;
+    }
     if (player.sleeping) {
       player.vx = 0;
       player.vy = 0;
@@ -41,7 +48,7 @@
       return;
     }
     if (player.facing !== -1 && player.facing !== 1) player.facing = 1;
-    const controlsLocked = state.carving?.open || (state.crafting && state.crafting.open) || (state.pause && state.pause.open);
+    const controlsLocked = player.boundTime>0 || state.carving?.open || (state.crafting && state.crafting.open) || (state.pause && state.pause.open);
     const touchMode = !!(state.ui && state.ui.controlMode === 'touch');
     const left = !controlsLocked && input.keys.has('KeyA');
     const right = !controlsLocked && input.keys.has('KeyD');
@@ -59,7 +66,7 @@
     const blockFeet = getBlock(state, centerTx, feetTy);
     const onMud = getBlock(state, Math.floor((player.x+player.w/2)/TILE), Math.floor((player.y+player.h+1)/TILE)) === BLOCK.MUD;
     const inCobweb = blockCenter === BLOCK.COBWEB || blockHead === BLOCK.COBWEB || blockFeet === BLOCK.COBWEB;
-    const onLadder = [blockCenter,blockHead,blockFeet].some(id => id === BLOCK.LADDER || id === BLOCK.VINE);
+    const onLadder = [blockCenter,blockHead,blockFeet].some(id => id === BLOCK.LADDER || id === BLOCK.VINE || id === BLOCK.GLOW_VINE);
     const creative = isCreative(state);
     const spectator = isSpectator(state);
     const creativeFlight = creative && (touchMode || player.creativeFlight);

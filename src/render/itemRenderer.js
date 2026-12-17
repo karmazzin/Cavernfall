@@ -73,6 +73,7 @@
   }
 
   function drawItem(ctx, itemId, x, y, size = 24) {
+    if (Game.ancientArt?.tile(ctx,itemId,x,y,size)) return;
     if (itemId == null) return;
     if (!Game.graphics?.enabled) return paintItem(ctx,itemId,x,y,size);
     const def=getItemDefinition(itemId);

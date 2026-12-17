@@ -87,6 +87,15 @@
     const crafting = ensureCraftingState(state);
     crafting.tab = 'craft';
     crafting.chestOpenKey = `${tx},${ty}`;
+    const treasure = state.activeDimension === 'water' && state.waterWorldMeta?.pirateTreasure;
+    if (treasure && treasure.tx === tx && treasure.ty === ty) {
+      treasure.visited = true;
+      if (state.pause.activeCompassTarget === 'pirate_treasure') {
+        state.pause.activeCompassTarget = null;
+        state.ui.noticeText = 'Пиратский клад найден!';
+        state.ui.noticeTimer = 3;
+      }
+    }
     crafting.tradeSettlementId = null;
     crafting.tradeHumanId = null;
     crafting.tradeStatus = '';

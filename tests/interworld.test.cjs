@@ -157,6 +157,8 @@ test('assistant explains updated routes and inhabitants',()=>{
   ['Как найти главный колодец','64 блока влево'],
   ['Что делать, если нет места для награды','повторно нажми E'],
   ['Какой размер мира','1680'],
+  ['Где зомби-пираты','не тонут'],
+  ['Как найти пиратский клад','под морским дном'],
   ['Что делает портал домой','нажми E'],
   ['Кто такой Кракен','вернуть кристалл'],
   ['Как снять водный купол','Брони дружбы'],
@@ -355,6 +357,57 @@ test('Garden tree opens the End, chest and exit survive a reload, poem ends at h
  G.endQuestSystem.updateEndQuest(s,s.endingScene.totalSeconds+1);
  assert.equal(s.activeDimension,'overworld');
  assert.ok(G.endQuestSystem.hasFourElementsArtifact(s));
+});
+
+test('Семь пиратов дожидаются игрока у корабля и плывут за ним',()=>{
+ const meta=G.saveSystem.createWorldMeta({seed:'pirates',mode:'survival'});
+ const s=G.state.createGameState(meta);
+ s.dimensions.water=G.generation.generateWaterDimensionBundle(meta,meta.seed);
+ G.state.switchDimension(s,'water');
+ const crew=s.zombies.filter(z=>z.pirate);
+ assert.equal(crew.length,7);
+ const tick=n=>G.layers.withLayer(s,1,()=>{
+   for(let i=0;i<n;i++)G.zombiesEntity.updateZombies(s,1/30);
+ });
+ for(const time of [0,G.constants.DAY+G.constants.SUNSET+10]){
+   s.cycleTime=time;
+   tick(450);
+   assert.equal(s.zombies.length,7);
+   assert.ok(crew.every(z=>z.hp===4&&z.inWater));
+ }
+ const guard=crew[0];
+ s.player.x=guard.x;
+ s.player.y=guard.y-80;
+ const y=guard.y;
+ tick(8);
+ assert.ok(guard.y<y);
+ guard.hp=0;
+ tick(1);
+ assert.equal(s.zombies.length,6);
+});
+
+test('Карта ведёт до открытия пиратского сундука даже при смене инструмента',()=>{
+ const s=G.state.createGameState({mode:'survival'});
+ s.activeDimension='water';
+ const treasure={tx:184,ty:125,visited:false};
+ s.waterWorldMeta={pirateTreasure:treasure};
+ G.chestSystem.ensureChestAt(s,184,125);
+ G.chestSystem.ensureChestAt(s,127,60);
+ s.player.hotbar[0]=G.inventory.createItemStack(G.items.ITEM.TREASURE_MAP,1);
+ s.player.selectedSlot=0;
+ const tick=()=>G.chestSystem.updatePirateCompass(s);
+ tick();
+ assert.equal(s.pause.activeCompassTarget,'pirate_treasure');
+ s.player.selectedSlot=1;
+ tick();
+ G.crafting.openChest(s,127,60);
+ assert.equal(treasure.visited,false);
+ assert.equal(s.pause.activeCompassTarget,'pirate_treasure');
+ G.crafting.openChest(s,184,125);
+ assert.ok(treasure.visited);
+ s.player.selectedSlot=0;
+ tick();
+ assert.equal(s.pause.activeCompassTarget,null);
 });
 
 test('Запасное место для структуры на узкой карте не выходит за границы мира',()=>{

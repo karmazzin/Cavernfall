@@ -178,6 +178,13 @@
     for (let ty = startY; ty <= endY; ty += 1) {
       for (let tx = startX; tx <= endX; tx += 1) {
         const block = getBlock(state, tx, ty);
+        if (block===BLOCK.ECHO_CORE || block===BLOCK.ROOT_CORE || block===BLOCK.ALTAR ||
+            block===BLOCK.GLOW_VINE || block===BLOCK.COALS || block===BLOCK.ECHO_CLUSTER ||
+            block===BLOCK.ECHO_SHARD_PEDESTAL || block===BLOCK.LIVE_ROOT) {
+          const small=block===BLOCK.GLOW_VINE || block===BLOCK.LIVE_ROOT;
+          if (!small || ty%4===0) lights.push({x:tx*TILE+8-camera.x,y:ty*TILE+8-camera.y,
+            radius:small?76:block===BLOCK.ECHO_SHARD_PEDESTAL?240:145,inner:14,strength:.86});
+        }
         if (block === BLOCK.TORCH) {
           lights.push({
             x: tx * TILE + TILE / 2 - camera.x,

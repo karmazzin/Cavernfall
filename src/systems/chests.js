@@ -79,5 +79,21 @@
     return best;
   }
 
-  Game.chestSystem = { chestKey, createChestState, ensureChestAt, getChestAt, removeChestAt, fillChestLoot, getNearestChest };
+  function updatePirateCompass(state) {
+    const treasure = state.activeDimension === 'water' && state.waterWorldMeta?.pirateTreasure;
+    const pause = state.pause;
+    const holding = !!treasure && Game.inventory.selectedItemId(state) === ITEM.TREASURE_MAP;
+    // Select once so digging or choosing a different compass target still works.
+    if (holding && !pause.holdingTreasureMap && !treasure.visited && getChestAt(state, treasure.tx, treasure.ty)) {
+      pause.activeCompassTarget = 'pirate_treasure';
+    }
+    pause.holdingTreasureMap = holding;
+    if (pause.activeCompassTarget === 'pirate_treasure' &&
+        (!treasure || !getChestAt(state, treasure.tx, treasure.ty) ||
+         (!holding && !Game.inventory.countItem(state, ITEM.TREASURE_MAP)))) {
+      pause.activeCompassTarget = null;
+    }
+  }
+
+  Game.chestSystem = { updatePirateCompass, chestKey, createChestState, ensureChestAt, getChestAt, removeChestAt, fillChestLoot, getNearestChest };
 })();

@@ -3,7 +3,31 @@
   const { BLOCK } = Game.blocks;
   const { ITEM } = Game.items;
 
+  function masonry(B,I) {
+    const square=id=>[[id,id],[id,id]];
+    const surround=(a,b)=>[[a,a,a],[a,b,a],[a,a,a]];
+    const row=Array(3).fill(B.ECHO_BRICK);
+    return [
+      [B.DARK_BRICK,4,square(B.BLACKSTONE)],
+      ...[...new Set([B.WOOD,B.SPRUCE_WOOD,B.SEQUOIA_WOOD,...Game.blocks.SEASON_WOODS])].map(id=>[B.CHAR_LOG,8,surround(id,I.CHARCOAL)]),
+      [B.CHAR_BOARD,4,[[B.CHAR_LOG]]],
+      [B.ECHO_STONE,8,surround(B.DEEPSTONE,I.DEEP_CRYSTAL)],
+      [B.ECHO_BRICK,4,square(B.ECHO_STONE)],
+      [B.ECHO_CARVED,2,[[B.ECHO_BRICK],[B.ECHO_BRICK]]],
+      [B.ECHO_COLUMN,6,[row,[null,I.DEEP_CRYSTAL,null],row]],
+      [B.GREAT_ROOT,4,[[B.GREAT_TREE_WOOD,B.VINE],[B.VINE,B.GREAT_TREE_WOOD]]],
+      [B.ROOT_BRICK,2,[[B.OLD_BRICK,B.GREAT_ROOT]]],
+      [B.GLOW_VINE,2,[[B.VINE,B.SMALL_GLOW_MUSHROOM,B.VINE]]],
+      [B.OLD_BRICK,4,square(B.STONE)],
+      [B.WET_BRICK,1,[[B.OLD_BRICK,B.MOSS]]],
+      [B.DUNE_BRICK,4,square(B.SANDSTONE)],
+      [B.DUNE_CARVED,2,[[B.DUNE_BRICK],[B.DUNE_BRICK]]],
+      [B.DUNE_GOLD,8,surround(B.DUNE_BRICK,I.GOLD_INGOT)]
+    ].map(([id,count,pattern])=>({name:Game.blocks.NEW_BLOCK_LABELS[id],pattern,result:{id,count}}));
+  }
+
   const RECIPES = [
+    ...masonry(BLOCK,ITEM),
     {name:'Бумага',pattern:[[BLOCK.PLANK]],result:{id:ITEM.PAPER,count:4}},
     {name:'Снежки',pattern:[[BLOCK.SNOW]],result:{id:ITEM.SNOWBALL,count:4}},
     {name:'Снег',pattern:[[ITEM.SNOWBALL,ITEM.SNOWBALL],[ITEM.SNOWBALL,ITEM.SNOWBALL]],result:{id:BLOCK.SNOW,count:1}},

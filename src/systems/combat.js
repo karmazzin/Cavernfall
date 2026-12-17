@@ -128,6 +128,7 @@
   }
 
   function applyPlayerDamage(state, amount, options = {}) {
+    if (state.player.sandTime>0 && options.attacker) return 0;
     if (options.attacker && Game.christmas?.isWorld(state)) return 0;
     if (!Number.isFinite(amount) || amount <= 0) return 0;
     if ((state.player.respawnInvuln || 0) > 0) return 0;

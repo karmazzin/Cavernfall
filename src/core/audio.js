@@ -260,6 +260,9 @@
   }
 
   Game.audio = {
+    echoNote(index) {
+      withContext(ctx=>playOscillator(ctx,{from:[293.66,369.99,440][index],duration:1.45,peak:.054}));
+    },
     realmSound,
     updateHorrorAmbience,
     stopHorrorAmbience,

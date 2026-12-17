@@ -540,5 +540,37 @@
     BLOCK_COLORS[id]=color; NEW_BLOCK_LABELS[id]=label; BREAK_TIME[id]=.12; PLACEABLE.add(id); GROUND_COVER.add(id);
   }
 
+  for (const [id,key,label,color] of [
+    [161, 'DARK_BRICK', 'Чернокаменные кирпичи', '#393341'],
+    [162, 'CHAR_LOG', 'Обугленная древесина', '#342b30'],
+    [163, 'CHAR_BOARD', 'Обугленные доски', '#4a3737'],
+    [164, 'COALS', 'Тлеющие угли', '#902f21'],
+    [165, 'ECHO_STONE', 'Эхокамень', '#453f78'],
+    [166, 'ECHO_BRICK', 'Эхокаменные кирпичи', '#514888'],
+    [167, 'ECHO_CARVED', 'Резной эхокамень', '#70579f'],
+    [168, 'ECHO_COLUMN', 'Кристаллическая колонна', '#644599'],
+    [169, 'ECHO_CLUSTER', 'Друза кристаллов эха', '#af84fa'],
+    [170, 'ECHO_WIRE', 'Проводник эха', '#383964'],
+    [171, 'GREAT_ROOT', 'Великий корень', '#70472d'],
+    [172, 'LIVE_ROOT', 'Живой корень', '#506030'],
+    [173, 'ROOT_BRICK', 'Оплетённые кирпичи', '#575940'],
+    [174, 'GLOW_VINE', 'Светящаяся лиана', '#549359'],
+    [175, 'OLD_BRICK', 'Древние каменные кирпичи', '#677974'],
+    [176, 'WET_BRICK', 'Замшелые древние кирпичи', '#536c4d'],
+    [177, 'RUNE', 'Рунная плита', '#29555b'],
+    [178, 'SEALED', 'Запечатанный камень', '#345363'],
+    [179, 'DUNE_BRICK', 'Песчаниковые кирпичи', '#c99058'],
+    [180, 'DUNE_CARVED', 'Резной песчаник', '#bb7645'],
+    [181, 'DUNE_GOLD', 'Позолоченный песчаник', '#e6a739'],
+    [182, 'AMPHORA', 'Древняя амфора', '#ae5736'],
+  ]) {
+    BLOCK[key]=id;
+    BLOCK_COLORS[id]=color;
+    NEW_BLOCK_LABELS[id]=label;
+    BREAK_TIME[id]=2;
+    PLACEABLE.add(id);
+  }
+  for(const id of [BLOCK.GLOW_VINE,BLOCK.AMPHORA,BLOCK.ECHO_CLUSTER,BLOCK.COALS]) GROUND_COVER.add(id);
+
   Game.blocks = { FLOWERS, SAPLINGS, BLOCK, BLOCK_COLORS, BREAK_TIME, PLACEABLE, NEW_BLOCK_LABELS, SEASON_WOODS, SEASON_LEAVES, GROUND_COVER };
 })();

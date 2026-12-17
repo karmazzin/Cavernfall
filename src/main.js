@@ -656,6 +656,7 @@
         return;
       }
       if (state.pause.open || state.gameOver || state.crafting.open || state.carving?.open) return;
+      if (Game.ancient.use(state)) return;
       if (!useNearbyPortal(state, input, camera) && !useNearbyWaterDome(state) && !useNearbyWaterCrystal(state, input, camera) && !useNearbyAirCrystal(state, input, camera) && !useNearbyAirEntrance(state) && !useNearbyAirThiefPortal(state) && !(useNearbyEchoShard && useNearbyEchoShard(state)) && !(useNearbyEchoTemple && useNearbyEchoTemple(state)) && !(useNearbyRootShrine && useNearbyRootShrine(state)) && !useNearbyDungeonSeal(state, input, camera) && !useNearbyPillow(state, input, camera) && !useNearbyDoor(state, input, camera) && !(useEchoCrystal && useEchoCrystal(state)) && !(useRootHeart && useRootHeart(state)) && !(useInvisibilityAmulet && useInvisibilityAmulet(state)) && !useSteamCloud(state)) eatFood(state);
     },
     restart: () => {
@@ -844,6 +845,7 @@
     Game.farming.update(state, dt);
     if (state.attackFlash > 0) state.attackFlash -= dt;
 
+    Game.ancient.update(state,dt);
     if (!dashing && !state.relics?.dash) {
       const movement = state.relics?.aim ? { ...input, keys: new Set() } : input;
       Game.layers.withLayer(state, 1, () => updatePlayer(state, movement, dt));
@@ -954,12 +956,6 @@
         const dx = mainWell.centerX * Game.constants.TILE - px;
         const dy = mainWell.baseY * Game.constants.TILE - py;
         reached = Math.hypot(dx, dy) <= Game.constants.TILE * 8;
-      } else if (state.pause.activeCompassTarget === 'pirate_treasure' && state.waterWorldMeta && state.waterWorldMeta.pirateTreasure) {
-        const treasure = state.waterWorldMeta.pirateTreasure;
-        const dx = treasure.tx * Game.constants.TILE - px;
-        const dy = treasure.ty * Game.constants.TILE - py;
-        reached = Math.hypot(dx, dy) <= Game.constants.TILE * 6;
-        if (reached) treasure.visited = true;
       } else if (state.pause.activeCompassTarget === 'air_entrance' && state.airCaves && state.airCaves.entrance) {
         const entrance = state.airCaves.entrance;
         reached = px >= entrance.x0 * Game.constants.TILE && px <= (entrance.x1 + 1) * Game.constants.TILE && py >= entrance.y0 * Game.constants.TILE && py <= (entrance.y1 + 1) * Game.constants.TILE;
@@ -984,16 +980,7 @@
       }
     }
 
-    if (state.waterWorldMeta && state.waterWorldMeta.pirateTreasure) {
-      const treasure = state.waterWorldMeta.pirateTreasure;
-      const heldSlot = state.player.hotbar[state.player.selectedSlot];
-      const holdingTreasureMap = !!(heldSlot && heldSlot.id === ITEM.TREASURE_MAP && (heldSlot.count || 0) > 0);
-      if (holdingTreasureMap && !treasure.visited) {
-        state.pause.activeCompassTarget = 'pirate_treasure';
-      } else if (state.pause.activeCompassTarget === 'pirate_treasure') {
-        state.pause.activeCompassTarget = null;
-      }
-    }
+    Game.chestSystem.updatePirateCompass(state);
     if (state.fireWorldMeta && state.fireWorldMeta.ashCache) {
       const cache = state.fireWorldMeta.ashCache;
       const heldSlot = state.player.hotbar[state.player.selectedSlot];

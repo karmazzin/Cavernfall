@@ -235,7 +235,7 @@
         targetDist = Math.hypot(zombie.anchorX - zombie.x, zombie.anchorY - zombie.y);
       }
 
-      if (sunlight && !inCave && !zombie.ashGuardian) {
+      if (sunlight && !inCave && !zombie.ashGuardian && !(zombie.pirate && zombie.inWater)) {
         zombie.burnTimer += dt;
         if (zombie.burnTimer >= 0.45) {
           zombie.burnTimer = 0;

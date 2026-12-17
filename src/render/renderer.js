@@ -879,6 +879,16 @@
           x+=n-1;
           continue;
         }
+        if (id===BLOCK.ECHO_WIRE && state.activeDimension==='underground') {
+          const temple=state.undergroundWorldMeta?.echoTemple;
+          if(temple?.ancient && Math.abs(x-temple.coreX)<=8 && y>=temple.y0 && y<=temple.y1){
+            const dx=x-temple.coreX;
+            const key=dx<0?Game.items.ITEM.DEPTH_CRYSTAL:dx>0?Game.items.ITEM.RIFT_CRYSTAL:Game.items.ITEM.LAKE_CRYSTAL;
+            const power=temple.inserted[key]?(dx<0?'#d289ff':dx>0?'#ff9b66':'#7aeafa'):'#69608a';
+            Game.ancientArt.tile(ctx,id,sx,sy,TILE,time,0,power);
+            continue;
+          }
+        }
         if (!flow && christmasTerrain && Game.christmasRenderer.drawTerrainBlock(ctx, id, sx, sy, secondLayer)) continue;
         if (!flow && secondLayer && drawSecondLayerBlock(ctx, id, sx, sy)) continue;
         ctx.save();
@@ -1017,7 +1027,8 @@
     Game.horrorRenderer?.cracks(ctx,state,renderCamera);
     Game.horrorRenderer?.draw(ctx,state,renderCamera);
     Game.wildlife?.draw(ctx,state,renderCamera);
-    drawPlayer(ctx, state, renderCamera, time);
+    Game.ancientArt?.actors(ctx,state,renderCamera,time);
+    if (!state.player.sandTime) drawPlayer(ctx, state, renderCamera, time);
     Game.horrorRenderer?.mist(ctx,state,renderCamera,canvas.width / VIEW_ZOOM,canvas.height / VIEW_ZOOM);
 
     if (state.firePyramid && state.firePyramid.ritual && state.firePyramid.ritual.active) {
@@ -1061,6 +1072,7 @@
 
     ctx.restore();
 
+    if (input?.hideHud) return;
     if (state.attackFlash > 0) {
       ctx.fillStyle = `rgba(255,0,0,${state.attackFlash * 0.5})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);

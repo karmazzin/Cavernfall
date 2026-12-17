@@ -4217,38 +4217,15 @@
   }
 
   function buildBurnedTower(state, centerX, floorY) {
-    const x0 = centerX - 6;
-    const x1 = centerX + 6;
-    const topY = floorY - 19;
-    const landingY = floorY - 1;
-    for (let tx = x0; tx <= x1; tx += 1) {
-      for (let ty = topY; ty <= landingY; ty += 1) {
-        const shell = tx === x0 || tx === x1 || ty === topY || ty === landingY || (tx >= centerX - 1 && tx <= centerX + 1 && ty >= floorY - 4);
-        setBlock(state, tx, ty, shell ? BLOCK.BLACKSTONE : BLOCK.AIR);
-      }
-      setBlock(state, tx, landingY + 1, BLOCK.ASH_STONE);
-    }
-    for (let tx = centerX - 4; tx <= centerX + 4; tx += 1) {
-      setBlock(state, tx, floorY - 13, BLOCK.BASALT);
-      setBlock(state, tx, floorY - 7, BLOCK.BASALT);
-    }
-    for (let ty = topY + 2; ty <= floorY - 2; ty += 1) setBlock(state, centerX - 4, ty, BLOCK.LADDER);
-    for (let ty = floorY - 4; ty <= floorY - 2; ty += 1) {
-      setBlock(state, x0, ty, BLOCK.AIR);
-      setBlock(state, x0 + 1, ty, BLOCK.AIR);
-    }
-    setBlock(state, x0 + 2, floorY - 3, BLOCK.TORCH);
-    setBlock(state, centerX + 3, floorY - 14, BLOCK.TORCH);
-    setBlock(state, centerX - 3, floorY - 8, BLOCK.TORCH);
-    setBlock(state, centerX, topY + 1, BLOCK.TORCH);
-
+    const {x0,x1,topY}=Game.ancientSites.tower(state,centerX,floorY);
     const chestPositions = [
       [centerX + 2, floorY - 2],
       [centerX - 1, floorY - 14],
       [centerX + 1, topY + 2],
     ];
     for (const [tx, ty] of chestPositions) {
-      setBlock(state, tx, ty, BLOCK.CHEST);
+      setBlock(state, tx, ty, BLOCK.AIR);
+      setBlock(state, tx, ty, BLOCK.CHEST, 1);
       ensureChestAt(state, tx, ty, null);
       clearChestSlots(state.chests[chestKey(tx, ty)]);
     }
@@ -4272,14 +4249,8 @@
   }
 
   function buildAshCache(state, tx, floorY) {
-    const ty = Math.min(WORLD_H - 4, floorY + 10);
-    for (let xx = tx - 2; xx <= tx + 2; xx += 1) {
-      for (let yy = ty - 2; yy <= ty + 2; yy += 1) {
-        if (xx === tx && yy === ty) continue;
-        if (yy >= WORLD_H - 1) continue;
-        setBlock(state, xx, yy, yy <= ty ? BLOCK.ASH_STONE : BLOCK.BASALT);
-      }
-    }
+    const ty = Math.min(WORLD_H - 5, floorY + 13);
+    Game.ancientSites.vault(state,tx,ty);
     setBlock(state, tx, ty, BLOCK.CHEST);
     ensureChestAt(state, tx, ty, null);
     const chest = state.chests[chestKey(tx, ty)];
@@ -5283,56 +5254,6 @@
     }
   }
 
-  function buildEchoTemple(state, centerX, baseY) {
-    const width = 26;
-    const height = 12;
-    const x0 = centerX - Math.floor(width / 2);
-    const x1 = x0 + width - 1;
-    const y1 = baseY;
-    const y0 = y1 - height + 1;
-    for (let tx = x0; tx <= x1; tx += 1) {
-      for (let ty = y0; ty <= y1; ty += 1) {
-        const border = tx === x0 || tx === x1 || ty === y0 || ty === y1;
-        setBlock(state, tx, ty, border ? BLOCK.BLACKSTONE : BLOCK.AIR);
-      }
-    }
-    for (let tx = x0 + 3; tx <= x1 - 3; tx += 1) setBlock(state, tx, y1 - 1, BLOCK.DEEPSTONE);
-    const coreX = centerX;
-    const coreY = y1 - 2;
-    setBlock(state, coreX, coreY, BLOCK.ECHO_CORE);
-    return { x0, x1, y0, y1, centerX, coreX, coreY };
-  }
-
-  function buildRootShrine(state, centerX, baseY) {
-    const width = 30;
-    const height = 16;
-    const x0 = centerX - Math.floor(width / 2);
-    const x1 = x0 + width - 1;
-    const y1 = baseY;
-    const y0 = y1 - height + 1;
-    for (let tx = x0; tx <= x1; tx += 1) {
-      for (let ty = y0; ty <= y1; ty += 1) {
-        const border = tx === x0 || tx === x1 || ty === y0 || ty === y1;
-        setBlock(state, tx, ty, border ? BLOCK.ROOT_STONE : BLOCK.AIR);
-      }
-    }
-    for (let tx = x0 + 2; tx <= x1 - 2; tx += 1) setBlock(state, tx, y1 - 1, BLOCK.ROOT_STONE);
-    for (let ty = y0 + 2; ty <= y1 - 2; ty += 1) {
-      setBlock(state, centerX - 10, ty, BLOCK.GREAT_TREE_WOOD);
-      setBlock(state, centerX + 10, ty, BLOCK.GREAT_TREE_WOOD);
-    }
-    const nodes = [
-      { tx: centerX - 9, ty: y1 - 2 },
-      { tx: centerX, ty: y0 + 3 },
-      { tx: centerX + 9, ty: y1 - 2 },
-    ];
-    for (const node of nodes) setBlock(state, node.tx, node.ty, BLOCK.ROOT_NODE);
-    const coreX = centerX;
-    const coreY = y1 - 2;
-    setBlock(state, coreX, coreY, BLOCK.ROOT_CORE);
-    return { x0, x1, y0, y1, centerX, coreX, coreY, nodes };
-  }
-
   function generateUndergroundDimension(state) {
     const { WORLD_W } = Game.constants;
     state.world = createGrid();
@@ -5557,7 +5478,7 @@
     }
 
     const castle = buildUndergroundCastle(state, Math.floor(WORLD_W * 0.18), baseY - 1);
-    const echoTemple = buildEchoTemple(state, Math.floor((crystalX0 + crystalX1) / 2), Math.min(state.surfaceAt[Math.floor((crystalX0 + crystalX1) / 2)] + 1, baseY + 1));
+    const echoTemple = Game.ancientSites.sanctum(state, Math.floor((crystalX0 + crystalX1) / 2), Math.min(state.surfaceAt[Math.floor((crystalX0 + crystalX1) / 2)] + 1, baseY + 1));
     const echoShardDepth = { tx: crystalX0 + 9, ty: Math.max(10, state.surfaceAt[crystalX0 + 9] - 4), itemId: ITEM.DEPTH_CRYSTAL };
     const echoShardLake = { tx: Math.floor((lakeX0 + lakeX1) / 2), ty: Math.max(10, state.surfaceAt[Math.floor((lakeX0 + lakeX1) / 2)] - 4), itemId: ITEM.LAKE_CRYSTAL };
     const echoShardRift = { tx: Math.floor((lavaX0 + lavaX1) / 2), ty: Math.max(10, state.surfaceAt[Math.floor((lavaX0 + lavaX1) / 2)] - 5), itemId: ITEM.RIFT_CRYSTAL };
@@ -5565,7 +5486,7 @@
       setBlock(state, shard.tx, shard.ty + 1, BLOCK.ECHO_SHARD_PEDESTAL);
       setBlock(state, shard.tx, shard.ty, BLOCK.ECHO_CORE);
     }
-    const rootShrine = buildRootShrine(state, Math.floor((rootsX0 + gardenX0) / 2), Math.min(WORLD_H - 10, gardenGroundY + 24));
+    const rootShrine = Game.ancientSites.sanctum(state, Math.floor((rootsX0 + gardenX0) / 2), Math.min(WORLD_H - 10, gardenGroundY + 24),true);
     const keepers = [
       { x: Math.floor((lakeX0 + lakeX1) / 2) * TILE - 8, y: (state.surfaceAt[Math.floor((lakeX0 + lakeX1) / 2)] - 2) * TILE, w: 16, h: 24, dir: 1, kind: 'lake', anchorPhase: 0.15 },
       { x: Math.floor((crystalX0 + crystalX1) / 2) * TILE - 8, y: (Math.min(state.surfaceAt[Math.floor((crystalX0 + crystalX1) / 2)], baseY) - 2) * TILE, w: 16, h: 24, dir: 1, kind: 'crystal', anchorPhase: 0.4 },

@@ -370,6 +370,7 @@
       if (temple.inserted[itemId]) continue;
       if (countItem(state, itemId) > 0) {
         removeItem(state, itemId, 1);
+        Game.audio?.echoNote?.(needed.indexOf(itemId));
         temple.inserted[itemId] = true;
         state.ui.noticeText = `Ядро эха приняло ${getItemDefinition(itemId).label}.`;
         state.ui.noticeTimer = 3.5;
@@ -384,6 +385,7 @@
         return true;
       }
       temple.rewardGiven = true;
+      Game.audio?.realmSound?.('heal');
       state.ui.noticeText = 'Ядро эха пробудилось. Ты получил Кристалл эха.';
       state.ui.noticeTimer = 5;
       return true;

@@ -43,6 +43,8 @@
 
 
   function getBlockDrop(blockId, state, tx, ty) {
+    if (blockId === BLOCK.AMPHORA && Game.items.getItemDefinition(selectedToolId(state))?.toolType !== 'pickaxe')
+      return {id:ITEM.COIN,count:1};
     if (blockId === BLOCK.TORCH) return { id: BLOCK.TORCH, count: 1 };
     if (blockId === BLOCK.STALAGMITE) return { id: BLOCK.STALACTITE, count: 1 };
     const carved = state.carvedPumpkins?.[`${tx},${ty}`];
@@ -681,7 +683,7 @@
   }
 
   function handleMouse(state, input, camera, dt) {
-    if (isSpectator(state)) {
+    if (isSpectator(state) || state.player.sandTime>0) {
       state.breaking = null;
       input.mouse.justPressed = false;
       return;
@@ -726,6 +728,11 @@
       return;
     }
 
+    if (!rightClick && dist<=110 && Game.ancient?.hit(state,pointer.worldX,pointer.worldY)) {
+      state.breaking=null;
+      input.mouse.justPressed=false;
+      return;
+    }
     if (state._berryHarvestLatch && !input.mouse.justPressed) {state.breaking=null;return;}
     state._berryHarvestLatch=false;
     if(input.mouse.justPressed&&(rightClick||state.ui.controlMode==='touch')){
@@ -984,6 +991,11 @@
     const heldId = selectedItemId(state);
     const mounting = !rightClick && Game.layers.canMountTorch(state, tx, ty, heldId, placementLayer);
     const block = mounting ? BLOCK.AIR : getBlock(state, tx, ty);
+    if (Game.ancient?.locked(state,tx,ty,block)) {
+      state.breaking=null;
+      input.mouse.justPressed=false;
+      return;
+    }
     const heldDef = Game.items.getItemDefinition(heldId);
     if (!rightClick && heldDef?.kind === 'bucket') {
       if (input.mouse.justPressed) useBucket(state, tx, ty, placementLayer, heldDef);
