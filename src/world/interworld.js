@@ -12,9 +12,9 @@
   }
   function landscape(s,floor,ceil,ash,garden){
     const p=brush(s),rand=G.math.rand;
-    const ranges=[ash,garden];
-    for(let i=100;i<3250;i+=Math.floor(rand(225,430))){
-      if(i>1250&&i<2130)continue;
+    const ranges=[ash,garden],width=s.world[0].length,center=Math.floor(width/2);
+    for(let i=100;i<width-110;i+=Math.floor(rand(225,430))){
+      if(i>center-430&&i<center+450)continue;
       ranges.push({x0:i,x1:i+Math.floor(rand(54,108)),garden:rand(0,1)<.5});
     }
     garden.garden=true;
@@ -36,7 +36,7 @@
         for(let i=1;i<=4;i++)p(x+4,i-y,g?B.EMBER_FLOWER:B.DRY_BUSH,3);
       }
     }
-    for(let x=4;x<3350;x+=Math.floor(rand(6,18))){
+    for(let x=4;x<width-10;x+=Math.floor(rand(6,18))){
       const n=Math.floor(rand(3,10));
       for(let j=0;j<n;j++)for(let i=-1;i<=1;i++)if(j<n-4*Math.abs(i))p(x+i,-ceil[x]-j,B.BASALT);
       if(s.biomeAt[x]==='blazing_gardens')for(let j=0;j<6;j++)p(x,-ceil[x]-n-j,B.VINE,3);
@@ -46,7 +46,7 @@
     }
   }
 
-  function house(s,kind,c,y,r,v){
+  function house(s,kind,c,y,r,v,bedX=c-r+2){
     const wet=kind==='water',sky=kind==='air',fire=kind==='fire';
     const [wall,trim,back,light]={
       water:[B.WATER_FRAME,B.CORAL_STONE,B.BLUE_CORAL,B.GLOW_ALGAE],
@@ -72,7 +72,7 @@
       if(d===r-2)p(x,4,light,2);
       if(d===r-1)p(x,1,wet?(v%2?B.PINK_CORAL:B.BLUE_CORAL):sky?B.PINK_FLOWERS:trim,2);
     }
-    p(-r+2,1,B.PILLOW);
+    p(bedX-c,1,B.PILLOW);
     if(sky)p(r-2,1,B.CHEST);
     if(fire||kind==='underground')p(r-2,1,B.FURNACE,2);
   }
@@ -211,7 +211,12 @@
     if(k==='fire')fire(s);
     if(k==='end')tree(s);
     if(k==='water'||k==='air'){
-      m.houses.forEach((h,i)=>house(s,k,h.centerX,h.baseY,Math.floor((h.x1-h.x0)/2),i%4));
+      m.houses.forEach((h,i)=>house(s,k,h.centerX,h.baseY,Math.floor((h.x1-h.x0)/2),i%4,h.bedX));
+      if(k==='air'){
+        // Keep the landing solid and put the gateway above the floor of the central house.
+        m.portalY-=2;
+        brush(s,m.portalX,m.portalY)(0,0,B.AIR_DIMENSION_PORTAL);
+      }
       (k==='water'?s.waterfolk:s.windfolk).forEach((e,i)=>e.outfit=i%5);
     }
     if(k==='underground'){

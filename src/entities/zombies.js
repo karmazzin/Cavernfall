@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, WORLD_W, MAX_ZOMBIES, GRAVITY } = Game.constants;
+  const { TILE, MAX_ZOMBIES, GRAVITY } = Game.constants;
   const { rand, clamp, aabb } = Game.math;
   const { moveEntity } = Game.physics;
   const { phaseInfo } = Game.dayCycle;
@@ -63,7 +63,7 @@
     if (state.zombies.length >= (MAX_ZOMBIES * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1))) return;
 
     const dir = Math.random() < 0.5 ? -1 : 1;
-    const tx = clamp(Math.floor(state.player.x / TILE) + dir * Math.floor(rand(8, 15)), 2, WORLD_W - 3);
+    const tx = clamp(Math.floor(state.player.x / TILE) + dir * Math.floor(rand(8, 15)), 2, Game.constants.WORLD_W - 3);
     const sy = state.surfaceAt[tx] - 2;
     if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) return;
     if (isLitAt(state, tx, sy + 1)) return;
@@ -79,7 +79,7 @@
     const playerTy = Math.floor((state.player.y + state.player.h / 2) / TILE);
 
     for (let attempt = 0; attempt < 60; attempt += 1) {
-      const tx = clamp(playerTx + Math.floor(rand(-22, 23)), 2, WORLD_W - 3);
+      const tx = clamp(playerTx + Math.floor(rand(-22, 23)), 2, Game.constants.WORLD_W - 3);
       const feetTy = clamp(playerTy + Math.floor(rand(-14, 15)), 16, state.world.length - 3);
       if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) continue;
       const headTy = feetTy - 1;
@@ -117,7 +117,7 @@
     if (!hall) return;
     const dir = Math.random() < 0.5 ? -1 : 1;
     for (let group = 0; group < 2; group += 1) {
-      const tx = clamp(hall.x + dir * Math.floor(rand(hall.halfW + 8, hall.halfW + 14)) + group * dir, 2, WORLD_W - 3);
+      const tx = clamp(hall.x + dir * Math.floor(rand(hall.halfW + 8, hall.halfW + 14)) + group * dir, 2, Game.constants.WORLD_W - 3);
       const headTy = clamp(hall.y + hall.halfH - 2 + Math.floor(rand(-1, 2)), 16, state.world.length - 4);
       if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) continue;
       if (isLitAt(state, tx, headTy + 1)) continue;
@@ -146,7 +146,7 @@
     if (state.zombies.length >= (MAX_ZOMBIES * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1)) || !state.humanSettlements || !state.humanSettlements.villages.length) return;
     const village = state.humanSettlements.villages[Math.floor(rand(0, state.humanSettlements.villages.length))];
     const dir = Math.random() < 0.5 ? -1 : 1;
-    const tx = clamp((dir < 0 ? village.bounds.x0 : village.bounds.x1) + dir * Math.floor(rand(4, 8)), 2, WORLD_W - 3);
+    const tx = clamp((dir < 0 ? village.bounds.x0 : village.bounds.x1) + dir * Math.floor(rand(4, 8)), 2, Game.constants.WORLD_W - 3);
     const sy = state.surfaceAt[tx] - 2;
     if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) return;
     if (isLitAt(state, tx, sy + 1)) return;

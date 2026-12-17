@@ -1,6 +1,6 @@
 (() => {
   const G = window.MC2D;
-  const { TILE: T, CYCLE, GRAVITY, WORLD_W } = G.constants;
+  const { TILE: T, CYCLE, GRAVITY } = G.constants;
   const tiers = ['wood', 'stone', 'iron', 'diamond', 'friendship', 'steam'];
   const isWorld = s => s?.worldMeta?.worldType === 'christmas';
   function isAvailable(location = window.location, date = new Date()) {
@@ -114,7 +114,7 @@
         if (m.onGround && G.world.blockSolid(G.world.getBlock(s, front, feet - 1))) m.vy = -280;
         m.vy = m.inWater ? -90 : (m.vy || 0) + GRAVITY * dt;
         G.physics.moveEntity(s, m, dt);
-        m.x = Math.max(0, Math.min(WORLD_W * T - m.w, m.x));
+        m.x = Math.max(0, Math.min(G.constants.WORLD_W * T - m.w, m.x));
         G.mobUtils.applyMobEnvironmentDamage(s, m, dt, was, vy);
       });
     }

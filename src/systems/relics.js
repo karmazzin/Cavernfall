@@ -1,6 +1,6 @@
 (() => {
   const G = window.MC2D;
-  const { TILE: T, WORLD_W, WORLD_H } = G.constants;
+  const { TILE: T, WORLD_H } = G.constants;
   const { EMBER_CORE, FOUR_ELEMENTS_ARTIFACT } = G.items.ITEM;
   const directions = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space'];
   const colors = ['#d6924c', '#defaff', '#309aff', '#ff5327'];
@@ -94,7 +94,7 @@
     p.stepUpHeight = 0;
     p.respawnInvuln = Math.max(p.respawnInvuln || 0, dt + 0.01);
     G.physics.moveEntity(s, p, Math.min(d.left, dt));
-    p.x = Math.max(0, Math.min(p.x, WORLD_W * T - p.w));
+    p.x = Math.max(0, Math.min(p.x, G.constants.WORLD_W * T - p.w));
     p.y = Math.max(0, Math.min(p.y, WORLD_H * T - p.h));
     r.trail.points.push(center(p));
     d.left -= dt;

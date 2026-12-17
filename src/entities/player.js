@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, WORLD_W, GRAVITY, PLAYER_SPEED, JUMP_SPEED, SWIM_SPEED } = Game.constants;
+  const { TILE, GRAVITY, PLAYER_SPEED, JUMP_SPEED, SWIM_SPEED } = Game.constants;
   const { BLOCK } = Game.blocks;
   const { clamp } = Game.math;
   const { getBlock, getLocationInfo } = Game.world;
@@ -94,7 +94,7 @@
       else if (flyingDown) player.vy = flightSpeed;
       player.x += player.vx * dt;
       player.y += player.vy * dt;
-      player.x = clamp(player.x, 0, WORLD_W * TILE - player.w);
+      player.x = clamp(player.x, 0, Game.constants.WORLD_W * TILE - player.w);
       player.y = clamp(player.y, 0, state.world.length * TILE - player.h);
       player.stepUpHeight = 0;
       player.lavaSoundTimer = 0;
@@ -164,7 +164,7 @@
     player.crossingLadder = false;
     Game.caveFeatures?.landing(state, preMoveVy);
     player.stepUpHeight = 0;
-    player.x = clamp(player.x, 0, WORLD_W * TILE - player.w);
+    player.x = clamp(player.x, 0, Game.constants.WORLD_W * TILE - player.w);
 
     if (!creative && !wasOnGround && player.onGround && !player.inWater && preMoveVy > 700) {
       const footTx = Math.floor((player.x + player.w / 2) / TILE);

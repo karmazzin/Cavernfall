@@ -13,9 +13,21 @@
     return true;
   }
 
+  function returnWaterCrystal(state) {
+    const delivered = addToInventory(state, Game.blocks.BLOCK.WATER_CRYSTAL, 1);
+    if (state.waterCaves) state.waterCaves.crystalPending = !delivered;
+    state.ui.noticeText = delivered ? 'Кракен повержен. Кристалл воды возвращён.'
+      : 'Кракен повержен. Освободи ячейку для Кристалла воды.';
+    state.ui.noticeTimer = 4.5;
+  }
+
   function updateKraken(state, dt) {
     const kraken = state.kraken;
-    if (!kraken) return;
+    if (!kraken) {
+      if (state.waterCaves?.crystalPending && (state._interactionLayer || 1) === Game.layers.layerOf(state.player)
+          && Game.inventory.getStorageSlots(state).some(Game.inventory.isSlotEmpty)) returnWaterCrystal(state);
+      return;
+    }
     if (isPlayerUndetectable && isPlayerUndetectable(state)) return;
     if (Game.wildlife?.applyBossFright(state, kraken, dt)) return;
     const playerCx = state.player.x + state.player.w / 2;
@@ -99,10 +111,8 @@
 
     Game.wildlife?.confineToWorld(state, kraken);
     if (kraken.hp <= 0) {
-      addToInventory(state, Game.blocks.BLOCK.WATER_CRYSTAL, 1);
       if (state.waterCaves) state.waterCaves.krakenDefeated = true;
-      state.ui.noticeText = 'Кракен повержен. Кристалл воды возвращён.';
-      state.ui.noticeTimer = 4.5;
+      returnWaterCrystal(state);
       state.kraken = null;
     }
   }

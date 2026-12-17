@@ -89,10 +89,16 @@
         const dx = (windy.x + windy.w / 2) - (state.player.x + state.player.w / 2);
         const dy = (windy.y + windy.h / 2) - (state.player.y + state.player.h / 2);
         if (Math.hypot(dx, dy) <= 96) {
+          // Spending five winds may itself free the slot for the amulet.
+          removeItem(state, ITEM.LOST_WIND, 5);
+          if (!countItem(state, ITEM.INVISIBILITY_AMULET) && !addToInventory(state, ITEM.INVISIBILITY_AMULET, 1)) {
+            addToInventory(state, ITEM.LOST_WIND, 5);
+            state.ui.noticeText = 'Воздушный король: Освободи место для Амулета невидимости.';
+            state.ui.noticeTimer = 3;
+            continue;
+          }
           meta.lostWindsDelivered = true;
           meta.invisibilityAmuletGiven = true;
-          removeItem(state, ITEM.LOST_WIND, 5);
-          if (countItem(state, ITEM.INVISIBILITY_AMULET) <= 0) addToInventory(state, ITEM.INVISIBILITY_AMULET, 1);
           state.ui.noticeText = 'Воздушный король: Ты вернул потерянные ветра. Прими Амулет невидимости.';
           state.ui.noticeTimer = 6;
         }

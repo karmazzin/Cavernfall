@@ -57,3 +57,16 @@ test('HUD displays catalog labels for every biome rather than a plains fallback'
    }
   }
  });
+
+test('Long king dialogue wraps within the screen and avoids the HUD',()=>{
+ for(const width of [360,960,1280]){
+  const {G,canvas,ctx,rectangles,texts}=fixture(),s=G.state.createGameState();
+  canvas.width=width;
+  s.ui.noticeText='Воздушный король: Возьми магнит в руку, чтобы найти портал. Верни пять потерянных ветров.';
+  G.uiRenderer.drawUI(ctx,canvas,s,{phase:'day'});
+  const [x,y,w,h]=rectangles.at(-1),[px,py,pw,ph]=rectangles[0];
+  assert.ok(x>=0&&x+w<=width&&y+h<=canvas.height);
+  assert.ok(x>=px+pw||y>=py+ph);
+  assert.equal(texts.slice(texts.findIndex(t=>t.startsWith('Воздушный король'))).join(' '),s.ui.noticeText);
+ }
+});

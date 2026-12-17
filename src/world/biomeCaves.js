@@ -1,6 +1,6 @@
 (() => {
   const G = window.MC2D, B = G.blocks.BLOCK;
-  const { WORLD_W, WORLD_H } = G.constants;
+  const { WORLD_H } = G.constants;
   const offset = x => Math.round(Math.sin(x / 37) * 2 + Math.sin(x / 13) * 1.2);
   const top = (s,x) => s.surfaceAt[x] + 4;
   const bottom = x => 52 + offset(x);
@@ -11,7 +11,7 @@
     let b = biomes[x];
     // Legacy all-field worlds have no surrounding biome to search for.
     if (b === 'field' && s.worldMeta?.worldType === 'single_biome' && s.worldMeta.singleBiome === 'field') return 'plains';
-    if (localZones.has(b)) for (let d = 1; d < WORLD_W; d++) {
+    if (localZones.has(b)) for (let d = 1; d < G.constants.WORLD_W; d++) {
       const next = [biomes[x-d],biomes[x+d]].find(v => v && !localZones.has(v));
       if (next) { b = next; break; }
     }
@@ -41,7 +41,7 @@
   }
   const natural = new Set([B.AIR,B.STONE,B.DIRT,B.GRASS,B.SNOW,B.SAND,B.SANDSTONE,B.MOSS,B.MUD,B.ICE,B.LIMESTONE,B.COAL_ORE,B.IRON_ORE,B.GOLD_ORE,B.WATER,B.VINE,B.FERN,B.PACKED_ICE,B.MOSSY_STONE,B.SILTY_STONE,B.REED,B.LILY]);
   function safeRect(s,x0,y0,x1,y1) {
-    if (x0 < 2 || x1 >= WORLD_W-2 || y0 < 2 || y1 >= WORLD_H-2) return false;
+    if (x0 < 2 || x1 >= G.constants.WORLD_W-2 || y0 < 2 || y1 >= WORLD_H-2) return false;
     for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++) {
       if (y < s.surfaceAt[x]+7 || y > bottom(x) || protectedAt(s,x,y) || !natural.has(s.world[y][x]) || G.layers.at(s,x,y)!==1) return false;
     }
@@ -74,7 +74,7 @@
   const hostRock = new Set([B.STONE,B.DIRT,B.SANDSTONE,B.SAND,B.MOSS,B.MUD,B.PODZOL,B.ICE,B.LIMESTONE]);
 
   function carveChambers(s,put) {
-    for(let cx=16;cx<WORLD_W-16;cx+=23) {
+    for(let cx=16;cx<G.constants.WORLD_W-16;cx+=23) {
       const style=at(s,cx,44);
       if(style==='cave'||!safeRect(s,cx-8,38,cx+8,50))continue;
       // Do not flood or widen a chamber across a neighbouring biome.
@@ -94,7 +94,7 @@
       }
     }
     // Give existing wet caves pools too, rather than relying on extra chambers.
-    for(let x=8;x<WORLD_W-8;x+=17)for(let y=Math.max(36,top(s,x)+2);y<bottom(x)-1;y++) {
+    for(let x=8;x<G.constants.WORLD_W-8;x+=17)for(let y=Math.max(36,top(s,x)+2);y<bottom(x)-1;y++) {
       if(at(s,x,y)!=='wet_caves')continue;
       let safe=true;
       for(let xx=x-4;xx<=x+4&&safe;xx++) {
@@ -110,7 +110,7 @@
   }
 
   function fillHostRock(s,put) {
-    for(let x=0;x<WORLD_W;x++) {
+    for(let x=0;x<G.constants.WORLD_W;x++) {
       const material=materialFor(at(s,x,bottom(x)));
       if(material===B.STONE)continue;
       for(let y=top(s,x);y<=bottom(x);y++) {
@@ -125,7 +125,7 @@
   }
 
   function decorate(s,put) {
-    for(let x=2;x<WORLD_W-2;x++)for(let y=top(s,x);y<=bottom(x);y++) {
+    for(let x=2;x<G.constants.WORLD_W-2;x++)for(let y=top(s,x);y<=bottom(x);y++) {
       if(y<2||y>=WORLD_H-2||protectedAt(s,x,y)||G.layers.at(s,x,y)!==1)continue;
       const style=at(s,x,y),id=s.world[y][x],above=s.world[y-1][x];
       if(style==='desert_caves'&&id===B.SANDSTONE&&above===B.AIR)put(x,y,B.SAND);
@@ -133,7 +133,7 @@
       if(style==='lush_caves'&&id===B.MOSSY_STONE&&above===B.AIR&&x%3===0)put(x,y,B.MOSS);
       if(style==='wet_caves'&&id===B.SILTY_STONE&&[B.AIR,B.WATER].includes(above))put(x,y,B.MUD);
     }
-    for(let x=2;x<WORLD_W-2;x++)for(let y=Math.max(2,top(s,x));y<bottom(x);y++) {
+    for(let x=2;x<G.constants.WORLD_W-2;x++)for(let y=Math.max(2,top(s,x));y<bottom(x);y++) {
       if(s.world[y][x]!==B.AIR||protectedAt(s,x,y)||G.layers.at(s,x,y)!==1)continue;
       const style=at(s,x,y),above=s.world[y-1][x],below=s.world[y+1][x];
       const wet=style==='wet_caves',lush=style==='lush_caves';
@@ -169,7 +169,7 @@
     fillHostRock(s,put);
     // Stamp discoveries before plants and formations so those don't suppress rooms.
     let last=-100;
-    for(let x=20;x<WORLD_W-20;x+=5) {
+    for(let x=20;x<G.constants.WORLD_W-20;x+=5) {
       const b=surfaceBiome(s,x),kind=b==='desert'?'tomb':b==='swamp'||b==='jungle'?'shrine':null;
       if(!kind||x-last<100)continue;
       if(surfaceBiome(s,x-12)!==b||surfaceBiome(s,x+12)!==b)continue;

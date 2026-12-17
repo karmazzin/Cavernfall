@@ -1,6 +1,6 @@
 (() => {
   const G = window.MC2D;
-  const { WORLD_W } = G.constants;
+
   function shape(s, guarantee = false) {
     s.cavesMountains = { version: 1, valleys: [], structures: [], baseBiomes: [] };
     // Reserve enough room for both slopes, the settlement and its fields.
@@ -8,7 +8,7 @@
       const totals = {};
       for (const b of s.biomeAt) totals[b] = (totals[b] || 0) + 1;
       let best = null;
-      for (let start = 24; start < WORLD_W - 324; start += 4) {
+      for (let start = 24; start < G.constants.WORLD_W - 324; start += 4) {
         const counts = {};
         for (let x = start; x < start + 300; x++) counts[s.biomeAt[x]] = (counts[s.biomeAt[x]] || 0) + 1;
         if (counts.volcano || Object.entries(counts).some(([b,n]) => b !== 'mountains' && totals[b] - n < Math.min(40, totals[b]))) continue;
@@ -19,10 +19,10 @@
       const start = best ? best.start : 40;
       for (let x = start; x < start + 300; x++) s.biomeAt[x] = 'mountains';
     }
-    for (let start = 0; start < WORLD_W;) {
+    for (let start = 0; start < G.constants.WORLD_W;) {
       let end = start;
       const b = s.biomeAt[start];
-      while (end + 1 < WORLD_W && s.biomeAt[end + 1] === b) end++;
+      while (end + 1 < G.constants.WORLD_W && s.biomeAt[end + 1] === b) end++;
       if (b === 'mountains') {
         for (let x = start; x <= end; x++) s.climateAt[x] = 'temperate';
         if (end - start >= 279) {

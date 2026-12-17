@@ -9,6 +9,13 @@
     return phaseInfo(state).phase === 'night';
   }
 
+  function giveQuestItem(state, id) {
+    if (countItem(state, id) > 0 || addToInventory(state, id, 1)) return true;
+    state.ui.noticeText = 'Освободи место в инвентаре, чтобы получить предмет от Короля воды.';
+    state.ui.noticeTimer = 3;
+    return false;
+  }
+
   function updateWaterfolk(state, dt) {
     if (state.activeDimension !== 'water' || !Array.isArray(state.waterfolk)) return;
     const meta = state.waterWorldMeta || {};
@@ -50,8 +57,8 @@
         const dx = (waterfolk.x + waterfolk.w / 2) - (state.player.x + state.player.w / 2);
         const dy = (waterfolk.y + waterfolk.h / 2) - (state.player.y + state.player.h / 2);
         if (Math.hypot(dx, dy) <= 96) {
+          if (!giveQuestItem(state, ITEM.MAGIC_GARDEN_MAP)) continue;
           meta.questGiven = true;
-          if (countItem(state, ITEM.MAGIC_GARDEN_MAP) <= 0) addToInventory(state, ITEM.MAGIC_GARDEN_MAP, 1);
           state.pause.activeCompassTarget = 'golden_garden';
           state.ui.noticeText = 'Король воды: У нас все заболели. Возьми карту к волшебному саду и принеси лекарство.';
           state.ui.noticeTimer = 6;
@@ -63,9 +70,9 @@
         const dx = (waterfolk.x + waterfolk.w / 2) - (state.player.x + state.player.w / 2);
         const dy = (waterfolk.y + waterfolk.h / 2) - (state.player.y + state.player.h / 2);
         if (Math.hypot(dx, dy) <= 96) {
+          if (!giveQuestItem(state, ITEM.MAIN_WELL_MAP)) continue;
           meta.medicineDelivered = true;
           meta.mainWellMapGiven = true;
-          if (countItem(state, ITEM.MAIN_WELL_MAP) <= 0) addToInventory(state, ITEM.MAIN_WELL_MAP, 1);
           state.pause.activeCompassTarget = 'main_well';
           state.ui.noticeText = state.worldMeta.interworld
             ? 'Король воды: Главный колодец в 64 блоках слева от стены замка. Вылей туда лекарство.'
@@ -79,8 +86,8 @@
         const dx = (waterfolk.x + waterfolk.w / 2) - (state.player.x + state.player.w / 2);
         const dy = (waterfolk.y + waterfolk.h / 2) - (state.player.y + state.player.h / 2);
         if (Math.hypot(dx, dy) <= 96) {
+          if (!giveQuestItem(state, ITEM.STEAM_AMULET)) continue;
           meta.steamAmuletGiven = true;
-          if (countItem(state, ITEM.STEAM_AMULET) <= 0) addToInventory(state, ITEM.STEAM_AMULET, 1);
           if (state.dimensions && state.dimensions.overworld && Game.generation && Game.generation.spawnAirEntrance) {
             const overworld = state.dimensions.overworld;
             overworld.activeDimension = 'overworld';

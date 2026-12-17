@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, WORLD_H, WORLD_W } = Game.constants;
+  const { TILE, WORLD_H } = Game.constants;
   const { BLOCK } = Game.blocks;
   const { getBlock, setBlock, liquid, blockSolid } = Game.world;
   const BURNABLE = new Set([BLOCK.WOOD, BLOCK.SPRUCE_WOOD, BLOCK.LEAF, BLOCK.SPRUCE_LEAF, BLOCK.PLANK]);
@@ -63,13 +63,13 @@
     const playerTx = Math.floor((state.player.x + state.player.w / 2) / TILE);
     const playerTy = Math.floor((state.player.y + state.player.h / 2) / TILE);
     const minX = Math.max(1, playerTx - 56);
-    const maxX = Math.min(WORLD_W - 2, playerTx + 56);
+    const maxX = Math.min(Game.constants.WORLD_W - 2, playerTx + 56);
     const minY = Math.max(1, playerTy - 42);
     const maxY = Math.min(WORLD_H - 2, playerTy + 42);
 
     function offer(x, y, id, distance, dx, dy) {
       const key = `${x},${y}`;
-      if (x < 1 || x >= WORLD_W - 1 || y >= WORLD_H - 1) return;
+      if (x < 1 || x >= Game.constants.WORLD_W - 1 || y >= WORLD_H - 1) return;
       const target = state.world[y][x];
       if (target !== BLOCK.AIR && !(target === id && flows[key] && getBlock(state, x, y) === id)) return;
       if (!moves.has(key) || moves.get(key).distance > distance) {

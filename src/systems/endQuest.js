@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, WORLD_W, WORLD_H } = Game.constants;
+  const { TILE, WORLD_H } = Game.constants;
   const { BLOCK } = Game.blocks;
   const { ITEM } = Game.items;
   const { countItem, addToInventory } = Game.inventory;
@@ -66,22 +66,36 @@
       [tx + 5, ty + 1],
       [tx - 5, ty + 1],
     ];
+    for (const offset of [-4, 4, -2, 2, -6, 6, -7, 7]) spots.push([tx + offset, ty]);
     for (const [px, py] of spots) {
-      if (px < 2 || px >= WORLD_W - 2 || py < 2 || py >= WORLD_H - 2) continue;
-      if (getBlock(state, px, py) !== BLOCK.AIR) continue;
-      if (getBlock(state, px, py + 1) === BLOCK.AIR) continue;
+      if (px < 2 || px >= Game.constants.WORLD_W - 2 || py < 2 || py >= WORLD_H - 2) continue;
+      const tile = getBlock(state, px, py);
+      if (tile !== BLOCK.AIR && !(tile === BLOCK.MOSS && Game.layers.at(state, px, py) === 3)) continue;
+      if (!blockSolid(getBlock(state, px, py + 1, 1))) continue;
       return { tx: px, ty: py };
+    }
+    // If the player built on the landing, keep the portal within reach of the chest.
+    for (const dy of [-1, -2, 0, 1]) {
+      for (const dx of [1, -1, 2, -2, 0]) {
+        if (getBlock(state, tx + dx, ty + dy) === BLOCK.AIR) return { tx: tx + dx, ty: ty + dy };
+      }
     }
     return null;
   }
 
   function ensureReturnPortal(state) {
     const meta = state.endWorldMeta;
-    if (!meta || !meta.artifactObtained || meta.elementalPortalSpawned) return false;
+    if (!meta || !meta.artifactObtained) return false;
+    const existing = meta.elementalPortal;
+    if (existing && getBlock(state, existing.tx, existing.ty, 1) === BLOCK.ELEMENTAL_RETURN_PORTAL) return false;
     const chest = meta.artifactChest;
     if (!chest) return false;
-    const spot = findPortalSpot(state, chest.tx, chest.ty) || { tx: chest.tx + 3, ty: chest.ty };
-    setBlock(state, spot.tx, spot.ty, BLOCK.ELEMENTAL_RETURN_PORTAL);
+    // Older saves can have the exit on the foliage layer, invisible to player collisions.
+    const misplaced = existing && getBlock(state, existing.tx, existing.ty) === BLOCK.ELEMENTAL_RETURN_PORTAL;
+    const spot = misplaced ? existing : findPortalSpot(state, chest.tx, chest.ty);
+    if (!spot) return false;
+    if (Game.layers.at(state, spot.tx, spot.ty) !== 1) setBlock(state, spot.tx, spot.ty, BLOCK.AIR);
+    if (!setBlock(state, spot.tx, spot.ty, BLOCK.ELEMENTAL_RETURN_PORTAL, 1)) return false;
     meta.elementalPortalSpawned = true;
     meta.elementalPortal = spot;
     state.ui.noticeText = 'Рядом открылся портал домой.';
@@ -101,11 +115,11 @@
     if (overworld && overworld.worldMeta && Number.isFinite(overworld.worldMeta.spawnX) && Number.isFinite(overworld.worldMeta.spawnY)) {
       return { tx: overworld.worldMeta.spawnX, ty: overworld.worldMeta.spawnY };
     }
-    return { tx: Math.floor(WORLD_W * 0.5), ty: Math.floor(WORLD_H * 0.5) };
+    return { tx: Math.floor(Game.constants.WORLD_W * 0.5), ty: Math.floor(WORLD_H * 0.5) };
   }
 
   function canStandAt(state, tx, ty) {
-    if (tx < 1 || tx >= WORLD_W - 1 || ty < 2 || ty >= WORLD_H - 2) return false;
+    if (tx < 1 || tx >= Game.constants.WORLD_W - 1 || ty < 2 || ty >= WORLD_H - 2) return false;
     const feet = getBlock(state, tx, ty);
     const body = getBlock(state, tx, ty - 1);
     const head = getBlock(state, tx, ty - 2);
@@ -173,8 +187,8 @@
     const meta = state.endWorldMeta;
     if (!meta.artifactObtained && hasArtifact(state)) {
       meta.artifactObtained = true;
-      ensureReturnPortal(state);
     }
+    if (meta.artifactObtained) ensureReturnPortal(state);
     ensureArtifactOwnership(state);
   }
 

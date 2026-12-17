@@ -61,8 +61,27 @@
     state.attackFlash = Math.max(state.attackFlash, 0.24);
   }
 
+  function deliverDungeonKey(state) {
+    const meta = state.fireWorldMeta;
+    if (!meta || state.fireDungeon?.released || meta.keyPending === false) return;
+    // Recover victories saved before key delivery was tracked.
+    if (!meta.keyPending && !meta.defeated) return;
+    const id = ITEM.FIRE_DUNGEON_KEY;
+    if (!Game.inventory.countItem(state, id) && !Game.inventory.addToInventory(state, id, 1)) {
+      if (!meta.keyPending || !(state.ui.noticeTimer > 0)) {
+        state.ui.noticeText = 'Освободи ячейку для ключа от огненной темницы.';
+        state.ui.noticeTimer = 4;
+      }
+      meta.keyPending = true;
+      return;
+    }
+    state.foods = state.foods.filter(drop => drop.itemId !== id);
+    meta.keyPending = false;
+  }
+
   function updateFireKing(state, dt) {
-    if (state.activeDimension !== 'fire' || !state.fireKing) return;
+    if (state.activeDimension !== 'fire') return;
+    if (!state.fireKing) return deliverDungeonKey(state);
     if (isPlayerUndetectable && isPlayerUndetectable(state)) return;
     const king = state.fireKing;
     const playerCx = state.player.x + state.player.w / 2;
@@ -167,16 +186,6 @@
     Game.wildlife?.confineToWorld(state, king);
     if (king.hp <= 0) {
       if (Game.achievementsSystem) Game.achievementsSystem.recordEvent(state, 'defeat_fire_king');
-      state.foods.push({
-        x: king.x + king.w / 2 - 5,
-        y: king.y + king.h / 2 - 5,
-        w: 10,
-        h: 10,
-        itemId: ITEM.FIRE_DUNGEON_KEY,
-        amount: 1,
-        durability: null,
-        t: 0,
-      });
       if (state.worldMeta.interworld && state.fireWorldMeta) {
         state.fireWorldMeta.defeated=true;
         state.fireGuards.forEach((g,i)=>{
@@ -187,6 +196,8 @@
         });
       }
       state.fireKing = null;
+      if (state.fireWorldMeta) state.fireWorldMeta.keyPending = true;
+      deliverDungeonKey(state);
     }
   }
 

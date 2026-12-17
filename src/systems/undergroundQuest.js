@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, WORLD_W, WORLD_H } = Game.constants;
+  const { TILE, WORLD_H } = Game.constants;
   const { BLOCK } = Game.blocks;
   const { ITEM } = Game.items;
   const { getItemDefinition } = Game.items;
@@ -37,7 +37,7 @@
     let x0 = null;
     let x1 = null;
     let groundY = Infinity;
-    for (let tx = 0; tx < WORLD_W; tx += 1) {
+    for (let tx = 0; tx < Game.constants.WORLD_W; tx += 1) {
       if (state.biomeAt[tx] !== 'great_tree_garden') continue;
       if (x0 == null) x0 = tx;
       x1 = tx;
@@ -108,18 +108,18 @@
       if (crystal) {
         keepers.push(
           { x: crystal.centerX * TILE - 8, y: (state.surfaceAt[crystal.centerX] - 2) * TILE, w: 16, h: 24, dir: 1, kind: 'crystal', anchorPhase: 0.6 },
-          { x: (crystal.x0 + 12) * TILE - 8, y: (state.surfaceAt[Math.min(WORLD_W - 1, crystal.x0 + 12)] - 2) * TILE, w: 16, h: 24, dir: -1, kind: 'crystal', anchorPhase: 1.7 }
+          { x: (crystal.x0 + 12) * TILE - 8, y: (state.surfaceAt[Math.min(Game.constants.WORLD_W - 1, crystal.x0 + 12)] - 2) * TILE, w: 16, h: 24, dir: -1, kind: 'crystal', anchorPhase: 1.7 }
         );
       }
       if (roots) {
         keepers.push(
-          { x: (roots.x0 + 8) * TILE - 8, y: (state.surfaceAt[Math.min(WORLD_W - 1, roots.x0 + 8)] - 2) * TILE, w: 16, h: 24, dir: 1, kind: 'roots', anchorPhase: 2.4 },
+          { x: (roots.x0 + 8) * TILE - 8, y: (state.surfaceAt[Math.min(Game.constants.WORLD_W - 1, roots.x0 + 8)] - 2) * TILE, w: 16, h: 24, dir: 1, kind: 'roots', anchorPhase: 2.4 },
           { x: (roots.x1 - 6) * TILE - 8, y: (state.surfaceAt[Math.max(0, roots.x1 - 6)] - 2) * TILE, w: 16, h: 24, dir: -1, kind: 'roots', anchorPhase: 3.1 }
         );
       }
       if (mushroom) {
         keepers.push(
-          { x: (mushroom.x0 + 9) * TILE - 8, y: (state.surfaceAt[Math.min(WORLD_W - 1, mushroom.x0 + 9)] - 2) * TILE, w: 16, h: 24, dir: 1, kind: 'mushroom', anchorPhase: 4.2 }
+          { x: (mushroom.x0 + 9) * TILE - 8, y: (state.surfaceAt[Math.min(Game.constants.WORLD_W - 1, mushroom.x0 + 9)] - 2) * TILE, w: 16, h: 24, dir: 1, kind: 'mushroom', anchorPhase: 4.2 }
         );
       }
       meta.keepers = keepers.map((keeper) => ({
@@ -237,7 +237,7 @@
     const gateY = Math.max(4, Math.min(WORLD_H - 10, desiredGateY));
     for (let tx = tree.x - 4; tx <= tree.x + 4; tx += 1) {
       for (let ty = gateY - 2; ty <= gateY + 8; ty += 1) {
-        if (tx < 1 || tx >= WORLD_W - 1 || ty < 1 || ty >= WORLD_H - 1) continue;
+        if (tx < 1 || tx >= Game.constants.WORLD_W - 1 || ty < 1 || ty >= WORLD_H - 1) continue;
         setBlock(state, tx, ty, BLOCK.AIR);
       }
     }
@@ -264,7 +264,7 @@
     for (let radius = 0; radius <= 10; radius += 1) {
       for (let ty = startTy - radius; ty <= startTy + radius; ty += 1) {
         for (let tx = startTx - radius; tx <= startTx + radius; tx += 1) {
-          if (tx < 1 || tx >= WORLD_W - 1 || ty < 1 || ty >= state.world.length - 2) continue;
+          if (tx < 1 || tx >= Game.constants.WORLD_W - 1 || ty < 1 || ty >= state.world.length - 2) continue;
           const b0 = getBlock(state, tx, ty);
           const b1 = getBlock(state, tx, ty + 1);
           const below = getBlock(state, tx, ty + 2);
@@ -378,8 +378,12 @@
     }
     const ready = needed.every((itemId) => temple.inserted[itemId]);
     if (ready && !temple.rewardGiven) {
+      if (!addToInventory(state, ITEM.ECHO_CRYSTAL, 1)) {
+        state.ui.noticeText = 'Освободи место для Кристалла эха и нажми E ещё раз.';
+        state.ui.noticeTimer = 4;
+        return true;
+      }
       temple.rewardGiven = true;
-      addToInventory(state, ITEM.ECHO_CRYSTAL, 1);
       state.ui.noticeText = 'Ядро эха пробудилось. Ты получил Кристалл эха.';
       state.ui.noticeTimer = 5;
       return true;
@@ -436,8 +440,12 @@
     const coreDist = Math.hypot(shrine.coreX * TILE + TILE / 2 - playerCx, shrine.coreY * TILE + TILE / 2 - playerCy);
     if (coreDist > 100) return false;
     if (shrine.activated.every(Boolean) && !shrine.rewardGiven) {
+      if (!addToInventory(state, ITEM.ROOT_HEART, 1)) {
+        state.ui.noticeText = 'Освободи место для Сердца корней и нажми E ещё раз.';
+        state.ui.noticeTimer = 4;
+        return true;
+      }
       shrine.rewardGiven = true;
-      addToInventory(state, ITEM.ROOT_HEART, 1);
       state.ui.noticeText = 'Сердце святилища открылось. Ты получил Сердце корней.';
       state.ui.noticeTimer = 5;
       return true;
@@ -489,9 +497,14 @@
     const amuletCy = fall.y + 8;
     if (Math.abs(amuletCx - playerCx) <= state.player.w * 0.8 && amuletCy >= playerCy - 4) {
       applyPlayerDamage(state, 1, { flash: 0.12 });
-      addToInventory(state, ITEM.FINAL_AMULET, 1);
+      const collected = addToInventory(state, ITEM.FINAL_AMULET, 1);
+      if (!collected) {
+        state.foods.push({ x: state.player.x, y: state.player.y, w: 10, h: 10,
+          itemId: ITEM.FINAL_AMULET, amount: 1, t: 0, layer: state.player.layer || 1 });
+      }
       meta.finalAmuletFall = null;
-      state.ui.noticeText = 'Финальный амулет упал на тебя и оказался в инвентаре.';
+      state.ui.noticeText = collected ? 'Финальный амулет упал на тебя и оказался в инвентаре.'
+        : 'Освободи ячейку и подбери Финальный амулет.';
       state.ui.noticeTimer = 4.5;
       return;
     }
@@ -615,7 +628,7 @@
     const cy = Math.floor((state.player.y + state.player.h / 2) / TILE);
     const ores = [];
     for (let ty = Math.max(0, cy - radius); ty <= Math.min(WORLD_H - 1, cy + radius); ty += 1) {
-      for (let tx = Math.max(0, cx - radius); tx <= Math.min(WORLD_W - 1, cx + radius); tx += 1) {
+      for (let tx = Math.max(0, cx - radius); tx <= Math.min(Game.constants.WORLD_W - 1, cx + radius); tx += 1) {
         const id = getBlock(state, tx, ty);
         if (!ECHO_ORE_BLOCKS.has(id)) continue;
         ores.push({ tx, ty, id });
@@ -630,7 +643,7 @@
     const cy = Math.floor((state.player.y + state.player.h / 2) / TILE);
     const passages = [];
     for (let ty = Math.max(1, cy - radius); ty <= Math.min(WORLD_H - 2, cy + radius); ty += 1) {
-      for (let tx = Math.max(1, cx - radius); tx <= Math.min(WORLD_W - 2, cx + radius); tx += 1) {
+      for (let tx = Math.max(1, cx - radius); tx <= Math.min(Game.constants.WORLD_W - 2, cx + radius); tx += 1) {
         const id = getBlock(state, tx, ty);
         if (!blockSolid(id)) continue;
         const leftAir = getBlock(state, tx - 1, ty) === BLOCK.AIR;

@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, WORLD_W, ANIMAL_SPAWN_ATTEMPTS, GRAVITY } = Game.constants;
+  const { TILE, ANIMAL_SPAWN_ATTEMPTS, GRAVITY } = Game.constants;
   const { BLOCK } = Game.blocks;
   const { rand } = Game.math;
   const { getBlock, blockSolid, liquid } = Game.world;
@@ -46,7 +46,7 @@
     state.animals.length = 0;
 
     for (let i = 0; i < ANIMAL_SPAWN_ATTEMPTS; i += 1) {
-      const tx = Math.floor(rand(4, WORLD_W - 4));
+      const tx = Math.floor(rand(4, Game.constants.WORLD_W - 4));
       const ty = state.surfaceAt[tx] - 1;
 
       if (
@@ -155,7 +155,7 @@
     // Look along the surface, even when the sheep is on the bottom.
     while (liquid(getBlock(state, x, y - 1))) y--;
     const directions = [-preferred, preferred];
-    for (let distance = 1; distance < WORLD_W && directions.length; distance++) {
+    for (let distance = 1; distance < Game.constants.WORLD_W && directions.length; distance++) {
       for (let i = directions.length - 1; i >= 0; i--) {
         const dir = directions[i];
         const tx = x + dir * distance;

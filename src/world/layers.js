@@ -1,13 +1,13 @@
 (() => {
   const Game = window.MC2D;
-  const { WORLD_W, WORLD_H, TILE, DEEP_START } = Game.constants;
+  const { WORLD_H, TILE, DEEP_START } = Game.constants;
   const { BLOCK: B } = Game.blocks;
   const arrays = ['wildlife', 'animals', 'zombies', 'spiders', 'fireGuards', 'waterfolk', 'windfolk', 'humans', 'dwarves', 'foods'];
   const singles = ['fireBoss', 'fireKing', 'friendlyFireKing', 'kraken', 'goldenFlowerGuardian', 'airGuardian', 'airThief', 'evilTrunk'];
   const layerOf = entity => entity?.layer || 1;
   const at = (state, x, y) => state.blockLayers?.[`${x},${y}`] || 1;
   const same = (a, b) => layerOf(a) === layerOf(b);
-  const valid = (x, y) => x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H;
+  const valid = (x, y) => x >= 0 && y >= 0 && x < Game.constants.WORLD_W && y < WORLD_H;
   function selected(state, input) {
     if (input?.keys?.has('ShiftRight')) return state.worldMeta.mode === 'creative' ? 3 : 2;
     return input?.keys?.has('ShiftLeft') ? 2 : 1;
@@ -45,7 +45,7 @@
     state.blockLayers ||= {};
     // Only pre-layer saves need the one-time trunk migration.
     if (!state._newLayerWorld && !state.layersVersion) {
-      for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) {
+      for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < Game.constants.WORLD_W; x++) {
         if (isWood(state.world[y][x]) && !state.blockLayers[`${x},${y}`]) state.blockLayers[`${x},${y}`] = 3;
       }
     }
@@ -55,7 +55,7 @@
       B.BASALT, B.RED_EARTH, B.AUTUMN_GRASS, B.MOSS, B.MUSHROOM_SOIL, B.ASH,
       B.PODZOL, B.MUD, B.ASH_STONE, B.CORAL_STONE, B.DEEPSTONE, B.BLACKSTONE, B.CLOUD]);
     const columns = [];
-    for (let x = 0; x < WORLD_W; x++) {
+    for (let x = 0; x < Game.constants.WORLD_W; x++) {
       const surface = state.surfaceAt[x];
       const biome = state.biomeAt[x];
       if (state.worldMeta.interworld) {
@@ -115,7 +115,7 @@
       .map(cave => cave?.region).filter(Boolean)
       .map(r => ({ x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1 }));
     if(surfaceDimension && !noCaves && state.cavesMountains?.materialVersion) {
-      for(let x=0;x<WORLD_W;x++) {
+      for(let x=0;x<Game.constants.WORLD_W;x++) {
         const top=Game.biomeCaves.top(state,x), bottom=Game.biomeCaves.bottom(x);
         const material=Game.biomeCaves.materialFor(Game.biomeCaves.at(state,x,bottom));
         if(material!==B.STONE)columns[x].push(top,bottom,material);

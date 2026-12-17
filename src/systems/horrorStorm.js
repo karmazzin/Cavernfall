@@ -1,10 +1,10 @@
 (() => {
-  const G=window.MC2D, {TILE:T,WORLD_W:W}=G.constants;
+  const G=window.MC2D, {TILE:T}=G.constants;
   function strikeSite(s,origin) {
     const occupied=[s.player,...s.zombies,...s.spiders,...s.horrorMobs||[]];
     for(let n=0;n<19;n++) {
       const tx=origin+(n%2?1:-1)*Math.ceil(n/2);
-      if(tx<2||tx>W-3)continue;
+      if(tx<2||tx>G.constants.WORLD_W-3)continue;
       let floor=2;
       while(floor<s.world.length-1&&!G.world.isSolidAtPixel(s,tx*T+8,floor*T+8,{layer:1}))floor++;
       const x=tx*T+2,y=floor*T-24;
@@ -42,7 +42,7 @@
     if(storm.nextFlash>0)return;
     if((s.horror.grace||0)>0){storm.nextFlash=s.horror.grace;return;}
     storm.nextFlash=10+Math.random()*10;
-    const tx=Math.max(2,Math.min(W-3,Math.floor(s.player.x/T)+(Math.random()<.5?-1:1)*(8+Math.floor(Math.random()*10))));
+    const tx=Math.max(2,Math.min(G.constants.WORLD_W-3,Math.floor(s.player.x/T)+(Math.random()<.5?-1:1)*(8+Math.floor(Math.random()*10))));
     const site=strikeSite(s,tx);if(!site)return;
     storm.flash=.35;storm.thunderDelay=.35+Math.random()*.7;storm.bolt=[];
     for(let i=0;i<=8;i++)storm.bolt.push([(site.tx+.5+(i===8?0:(Math.random()-.5)*4))*T,(site.floor-28+i*3.5)*T]);

@@ -7,7 +7,7 @@ function setup(storage=new Map()) {
  return {G:ctx.window.MC2D,storage};
 }
 function flat(G,biome='plains') {const s=G.state.createGameState();s.biomeAt.fill(biome);s.surfaceAt.fill(30);for(let x=0;x<G.constants.WORLD_W;x++){s.world[30][x]=G.blocks.BLOCK.GRASS;s.world[31][x]=G.blocks.BLOCK.DIRT;}s.wildlife=[];s.player.x=1000;s.player.y=28*G.constants.TILE;return s;}
-test('world width doubles again while depth stays unchanged',()=>{const {G}=setup();assert.equal(G.constants.WORLD_W,3360);assert.equal(G.constants.WORLD_H,128);});
+test('world width returns to original size while depth stays unchanged',()=>{const {G}=setup();assert.equal(G.constants.WORLD_W,1680);assert.equal(G.constants.WORLD_H,128);});
 test('transition influence stays at edges, preserves short biome centers and biome IDs',()=>{
  const {G}=setup(),s=flat(G);s.biomeAt.fill('forest',100,200);s.biomeAt.fill('desert',200,208);s.biomeAt.fill('snow_plains',208);
  const original=s.biomeAt.slice();assert.ok(G.biomeTransitions);
@@ -49,7 +49,7 @@ test('ambient animals do not appear in other dimensions and survive save reload'
  const other=flat(G,'forest');other.activeDimension='fire';G.wildlife.update(other,0);assert.equal(other.wildlife.length,0);
 });
 module.exports={setup,flat};
-test('1680-wide saves append ordinary biome bands while preserving explored cells and pets',()=>{
+test('1680-wide saves stay at their native width while preserving explored cells and pets',()=>{
  const {G,storage}=setup(),s=flat(G),B=G.blocks.BLOCK;s.worldMeta.id='old1680';
  for(const key of ['world'])s[key]=s[key].map(row=>row.slice(0,1680));
  for(const key of ['surfaceAt','biomeAt','climateAt'])s[key]=s[key].slice(0,1680);
@@ -57,10 +57,8 @@ test('1680-wide saves append ordinary biome bands while preserving explored cell
  s.wildlife=[{kind:'wolf',x:100,y:100,w:22,h:14,hp:12,tamed:true}];
  const original=JSON.stringify(s.world);storage.set('cavernfall-world-old1680',JSON.stringify(s));
  const loaded=G.saveSystem.loadWorld('old1680');assert.ok(loaded);
- assert.equal(loaded.world[0].length,3360);assert.equal(JSON.stringify(loaded.world.map(r=>r.slice(0,1680))),original);
+ assert.equal(loaded.world[0].length,1680);assert.equal(JSON.stringify(loaded.world.map(r=>r.slice(0,1680))),original);
  assert.equal(loaded.blockLayers['1679,29'],2);assert.equal(loaded.wildlife[0].tamed,true);
- let run=1,max=1;for(let x=1681;x<3360;x++){run=loaded.biomeAt[x]===loaded.biomeAt[x-1]?run+1:1;max=Math.max(max,run);}assert.ok(max<350,`extension has a ${max}-block band`);
- assert.ok(new Set(loaded.biomeAt.slice(1680)).size>=4);
  assert.equal(G.saveSystem.saveWorld(loaded),true);const again=G.saveSystem.loadWorld('old1680');assert.equal(JSON.stringify(again.world),JSON.stringify(loaded.world));assert.equal(again.wildlife[0].tamed,true);
 });
 test('flowers keep their grass substrate alive and drop themselves when mined',()=>{
@@ -69,8 +67,8 @@ test('flowers keep their grass substrate alive and drop themselves when mined',(
 });
 test('ambient population follows the player to eastern forests and planted gardens',()=>{
  const {G}=setup(),s=flat(G),B=G.blocks.BLOCK;G.ambientNature.decorate(s);G.wildlife.update(s,0);
- s.player.x=3300*16;s.player.y=28*16;s.world[29][3300]=B.DAISY;
- s.biomeAt.fill('forest',3250);for(let x=3250;x<3350;x+=8)s.world[22][x]=B.LEAF;
+ s.player.x=1620*16;s.player.y=28*16;s.world[29][1620]=B.DAISY;
+ s.biomeAt.fill('forest',1570);for(let x=1570;x<1670;x+=8)s.world[22][x]=B.LEAF;
  G.wildlife.update(s,5);
  assert.ok(s.wildlife.some(e=>e.kind==='butterfly'&&Math.abs(e.x-s.player.x)<200),'eastern garden attracts butterflies');
  assert.ok(s.wildlife.some(e=>e.kind==='bird'&&Math.abs(e.x-s.player.x)<700),'eastern forest has birds');
@@ -85,4 +83,31 @@ test('simulating the surface with a hidden player preserves existing ambient ani
  const bird=s.wildlife.find(e=>e.kind==='bird');assert.ok(bird);
  const player=s.player;s.player={...player,x:-100000,y:-100000,layer:2};s._interactionLayer=1;
  G.wildlife.update(s,5);assert.ok(s.wildlife.includes(bird));assert.ok(bird.hp>0);
+});
+
+test('Wide saves retain their eastern edge across reloads and do not widen the next new world',()=>{
+ const {G,storage}=setup(),B=G.blocks.BLOCK;
+ const s=G.state.createGameState({id:'wide',seed:'wide',width:3360,interworld:true});
+ s.world[27][3359]=B.PLANK;
+ s.player.x=3310*16;
+ s.dimensions.fire=G.generation.generateFireDimensionBundle(s.worldMeta,'wide');
+ s.dimensions.fire.world[23][3300]=B.CHEST;
+ delete s.worldMeta.width;
+ assert.ok(G.saveSystem.saveWorld(s));
+ const fresh=setup(storage).G;
+ const loaded=fresh.saveSystem.loadWorld('wide');
+ assert.ok(loaded);
+ assert.equal(loaded.world[0].length,3360);
+ assert.equal(loaded.worldMeta.width,3360);
+ assert.equal(loaded.player.x,3310*16);
+ assert.equal(fresh.world.getBlock(loaded,3359,27),B.PLANK);
+ fresh.state.switchDimension(loaded,'fire');
+ assert.equal(fresh.world.getBlock(loaded,3300,23),B.CHEST);
+ assert.ok(fresh.saveSystem.saveWorld(loaded));
+ const second=fresh.saveSystem.loadWorld('wide');
+ assert.equal(fresh.world.getBlock(second,3300,23),B.CHEST);
+ assert.equal(second.dimensions.overworld.world[27][3359],B.PLANK);
+ const small=fresh.state.createGameState(fresh.saveSystem.createWorldMeta({seed:'small'}));
+ assert.equal(small.world[0].length,1680);
+ assert.equal(fresh.world.getBlock(small,1680,27),B.BEDROCK);
 });

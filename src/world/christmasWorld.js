@@ -1,6 +1,6 @@
 (() => {
   const G = window.MC2D, B = G.blocks.BLOCK, I = G.items.ITEM;
-  const { WORLD_W: W, WORLD_H: H, TILE: T } = G.constants;
+  const { WORLD_H: H, TILE: T } = G.constants;
   const put = (s,x,y,id,layer=1) => G.world.setBlock(s,x,y,id,layer);
   function site(s,cx,width,kind,height=15) {
     const floor = s.surfaceAt[cx], x0 = cx-width, x1 = cx+width;
@@ -90,8 +90,8 @@
   function generate(s) {
     s.world=G.world.createGrid();s.blockLayers={};s.wildlife=[];
     s.christmas={structures:[]};s.christmasMobs=[];s.christmasProgress=0;
-    const center=Math.floor(W/2),phase=Math.random()*6;
-    for(let x=0;x<W;x++) {
+    const center=Math.floor(G.constants.WORLD_W/2),phase=Math.random()*6;
+    for(let x=0;x<G.constants.WORLD_W;x++) {
       const floor=30+Math.round(Math.sin(x/40+phase)*2+Math.sin(x/13)*.8);
       s.surfaceAt[x]=floor;s.biomeAt[x]='snow_plains';s.climateAt[x]='cold';
       for(let y=floor;y<H;y++) {
@@ -106,12 +106,12 @@
       }
     }
     santaHouse(s,center-20);tree(s,center+15);pen(s,center+70);village(s,center+160);cave(s,center-160);
-    for(let x=60;x<W-40;x+=120+Math.floor(Math.random()*35)) {
+    for(let x=60;x<G.constants.WORLD_W-40;x+=120+Math.floor(Math.random()*35)) {
       if(s.christmas.structures.some(a=>x>=a.x0-20&&x<=a.x1+20))continue;
       tree(s,x);
       if(Math.random()<.7)spawn(s,'snowman',x+6,s.surfaceAt[x+6]);
     }
-    for(let x=12;x<W-12;x+=12+Math.floor(Math.random()*9)) {
+    for(let x=12;x<G.constants.WORLD_W-12;x+=12+Math.floor(Math.random()*9)) {
       if(Math.abs(x-center)<6 || s.christmas.structures.some(a=>x>=a.x0-6&&x<=a.x1+6))continue;
       const floor=s.surfaceAt[x];
       for(let k=1;k<=7;k++)put(s,x,floor-k,B.SPRUCE_WOOD,3);
@@ -119,7 +119,7 @@
         if(dx||k===7)put(s,x+dx,floor-k,B.SPRUCE_LEAF,2);
       if(x%3===0)put(s,x+4,s.surfaceAt[x+4]-1,B.BERRY_BUSH_RIPE);
     }
-    for(let x=50;x<W-30;x+=140) {
+    for(let x=50;x<G.constants.WORLD_W-30;x+=140) {
       const sheep=G.animalsEntity.createSheep(x,s.surfaceAt[x]-1);sheep.y=s.surfaceAt[x]*T-sheep.h;s.animals.push(sheep);
     }
     spawn(s,'snowman',center+5,s.surfaceAt[center+5]);

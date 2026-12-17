@@ -47,7 +47,7 @@
           if (Game.achievementsSystem) Game.achievementsSystem.updateAchievements(state, 999);
           state.foods.splice(i, 1);
         }
-      } else if (food.t > 30 && !food.christmasReward) {
+      } else if (food.t > 30 && !food.christmasReward && food.itemId !== ITEM.FINAL_AMULET) {
         state.foods.splice(i, 1);
       }
     }

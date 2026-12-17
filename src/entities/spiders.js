@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, GRAVITY, WORLD_W } = Game.constants;
+  const { TILE, GRAVITY } = Game.constants;
   const { aabb, rand, clamp } = Game.math;
   const { getBlock, blockSolid, getLocationInfo, isLitAt } = Game.world;
   const { moveEntity } = Game.physics;
@@ -58,7 +58,7 @@
 
     for (let attempt = 0; attempt < 40; attempt += 1) {
       const dir = Math.random() < 0.5 ? -1 : 1;
-      const tx = clamp(playerTx + dir * Math.floor(rand(8, 18)), 4, WORLD_W - 5);
+      const tx = clamp(playerTx + dir * Math.floor(rand(8, 18)), 4, Game.constants.WORLD_W - 5);
       const ty = state.surfaceAt[tx] - 1;
       if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) continue;
       if (getBlock(state, tx, ty) !== BLOCK.AIR) continue;
@@ -76,7 +76,7 @@
     const playerTy = Math.floor((state.player.y + state.player.h / 2) / TILE);
 
     for (let attempt = 0; attempt < 60; attempt += 1) {
-      const tx = clamp(playerTx + Math.floor(rand(-22, 23)), 2, WORLD_W - 3);
+      const tx = clamp(playerTx + Math.floor(rand(-22, 23)), 2, Game.constants.WORLD_W - 3);
       const ty = clamp(playerTy + Math.floor(rand(-14, 15)), 12, state.world.length - 4);
       if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) continue;
       if (!getLocationInfo(state, tx, ty).inCave && !isMineLike(state, tx, ty)) continue;
@@ -96,7 +96,7 @@
     if (!hall) return;
     const dir = Math.random() < 0.5 ? -1 : 1;
     for (let group = 0; group < 2; group += 1) {
-      const tx = clamp(hall.x + dir * Math.floor(rand(hall.halfW + 7, hall.halfW + 13)) + group * dir, 2, WORLD_W - 3);
+      const tx = clamp(hall.x + dir * Math.floor(rand(hall.halfW + 7, hall.halfW + 13)) + group * dir, 2, Game.constants.WORLD_W - 3);
       const ty = clamp(hall.y + hall.halfH - 1 + Math.floor(rand(-1, 2)), 12, state.world.length - 4);
       if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) continue;
       if (isLitAt(state, tx, ty)) continue;
@@ -111,7 +111,7 @@
     if (state.spiders.length >= (MAX_SPIDERS * (Game.horrorWaves?.active(state) ? 4 : Game.horror?.isWorld(state) ? 2 : 1)) || !state.humanSettlements || !state.humanSettlements.villages.length) return;
     const village = state.humanSettlements.villages[Math.floor(rand(0, state.humanSettlements.villages.length))];
     const dir = Math.random() < 0.5 ? -1 : 1;
-    const tx = clamp((dir < 0 ? village.bounds.x0 : village.bounds.x1) + dir * Math.floor(rand(4, 8)), 2, WORLD_W - 3);
+    const tx = clamp((dir < 0 ? village.bounds.x0 : village.bounds.x1) + dir * Math.floor(rand(4, 8)), 2, Game.constants.WORLD_W - 3);
     const ty = state.surfaceAt[tx] - 1;
     if ((state.biomeAt?.[tx] === 'swamp' || Game.horror && !Game.horror.canSpawnAt(state, tx))) return;
     if (isLitAt(state, tx, ty)) return;

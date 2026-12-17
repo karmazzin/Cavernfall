@@ -375,11 +375,24 @@
     const text = state.relics?.aim ? hint : state.ui?.noticeText || hint;
     if (text) {
       ctx.font = `${mobile ? 13 : 16}px Arial`;
-      const textW = ctx.measureText(text).width;
-      const boxW = textW + 22;
-      const boxH = mobile ? 28 : 32;
+      const centerSpace = canvas.width - 2 * (panelX + panelW + 12);
+      const belowPanels = centerSpace < 300;
+      const limit = Math.max(100, (belowPanels ? canvas.width - 24 : centerSpace) - 22);
+      const lines = [];
+      let line = '';
+      for (const word of text.split(/\s+/)) {
+        const next = line ? line + ' ' + word : word;
+        if (line && ctx.measureText(next).width > limit) {
+          lines.push(line);
+          line = word;
+        } else line = next;
+      }
+      lines.push(line);
+      const spacing = mobile ? 16 : 20;
+      const boxW = Math.min(limit, Math.max(...lines.map(value => ctx.measureText(value).width))) + 22;
+      const boxH = spacing * lines.length + 12;
       const boxX = Math.floor((canvas.width - boxW) / 2);
-      const boxY = mobile ? 76 : 88;
+      const boxY = belowPanels ? panelY + panelH + 10 : 90;
       ctx.fillStyle = 'rgba(18,14,10,0.9)';
       ctx.fillRect(boxX, boxY, boxW, boxH);
       ctx.strokeStyle = 'rgba(255,196,128,0.5)';
@@ -387,7 +400,8 @@
       ctx.fillStyle = '#ffe8d0';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, canvas.width / 2, boxY + boxH / 2 + 1);
+      lines.forEach((value, i) => ctx.fillText(value, canvas.width / 2,
+        boxY + 7 + (i + 0.5) * spacing, limit));
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
     }

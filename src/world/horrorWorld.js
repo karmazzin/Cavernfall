@@ -1,6 +1,6 @@
 (() => {
   const G = window.MC2D, B = G.blocks.BLOCK, I = G.items.ITEM;
-  const { WORLD_W: W, WORLD_H: H, TILE: T } = G.constants;
+  const { WORLD_H: H, TILE: T } = G.constants;
   const roll = (a,b) => a + Math.floor(Math.random() * (b-a+1));
   const put = (s,x,y,id,layer) => G.world.setBlock(s,x,y,id,layer);
   function lantern(s,x,y) {
@@ -78,8 +78,8 @@
   function generate(s) {
     s.world = G.world.createGrid();s.blockLayers={};s.carvedPumpkins={};s.chests={};
     s.horrorMobs=[];s.horrorShots=[];s.wildlife=[];s.animals=[];
-    const center=Math.floor(W/2),phase=Math.random()*Math.PI*2;
-    for(let x=0;x<W;x++) {
+    const center=Math.floor(G.constants.WORLD_W/2),phase=Math.random()*Math.PI*2;
+    for(let x=0;x<G.constants.WORLD_W;x++) {
       const floor=36+Math.round(Math.sin(x/33+phase)*2+Math.sin(x/11)*1.5);
       s.surfaceAt[x]=floor;s.biomeAt[x]='horror';s.climateAt[x]='temperate';
       for(let y=floor;y<H;y++) {
@@ -94,7 +94,7 @@
         s.world[y][x]=id;
       }
     }
-    for(let cx=24;cx<W-20;cx+=roll(35,58)) {
+    for(let cx=24;cx<G.constants.WORLD_W-20;cx+=roll(35,58)) {
       if(Math.abs(cx-center)<24)continue;
       const waterY=s.surfaceAt[cx];
       for(let x=cx-4;x<=cx+4;x++) {
@@ -103,25 +103,25 @@
         if(x%4===0)put(s,x,waterY-1,B.LILY);
       }
     }
-    for(let x=10;x<W-9;x+=roll(9,15)) {
+    for(let x=10;x<G.constants.WORLD_W-9;x+=roll(9,15)) {
       if(Math.abs(x-center)<20)continue;
       const y=s.surfaceAt[x];if(s.world[y-1][x]!==B.AIR)continue;
       deadOak(s,x,y);
       if(Math.random()<.7 && s.world[s.surfaceAt[x+4]-1][x+4]===B.AIR)lantern(s,x+4,s.surfaceAt[x+4]-1);
     }
-    for(let x=5;x<W-5;x+=7) {
+    for(let x=5;x<G.constants.WORLD_W-5;x+=7) {
       const y=s.surfaceAt[x]-1;if(s.world[y][x]!==B.AIR)continue;
       if(x%5===0)put(s,x,y,B.PUMPKIN);
       else if(x%3===0)put(s,x,y,B.BERRY_BUSH_RIPE);
       else put(s,x,y,B.DRY_BUSH);
     }
     // Narrow mine entrances give access to coal/iron without granting a starting tool.
-    for(let x=70;x<W-30;x+=190) {
+    for(let x=70;x<G.constants.WORLD_W-30;x+=190) {
       if(Math.abs(x-center)<25)continue;
       for(let y=s.surfaceAt[x]-1;y<=65;y++) {put(s,x,y,B.LADDER);put(s,x+1,y,B.AIR);}
     }
     const structures=[];
-    for(let x=100,n=0;x<W-80;x+=180,n++) {
+    for(let x=100,n=0;x<G.constants.WORLD_W-80;x+=180,n++) {
       if(Math.abs(x-center)<60)continue;
       structures.push(structure(s,x,['graveyard','mill','witch_hut'][n%3]));
     }

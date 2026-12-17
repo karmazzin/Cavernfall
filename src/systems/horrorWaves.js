@@ -1,5 +1,5 @@
 (() => {
-  const G=window.MC2D, {TILE:T,WORLD_W:W}=G.constants;
+  const G=window.MC2D, {TILE:T}=G.constants;
   const PERIOD=180, DURATION=30;
   const active=s=>G.horror.isWorld(s)&&s.activeDimension==='overworld'&&(s.horror?.waveRemaining||0)>0;
   function spawnNear(s,kind) {
@@ -15,7 +15,7 @@
       const j=Math.floor(Math.random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];
     }
     for(const [tx,floor] of candidates) {
-      if(tx<2||tx>=W-2||floor<3||floor>=s.world.length-1)continue;
+      if(tx<2||tx>=G.constants.WORLD_W-2||floor<3||floor>=s.world.length-1)continue;
       const x=tx*T+1,y=floor*T-height;
       if(!G.world.blockSolid(G.world.getBlock(s,tx,floor,1)))continue;
       let clear=true;

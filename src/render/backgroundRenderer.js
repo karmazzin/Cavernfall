@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, WORLD_W, WORLD_H, VIEW_ZOOM } = Game.constants;
+  const { TILE, WORLD_H, VIEW_ZOOM } = Game.constants;
   const { BLOCK: B } = Game.blocks;
   const CHUNK_TILES = 16;
   const MAX_CHUNKS = 32; // At most 8 MiB of picture pixels, regardless of world size.
@@ -9,7 +9,7 @@
   let activeBackdrop = null;
 
   function materialAt(backdrop, x, y) {
-    if (!backdrop || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return B.AIR;
+    if (!backdrop || x < 0 || y < 0 || x >= Game.constants.WORLD_W || y >= WORLD_H) return B.AIR;
     const c = backdrop.columns[x];
     if (!c) return B.AIR;
     if(c.length>=11 && y>=c[8] && y<=c[9]) {
@@ -88,7 +88,7 @@
     }
     const firstX = Math.max(0, Math.floor(x0 / CHUNK_TILES));
     const firstY = Math.max(0, Math.floor(y0 / CHUNK_TILES));
-    const lastX = Math.floor(Math.min(WORLD_W - 1, x1) / CHUNK_TILES);
+    const lastX = Math.floor(Math.min(Game.constants.WORLD_W - 1, x1) / CHUNK_TILES);
     const lastY = Math.floor(Math.min(WORLD_H - 1, y1) / CHUNK_TILES);
     // Adjacent chunks share a device-pixel edge even with fractional camera coordinates.
     const edge = (index, offset) => Math.round((index * CHUNK_TILES * TILE - offset) * VIEW_ZOOM) / VIEW_ZOOM;

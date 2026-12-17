@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, CYCLE, WORLD_W, WORLD_H, VIEW_ZOOM } = Game.constants;
+  const { TILE, CYCLE, WORLD_H, VIEW_ZOOM } = Game.constants;
   const { BLOCK } = Game.blocks;
   const { clamp } = Game.math;
   const { getBlock, getLocationInfo } = Game.world;
@@ -251,7 +251,7 @@
     if (input.mouse.x < 0 || input.mouse.y < 0 || input.mouse.x > canvas.width || input.mouse.y > canvas.height) return null;
     const tx = Math.floor((input.mouse.x / VIEW_ZOOM + camera.x) / TILE);
     const ty = Math.floor((input.mouse.y / VIEW_ZOOM + camera.y) / TILE);
-    if (tx < 0 || ty < 0 || tx >= WORLD_W || ty >= WORLD_H) return null;
+    if (tx < 0 || ty < 0 || tx >= Game.constants.WORLD_W || ty >= WORLD_H) return null;
     if (getBlock(state, tx, ty) !== BLOCK.CHEST) return null;
     const dist = Math.hypot(
       tx * TILE + TILE / 2 - (state.player.x + state.player.w / 2),
@@ -600,7 +600,7 @@
   }
 
   function hasFireDungeonKey(state) {
-    return countItem(state, ITEM.FIRE_DUNGEON_KEY) > 0;
+    return state.fireDungeon?.released || countItem(state, ITEM.FIRE_DUNGEON_KEY) > 0;
   }
 
   function getVisibleBlockId(state, tx, ty, id) {
@@ -647,21 +647,22 @@
   }
 
   function drawFireDungeonGuide(ctx, canvas, state) {
-    if (state.activeDimension !== 'fire' || !state.fireDungeon || !hasFireDungeonKey(state)) return;
+    if (state.activeDimension !== 'fire' || !state.fireDungeon || state.fireDungeon.released || !hasFireDungeonKey(state)) return;
     const d = state.fireDungeon;
     const dx = d.centerX * TILE + TILE / 2 - (state.player.x + state.player.w / 2);
     const dy = d.centerY * TILE + TILE / 2 - (state.player.y + state.player.h / 2);
     const angle = Math.atan2(dy, dx);
     const cx = canvas.width / 2;
-    const cy = 52;
+    const cy = 36;
     const len = 26;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(angle);
+
     ctx.fillStyle = 'rgba(25,12,8,0.88)';
-    ctx.fillRect(-52, -12, 104, 24);
+    ctx.fillRect(-32, -32, 64, 64);
     ctx.strokeStyle = 'rgba(255,145,90,0.55)';
-    ctx.strokeRect(-51.5, -11.5, 103, 23);
+    ctx.strokeRect(-31.5, -31.5, 63, 63);
+    ctx.rotate(angle);
     ctx.fillStyle = '#ffb982';
     ctx.beginPath();
     ctx.moveTo(len, 0);
@@ -669,12 +670,12 @@
     ctx.lineTo(-10, 7);
     ctx.closePath();
     ctx.fill();
-    ctx.fillRect(-34, -2, 22, 4);
+    ctx.fillRect(-25, -2, 15, 4);
     ctx.restore();
     ctx.fillStyle = '#ffe3ca';
     ctx.font = '12px Arial';
     ctx.textAlign = 'center';
-    ctx.fillText('Ключ указывает на огненную темницу', cx, cy + 22);
+    ctx.fillText('Ключ указывает на огненную темницу', cx, cy + 46);
     ctx.textAlign = 'left';
   }
 
@@ -737,7 +738,7 @@
     const size = 16;
     for (let y0=startY-startY%size; y0<=endY; y0+=size) {
       for (let x0=startX-startX%size; x0<=endX; x0+=size) {
-        const key = (Game.graphics?.enabled ? WORLD_W*WORLD_H : 0) + y0*WORLD_W+x0;
+        const key = (Game.graphics?.enabled ? Game.constants.WORLD_W*WORLD_H : 0) + y0*Game.constants.WORLD_W+x0;
         let chunk = masonryChunks.get(key);
         if (!chunk) {
           const image = document.createElement('canvas');
@@ -749,7 +750,7 @@
         if (masonryChunks.size>64) masonryChunks.delete(masonryChunks.keys().next().value);
         for (let dy=0; dy<size && y0+dy<WORLD_H; dy++) {
           const row = state.world[y0+dy];
-          for (let dx=0; dx<size && x0+dx<WORLD_W; dx++) {
+          for (let dx=0; dx<size && x0+dx<Game.constants.WORLD_W; dx++) {
             const id = row[x0+dx], i = dy*size+dx;
             const tile = masonry.has(id) && Game.layers.at(state,x0+dx,y0+dy)===1 ? id : 0;
             if (chunk.ids[i]===tile) continue;
@@ -841,7 +842,7 @@
     ctx.scale(VIEW_ZOOM, VIEW_ZOOM);
 
     const startX = Math.max(0, Math.floor(renderCamera.x / TILE));
-    const endX = Math.min(WORLD_W - 1, Math.ceil((renderCamera.x + view.width) / TILE));
+    const endX = Math.min(Game.constants.WORLD_W - 1, Math.ceil((renderCamera.x + view.width) / TILE));
     const startY = Math.max(0, Math.floor(renderCamera.y / TILE));
     const endY = Math.min(WORLD_H - 1, Math.ceil((renderCamera.y + view.height) / TILE) + 1);
 

@@ -242,7 +242,7 @@
         const row = [];
         for (let i = 0; i < value.columnRle.length; i += 2) {
           const count = value.columnRle[i + 1];
-          if (!Number.isInteger(count) || count < 1 || row.length + count > Game.constants.WORLD_W) throw new Error('Invalid saved columns');
+          if (!Number.isInteger(count) || count < 1 || row.length + count > Game.constants.MAX_SAVED_WIDTH) throw new Error('Invalid saved columns');
           for (let n = 0; n < count; n++) row.push(value.columnRle[i]);
         }
         return row;
@@ -250,7 +250,7 @@
       if (value && Array.isArray(value.gridRle)) return value.gridRle.map(runs => {
         const row = [];
         for (let i = 0; i < runs.length; i += 2) {
-          if (!Number.isInteger(runs[i + 1]) || runs[i + 1] < 1 || row.length + runs[i + 1] > Game.constants.WORLD_W) throw new Error('Invalid saved grid');
+          if (!Number.isInteger(runs[i + 1]) || runs[i + 1] < 1 || row.length + runs[i + 1] > Game.constants.MAX_SAVED_WIDTH) throw new Error('Invalid saved grid');
           const id = retired.get(runs[i]) ?? runs[i];
           for (let n = 0; n < runs[i + 1]; n++) row.push(id);
         }
@@ -406,15 +406,23 @@
   function loadWorld(worldId) {
     const storage = Game.worldStorage;
     if (!storage.initialized) return storage.ready.then(() => loadWorld(worldId));
+    const previousWidth = Game.constants.WORLD_W;
     try {
       const raw = storage.get(worldId)?.raw || localStorage.getItem(worldStorageKey(worldId));
       if (!raw) return null;
       const data = decodeSnapshot(raw);
-      const state = createGameState(data.worldMeta || { id: worldId });
+      // Scan the grids, including inactive dimensions and saves without width metadata.
+      let width = Game.constants.DEFAULT_WORLD_WIDTH;
+      for (const bundle of [data, ...Object.values(data.dimensions || {})]) {
+        for (const row of bundle?.world || []) width = Math.max(width, row.length);
+      }
+      if (width > Game.constants.MAX_SAVED_WIDTH) return null;
+      const state = createGameState({ ...data.worldMeta, width });
 
       state.worldMeta = {
         ...state.worldMeta,
         ...(data.worldMeta || {}),
+        width,
         id: worldId,
       };
       if (state.worldMeta.mode === 'mobile') state.worldMeta.mode = 'survival';
@@ -650,6 +658,7 @@
       syncActiveDimension(state);
       return state;
     } catch (error) {
+      Game.constants.WORLD_W = previousWidth;
       return null;
     }
   }

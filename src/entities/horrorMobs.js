@@ -1,5 +1,5 @@
 (() => {
-  const G=window.MC2D, {TILE:T,GRAVITY,WORLD_W:W}=G.constants;
+  const G=window.MC2D, {TILE:T,GRAVITY}=G.constants;
   const {getBlock,blockSolid}=G.world, {aabb}=G.math;
   function create(kind,x,y) {
     return {kind,x,y,w:kind==='bat'?12:12,h:kind==='bat'?7:24,vx:0,vy:0,
@@ -28,7 +28,7 @@
     const px=Math.floor(s.player.x/T),py=Math.floor((s.player.y+s.player.h)/T);
     for(let attempt=0;attempt<25;attempt++) {
       const tx=px+(Math.random()<.5?-1:1)*(12+Math.floor(Math.random()*9));
-      if(tx<3||tx>W-4)continue;
+      if(tx<3||tx>G.constants.WORLD_W-4)continue;
       for(let floor=Math.max(4,py-7);floor<=Math.min(s.world.length-2,py+8);floor++) {
         if(!blockSolid(getBlock(s,tx,floor,1)) || getBlock(s,tx,floor-1,1)!==G.blocks.BLOCK.AIR || getBlock(s,tx,floor-2,1)!==G.blocks.BLOCK.AIR)continue;
         if(!G.horror.canSpawnAt(s,tx,floor-1))continue;

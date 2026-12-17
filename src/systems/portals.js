@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, WORLD_W } = Game.constants;
+  const { TILE } = Game.constants;
   const { BLOCK } = Game.blocks;
   const { getBlock, setBlock } = Game.world;
   const { ensureDimensions, switchDimension, syncActiveDimension } = Game.state;
@@ -36,6 +36,9 @@
   }
 
   function findUsablePortal(state, input, camera) {
+    // At spawn E must open the dome when equipped. Without armor the exit stays usable.
+    if (state.activeDimension === 'water' && Game.waterDimensionSystem?.getDomeActionTarget(state)
+        && Game.combat.hasFullFriendshipArmor(state)) return null;
     const playerCx = state.player.x + state.player.w / 2;
     const playerCy = state.player.y + state.player.h / 2;
     let best = null;
@@ -74,6 +77,7 @@
     state.player.vy = 0;
     state.player.onGround = false;
     state.player.portalCooldown = 0.9;
+    state.player.arrivalPortal = { dimension: state.activeDimension, tx, ty };
     state.breaking = null;
   }
 
@@ -130,7 +134,7 @@
       state.dimensions.air = generateAirDimensionBundle(state.worldMeta, state.worldMeta && state.worldMeta.seed);
     }
     if (!state.portalLinks.airGate) {
-      const airMeta = state.dimensions.air.airWorldMeta || { portalX: Math.floor(WORLD_W / 2), portalY: 24 };
+      const airMeta = state.dimensions.air.airWorldMeta || { portalX: Math.floor(Game.constants.WORLD_W / 2), portalY: 24 };
       state.portalLinks.airGate = {
         overworld: { x: originPortal.tx, y: originPortal.ty },
         air: { x: airMeta.portalX, y: airMeta.portalY },
@@ -163,7 +167,7 @@
         for (let dy = -radius; dy <= radius; dy += 1) {
           const tx = baseX + dx;
           const ty = baseY + dy;
-          if (tx < 2 || tx >= WORLD_W - 2 || ty < 2 || ty >= state.dimensions.underground.world.length - 2) continue;
+          if (tx < 2 || tx >= Game.constants.WORLD_W - 2 || ty < 2 || ty >= state.dimensions.underground.world.length - 2) continue;
           if (getBlock(state.dimensions.underground, tx, ty) !== BLOCK.AIR) continue;
           const below = getBlock(state.dimensions.underground, tx, ty + 1);
           if (below === BLOCK.AIR) continue;
@@ -181,7 +185,7 @@
       syncActiveDimension(state);
       state.dimensions.underground = generateUndergroundDimensionBundle(state.worldMeta, state.worldMeta && state.worldMeta.seed);
     }
-    const meta = state.dimensions.underground.undergroundWorldMeta || { spawnX: Math.floor(WORLD_W * 0.18), spawnY: 32 };
+    const meta = state.dimensions.underground.undergroundWorldMeta || { spawnX: Math.floor(Game.constants.WORLD_W * 0.18), spawnY: 32 };
     const links = ensureUndergroundGateMap(state);
     const key = undergroundSourceKey(state.activeDimension, originPortal.tx, originPortal.ty);
     const isQuestPortal = !!(
@@ -213,7 +217,7 @@
       state.dimensions.end = generateEndDimensionBundle(state.worldMeta, state.worldMeta && state.worldMeta.seed);
     }
     if (!state.portalLinks.endGate) {
-      const meta = state.dimensions.end.endWorldMeta || { spawnX: Math.floor(WORLD_W * 0.5), spawnY: 88 };
+      const meta = state.dimensions.end.endWorldMeta || { spawnX: Math.floor(Game.constants.WORLD_W * 0.5), spawnY: 88 };
       state.portalLinks.endGate = {
         source: { x: originPortal.tx, y: originPortal.ty },
         end: { x: meta.spawnX, y: meta.spawnY },
@@ -412,7 +416,15 @@
     if (state.player.portalCooldown > 0) return;
 
     const touched = findTouchedPortal(state);
+    const arrival = state.player.arrivalPortal;
+    if (arrival && arrival.dimension === state.activeDimension &&
+        touched?.tx === arrival.tx && touched.ty === arrival.ty) return;
+    if (arrival) delete state.player.arrivalPortal;
     if (!touched) return;
+    // The main arch spans the only road between the castle and the dungeon.
+    if (state.activeDimension === 'fire' && state.worldMeta?.interworld &&
+        touched.type === 'fire' && touched.tx === state.fireWorldMeta?.portalX &&
+        touched.ty === state.fireWorldMeta.portalY) return;
     teleportViaPortal(state, touched);
   }
 

@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { WORLD_H, WORLD_W, TILE, UPPER_CAVE_END, DWARF_END, DEEP_START } = Game.constants;
+  const { WORLD_H, TILE, UPPER_CAVE_END, DWARF_END, DEEP_START } = Game.constants;
   const { BLOCK } = Game.blocks;
   const BIOME_LABELS = {
     horror: 'Страшный',
@@ -82,7 +82,7 @@
   }
 
   function createGrid() {
-    return Array.from({ length: WORLD_H }, () => Array(WORLD_W).fill(BLOCK.AIR));
+    return Array.from({ length: WORLD_H }, () => Array(Game.constants.WORLD_W).fill(BLOCK.AIR));
   }
 
   function blockSolid(id) {
@@ -141,7 +141,7 @@
   }
 
   function getBlock(state, tx, ty, layer = state._interactionLayer) {
-    if (tx < 0 || tx >= WORLD_W || ty < 0 || ty >= WORLD_H) return BLOCK.BEDROCK;
+    if (tx < 0 || tx >= Game.constants.WORLD_W || ty < 0 || ty >= WORLD_H) return BLOCK.BEDROCK;
     // The grid keeps the rear block and its metadata. Mining targets the torch first.
     if (state.world[ty][tx] !== BLOCK.AIR && (layer == null || layer === 1) && state.wallTorches?.[`${tx},${ty}`]) return BLOCK.TORCH;
     if (layer != null && Game.layers && Game.layers.at(state, tx, ty) !== layer) return BLOCK.AIR;
@@ -149,7 +149,7 @@
   }
 
   function setBlock(state, tx, ty, id, layer = state._interactionLayer) {
-    if (tx < 0 || tx >= WORLD_W || ty < 0 || ty >= WORLD_H) return;
+    if (tx < 0 || tx >= Game.constants.WORLD_W || ty < 0 || ty >= WORLD_H) return;
     const previousLayer = layer ?? (Game.layers?.at(state, tx, ty) || 1);
     const key = `${tx},${ty}`;
     if (state.world[ty][tx] !== BLOCK.AIR && state.wallTorches?.[key]) {
@@ -210,7 +210,7 @@
   }
 
   function columnHasForestTree(state, tx) {
-    if (tx < 0 || tx >= WORLD_W) return false;
+    if (tx < 0 || tx >= Game.constants.WORLD_W) return false;
     const surfaceY = state.surfaceAt[tx];
     if (!Number.isFinite(surfaceY)) return false;
     for (let ty = Math.max(0, surfaceY - 8); ty < surfaceY; ty += 1) {
@@ -221,13 +221,13 @@
   }
 
   function isForestClearingAt(state, tx) {
-    const safeTx = Math.max(0, Math.min(WORLD_W - 1, tx));
+    const safeTx = Math.max(0, Math.min(Game.constants.WORLD_W - 1, tx));
     if ((state.biomeAt[safeTx] || '') !== 'forest') return false;
     if (columnHasForestTree(state, safeTx)) return false;
     let x0 = safeTx;
     while (x0 > 0 && state.biomeAt[x0 - 1] === 'forest' && !columnHasForestTree(state, x0 - 1)) x0 -= 1;
     let x1 = safeTx;
-    while (x1 < WORLD_W - 1 && state.biomeAt[x1 + 1] === 'forest' && !columnHasForestTree(state, x1 + 1)) x1 += 1;
+    while (x1 < Game.constants.WORLD_W - 1 && state.biomeAt[x1 + 1] === 'forest' && !columnHasForestTree(state, x1 + 1)) x1 += 1;
     return x1 - x0 + 1 > 3;
   }
 
@@ -236,7 +236,7 @@
   }
 
   function getLocationInfo(state, tx, ty) {
-    const safeTx = Math.max(0, Math.min(WORLD_W - 1, tx));
+    const safeTx = Math.max(0, Math.min(Game.constants.WORLD_W - 1, tx));
     const singleBiome = state.worldMeta && state.worldMeta.worldType === 'single_biome' ? state.worldMeta.singleBiome : null;
     if (singleBiome === 'sequoia_forest') {
       return {

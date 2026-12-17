@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { TILE, WORLD_W, WORLD_H } = Game.constants;
+  const { TILE, WORLD_H } = Game.constants;
   const { BLOCK } = Game.blocks;
   const { getBlock, setBlock, isSolidAtPixel } = Game.world;
   const { ITEM } = Game.items;
@@ -98,7 +98,7 @@
     for (let radius = 0; radius <= 24; radius += 1) {
       for (let ty = baseTy - radius; ty <= baseTy + radius; ty += 1) {
         for (let tx = baseTx - radius; tx <= baseTx + radius; tx += 1) {
-          if (tx < 0 || tx >= WORLD_W || ty < 0 || ty >= WORLD_H) continue;
+          if (tx < 0 || tx >= Game.constants.WORLD_W || ty < 0 || ty >= WORLD_H) continue;
           const px = tx * TILE + 2;
           const py = ty * TILE + TILE - player.h - 1;
           if (!canFitPlayerAt(state, px, py)) continue;
@@ -123,7 +123,7 @@
     }
     const oreTx = Math.round(sumX / entries.length);
     const oreTy = Math.round(sumY / entries.length);
-    if (oreTx < 0 || oreTx >= WORLD_W || oreTy < 0 || oreTy >= WORLD_H) return;
+    if (oreTx < 0 || oreTx >= Game.constants.WORLD_W || oreTy < 0 || oreTy >= WORLD_H) return;
     setBlock(state, oreTx, oreTy, BLOCK.INVISIBLE_ORE);
   }
 

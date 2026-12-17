@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const { WORLD_W, SURFACE_BASE, TILE, HOTBAR_SIZE, BREATH_TOTAL } = Game.constants;
+  const { SURFACE_BASE, TILE, HOTBAR_SIZE, BREATH_TOTAL } = Game.constants;
   const { createGrid } = Game.world;
   const { createSlot } = Game.inventory;
   const { createArmorSlots } = Game.combat;
@@ -116,8 +116,11 @@
   }
 
   function createGameState(worldMeta = null) {
+    Game.constants.WORLD_W = worldMeta?.width === Game.constants.MAX_SAVED_WIDTH
+      ? Game.constants.MAX_SAVED_WIDTH : Game.constants.DEFAULT_WORLD_WIDTH;
     return {
       worldMeta: {
+        width: Game.constants.WORLD_W,
         interworld: !!worldMeta?.interworld,
         id: worldMeta && worldMeta.id ? worldMeta.id : null,
         name: worldMeta && worldMeta.name ? worldMeta.name : 'Новый мир',
@@ -139,9 +142,9 @@
       backdrop: null,
       layersVersion: 0,
       cavesMountains: null,
-      biomeAt: Array(WORLD_W).fill('plains'),
-      climateAt: Array(WORLD_W).fill('temperate'),
-      surfaceAt: Array(WORLD_W).fill(SURFACE_BASE),
+      biomeAt: Array(Game.constants.WORLD_W).fill('plains'),
+      climateAt: Array(Game.constants.WORLD_W).fill('temperate'),
+      surfaceAt: Array(Game.constants.WORLD_W).fill(SURFACE_BASE),
       animals: [],
       wildlife: null,
       parcels: {},

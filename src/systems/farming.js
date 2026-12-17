@@ -2,7 +2,7 @@
   const Game = window.MC2D;
   const { BLOCK: B, SAPLINGS } = Game.blocks;
   const { ITEM: I } = Game.items;
-  const { WORLD_W, WORLD_H, TILE } = Game.constants;
+  const { WORLD_H, TILE } = Game.constants;
   const { getBlock, setBlock } = Game.world;
   const DURATION = 120;
   const SPECIES = [
@@ -121,7 +121,7 @@
       for(let dx=-r;dx<=r;dx++) put(x+dx,yy,s.wood);
     }
     for(const c of cells.values()) {
-      if(c.x<0 || c.x>=WORLD_W || c.y<0 || c.y>=WORLD_H) return false;
+      if(c.x<0 || c.x>=Game.constants.WORLD_W || c.y<0 || c.y>=WORLD_H) return false;
       if(c.x===x && c.y===y) continue;
       if(getBlock(state,c.x,c.y)!==B.AIR) return false;
     }
@@ -173,7 +173,7 @@
     let runtime=soilRuntime.get(state.world);
     if(!runtime) {
       runtime={cells:new Set()}; soilRuntime.set(state.world,runtime);
-      for(let y=0;y<WORLD_H;y++) for(let x=0;x<WORLD_W;x++) {
+      for(let y=0;y<WORLD_H;y++) for(let x=0;x<Game.constants.WORLD_W;x++) {
         normalizeFieldGround(state,x,y);
         const id=getBlock(state,x,y);
         if(isGrass(id) || (id===B.DIRT && getBlock(state,x,y-1)===B.AIR)) runtime.cells.add(key(x,y));
@@ -224,7 +224,7 @@
     return true;
   }
   function createField(state,x0,y,width=18,channelBlock=B.WATER) {
-    if(x0<2 || x0+width>=WORLD_W-2 || y<3 || y>=WORLD_H-2) return false;
+    if(x0<2 || x0+width>=Game.constants.WORLD_W-2 || y<3 || y>=WORLD_H-2) return false;
     const natural = new Set([B.AIR,B.GRASS,B.DIRT,B.AUTUMN_GRASS,B.STONE,B.SNOW,B.SAND,B.SANDSTONE,
       B.WOOD,B.LEAF,B.SPRUCE_WOOD,B.SPRUCE_LEAF,B.SEQUOIA_WOOD,B.SEQUOIA_LEAF,
       ...Game.blocks.SEASON_WOODS,...Game.blocks.SEASON_LEAVES,...Game.blocks.GROUND_COVER,
@@ -283,13 +283,13 @@
     }
   }
   function refreshFieldGround(state) {
-    for(let x=0;x<WORLD_W;x++) {
+    for(let x=0;x<Game.constants.WORLD_W;x++) {
       if(state.biomeAt[x]!=='field') continue;
       for(let y=0;y<WORLD_H;y++) normalizeFieldGround(state,x,y);
     }
   }
   function generateFieldBiome(state) {
-    for(let x=3;x<WORLD_W-20;x+=20) {
+    for(let x=3;x<Game.constants.WORLD_W-20;x+=20) {
       const width=18;
       if((state.humanSettlements?.villages || []).some(v=>x-1<=Math.max(v.bounds.x1,v.field ? v.field.x+v.field.width : v.bounds.x1) && x+width>=v.bounds.x0)) continue;
       createField(state,x,state.surfaceAt[x],width);

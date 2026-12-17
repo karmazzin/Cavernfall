@@ -1,7 +1,7 @@
 (() => {
   const Game = window.MC2D;
   const { BLOCK: B, SEASON_LEAVES } = Game.blocks;
-  const { WORLD_W, WORLD_H, CYCLE } = Game.constants;
+  const { WORLD_H, CYCLE } = Game.constants;
   const { getBlock, setBlock } = Game.world;
   const SPECIES = {
     maple: [B.MAPLE_WOOD, B.MAPLE_LEAF],
@@ -56,7 +56,7 @@
 
   function decorate(state) {
     const seasonal = isSeasonWorld(state);
-    for (let x = 4; x < WORLD_W - 4; x++) {
+    for (let x = 4; x < Game.constants.WORLD_W - 4; x++) {
       const biome = state.biomeAt[x];
       if (!seasonal && biome !== 'autumn_forest' && biome !== 'cherry_forest') continue;
       const y = state.surfaceAt[x];
@@ -64,7 +64,7 @@
       const chance = seasonal ? 0.07 : biome === 'autumn_forest' ? 0.27 : 0.1;
       if (Math.random() < chance) plantTree(state, x, y, biome === 'cherry_forest' ? 'cherry' : chooseSpecies(), !seasonal && biome === 'autumn_forest');
     }
-    for (let x = 1; x < WORLD_W - 1; x++) {
+    for (let x = 1; x < Game.constants.WORLD_W - 1; x++) {
       const biome = state.biomeAt[x], y = state.surfaceAt[x];
       if (seasonal || (biome !== 'autumn_forest' && biome !== 'cherry_forest')) continue;
       if (getBlock(state, x, y) !== B.GRASS) continue;
@@ -88,7 +88,7 @@
       const [x,y] = k.split(',').map(Number);
       state.world[y][x] = values[0];
     }
-    for (let x = 0; x < WORLD_W; x++) {
+    for (let x = 0; x < Game.constants.WORLD_W; x++) {
       const y = state.surfaceAt[x];
       if (getBlock(state, x, y) !== B.GRASS) continue;
       add(key(x,y), [B.GRASS, B.AUTUMN_GRASS, B.SNOW, B.GRASS]);
@@ -152,7 +152,7 @@
     const next = Math.floor(Math.max(0, state.cycleTime) / (5 * CYCLE)) % 4;
     if (next === data.index) return;
     // Include grass grown or placed since world creation, and older saves.
-    for(let y=0;y<WORLD_H;y++) for(let x=0;x<WORLD_W;x++) trackGround(state,x,y);
+    for(let y=0;y<WORLD_H;y++) for(let x=0;x<Game.constants.WORLD_W;x++) trackGround(state,x,y);
     for (const [k, cell] of Object.entries(data.cells)) {
       const [x,y] = k.split(',').map(Number);
       // Also respect edits from systems that write directly to the terrain grid.
@@ -162,7 +162,7 @@
       }
       state.world[y][x] = cell.values[next];
     }
-    for (let x = 0; x < WORLD_W; x++) {
+    for (let x = 0; x < Game.constants.WORLD_W; x++) {
       // Lake columns keep their water identity and never become dry terrain.
       if (data.baseBiomes[x] === 'lake' || data.baseBiomes[x] === 'field') continue;
       state.biomeAt[x] = BIOMES[next];

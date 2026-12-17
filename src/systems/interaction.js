@@ -79,6 +79,7 @@
       setBlock(state, tx, dungeon.cageY1, BLOCK.AIR);
     }
     if(state.worldMeta.interworld){
+      setBlock(state, dungeon.sealX, dungeon.sealY, BLOCK.AIR);
       state.quake={timer:.8,strength:3};
       Game.audio.realmSound('chains');
     }

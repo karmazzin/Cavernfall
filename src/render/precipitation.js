@@ -1,6 +1,6 @@
 (() => {
   const G = window.MC2D;
-  const { TILE, VIEW_ZOOM: zoom, WORLD_H, WORLD_W } = G.constants;
+  const { TILE, VIEW_ZOOM: zoom, WORLD_H } = G.constants;
   const { BLOCK: B } = G.blocks;
   const { RAIN, SNOW, BLIZZARD, SANDSTORM, ASHFALL } = G.weatherSystem.WEATHER;
   const fields = new WeakMap();
@@ -15,7 +15,7 @@
     ctx.beginPath();
     for (let x = first; x <= first + Math.ceil(canvas.width / tile); x++) {
       let y = 0, ceiling = 0, id = B.AIR, shaft = false;
-      if (x >= 0 && x < WORLD_W) {
+      if (x >= 0 && x < G.constants.WORLD_W) {
         // In the fire dimension ash falls from the basalt ceiling.
         if (ash && state.world[0][x] !== B.AIR) {
           while (y < WORLD_H && G.world.blockSolid(state.world[y][x])) y++;

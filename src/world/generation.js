@@ -3,7 +3,6 @@
   const {
     TILE,
     WORLD_H,
-    WORLD_W,
     SURFACE_BASE,
     UPPER_CAVE_START,
     UPPER_CAVE_END,
@@ -190,6 +189,7 @@
   }
 
   function carveCircle(state, cx, cy, radius, blockId = BLOCK.AIR) {
+    const { WORLD_W } = Game.constants;
     for (let yy = -radius; yy <= radius; yy += 1) {
       for (let xx = -radius; xx <= radius; xx += 1) {
         if (xx * xx + yy * yy > radius * radius + 1) continue;
@@ -202,6 +202,7 @@
   }
 
   function carveRect(state, x0, y0, x1, y1, blockId = BLOCK.AIR) {
+    const { WORLD_W } = Game.constants;
     for (let ty = y0; ty <= y1; ty += 1) {
       for (let tx = x0; tx <= x1; tx += 1) {
         if (tx < 1 || tx >= WORLD_W - 1 || ty < 1 || ty >= WORLD_H - 1) continue;
@@ -211,6 +212,7 @@
   }
 
   function carveTunnel(state, startX, startY, length, radius, minY, maxY, depth = 0) {
+    const { WORLD_W } = Game.constants;
     let x = startX;
     let y = startY;
     let angle = rand(-0.38, 0.38);
@@ -234,6 +236,7 @@
   }
 
   function smoothSurface(state, passes = 1) {
+    const { WORLD_W } = Game.constants;
     for (let pass = 0; pass < passes; pass += 1) {
       const next = state.surfaceAt.slice();
       for (let tx = 2; tx < WORLD_W - 2; tx += 1) {
@@ -251,6 +254,7 @@
   }
 
   function flattenPlains(state) {
+    const { WORLD_W } = Game.constants;
     let tx = 0;
     while (tx < WORLD_W) {
       if (state.biomeAt[tx] !== 'plains' && state.biomeAt[tx] !== 'desert' && state.biomeAt[tx] !== 'snow_plains') {
@@ -278,6 +282,7 @@
   }
 
   function addPlainMicroRelief(state) {
+    const { WORLD_W } = Game.constants;
     for (let tx = 3; tx < WORLD_W - 3; tx += 1) {
       if (state.biomeAt[tx] !== 'plains' && state.biomeAt[tx] !== 'desert' && state.biomeAt[tx] !== 'snow_plains') continue;
       if (Math.random() < 0.7) continue;
@@ -317,6 +322,7 @@
   }
 
   function generateBiomeBands(state, start = 0) {
+    const { WORLD_W } = Game.constants;
     let x = start;
     let lastBiome = state.biomeAt[start - 1] || 'plains';
     let lastClimate = state.climateAt[start - 1] || CLIMATE.TEMPERATE;
@@ -380,6 +386,7 @@
   }
 
   function ensureVolcanoSegment(state) {
+    const { WORLD_W } = Game.constants;
     for (let tx = 0; tx < WORLD_W; tx += 1) {
       if (state.biomeAt[tx] === 'volcano') return;
     }
@@ -412,6 +419,7 @@
   }
 
   function ensureDesertSegment(state) {
+    const { WORLD_W } = Game.constants;
     for (let tx = 0; tx < WORLD_W; tx += 1) {
       if (state.biomeAt[tx] === 'desert') return;
     }
@@ -422,6 +430,7 @@
   }
 
   function ensureSequoiaSegment(state) {
+    const { WORLD_W } = Game.constants;
     for (let tx = 0; tx < WORLD_W; tx += 1) {
       if (state.biomeAt[tx] === 'sequoia_forest') return;
     }
@@ -464,6 +473,7 @@
   }
 
   function ensureClimateAt(state) {
+    const { WORLD_W } = Game.constants;
     if (!Array.isArray(state.climateAt) || state.climateAt.length !== WORLD_W) {
       state.climateAt = Array(WORLD_W).fill(CLIMATE.TEMPERATE);
     }
@@ -488,6 +498,7 @@
   }
 
   function fillTerrain(state) {
+    const { WORLD_W } = Game.constants;
     for (let tx = 0; tx < WORLD_W; tx += 1) {
       const s = state.surfaceAt[tx];
       const biome = state.biomeAt[tx];
@@ -612,6 +623,7 @@
   }
 
   function buildCurvedMineshaft(state, startX, topY, length, direction, depth = 0) {
+    const { WORLD_W } = Game.constants;
     let x = startX;
     let y = topY;
     let carved = 0;
@@ -666,6 +678,7 @@
   }
 
   function generateMineshafts(state) {
+    const { WORLD_W } = Game.constants;
     const shaftCount = Math.floor(rand(3, 5));
     let built = 0;
     let attempts = 0;
@@ -683,6 +696,7 @@
   }
 
   function generateMineEntranceShafts(state, blockedColumns) {
+    const { WORLD_W } = Game.constants;
     const target = Math.floor(rand(1, 3));
     let built = 0;
     let attempts = 0;
@@ -702,6 +716,7 @@
   }
 
   function carveUpperCaves(state) {
+    const { WORLD_W } = Game.constants;
     const networkCount = Math.floor(rand(18, 28));
     for (let i = 0; i < networkCount; i += 1) {
       const tx = Math.floor(rand(8, WORLD_W - 9));
@@ -797,6 +812,7 @@
   }
 
   function carveDwarfDwelling(state, hall) {
+    const { WORLD_W } = Game.constants;
     const entranceX = clamp(hall.x + Math.floor(rand(-2, 3)), 6, WORLD_W - 7);
     const roomCenterY = clamp(hall.y + hall.halfH + Math.floor(rand(7, 11)), dwarfStartAt(entranceX) + 6, dwarfEndAt(entranceX) + 6);
     const roomHalfW = Math.floor(rand(2, 4));
@@ -812,6 +828,7 @@
   }
 
   function carveDwarfBranchRoom(state, anchorX, anchorY, side, type, settlement) {
+    const { WORLD_W } = Game.constants;
     const roomHalfW = type === 'storage' ? Math.floor(rand(4, 6)) : Math.floor(rand(3, 5));
     const roomHalfH = Math.floor(rand(2, 3));
     let centerX = anchorX;
@@ -1047,6 +1064,7 @@
   }
 
   function generateDwarfCaverns(state) {
+    const { WORLD_W } = Game.constants;
     const clusterCount = Math.random() < 0.32 ? 4 : 3;
     const settlements = [];
     let settlementIndex = 0;
@@ -1108,6 +1126,7 @@
   }
 
   function generateDwarfEntrances(state, settlements) {
+    const { WORLD_W } = Game.constants;
     const representatives = [];
     const seen = new Set();
     for (const settlement of settlements) {
@@ -1141,6 +1160,7 @@
   }
 
   function generateFalseDwarfSeals(state, count) {
+    const { WORLD_W } = Game.constants;
     let built = 0;
     let attempts = 0;
     while (built < count && attempts < 220) {
@@ -1181,6 +1201,7 @@
   }
 
   function generateDeepZones(state, volcanoSegments) {
+    const { WORLD_W } = Game.constants;
     for (let ty = DEEP_START - 3; ty < WORLD_H - 1; ty += 1) {
       for (let tx = 1; tx < WORLD_W - 1; tx += 1) {
         const id = getBlock(state, tx, ty);
@@ -1216,6 +1237,7 @@
   }
 
   function generateFireCaves(state) {
+    const { WORLD_W } = Game.constants;
     const centerX = Math.floor(rand(120, WORLD_W - 120));
     const centerY = Math.floor(rand(DEEP_START + 10, WORLD_H - 18));
     const radiusX = Math.floor(rand(34, 54));
@@ -1313,6 +1335,7 @@
   }
 
   function generateWaterCaves(state) {
+    const { WORLD_W } = Game.constants;
     const fireRegion = state.fireCaves && state.fireCaves.region;
     let region = null;
     const minCenterY = Math.max(DWARF_START + 14, UPPER_CAVE_END + 12);
@@ -1408,6 +1431,7 @@
   }
 
   function generateAirCaves(state) {
+    const { WORLD_W } = Game.constants;
     const blockedRegion = state.waterCaves && state.waterCaves.region;
     let region = null;
     for (let attempt = 0; attempt < 48 && !region; attempt += 1) {
@@ -1475,6 +1499,7 @@
   }
 
   function stampAirEntrance(state, centerX, baseY) {
+    const { WORLD_W } = Game.constants;
     const frame = BLOCK.AIR_ENTRANCE_FRAME;
     const x0 = centerX - 10;
     const x1 = centerX + 10;
@@ -1519,6 +1544,7 @@
   }
 
   function spawnAirEntrance(state) {
+    const { WORLD_W } = Game.constants;
     if (!state.airCaves || state.activeDimension !== 'overworld') return false;
     if (state.airCaves.entrance && state.airCaves.entrance.spawned) return false;
     const centerX = Math.floor(rand(WORLD_W * 0.62, WORLD_W - 28));
@@ -1551,6 +1577,7 @@
   }
 
   function generateCoalOre(state) {
+    const { WORLD_W } = Game.constants;
     const veinCount = Math.floor(rand(118, 170));
     for (let i = 0; i < veinCount; i += 1) {
       const tx = Math.floor(rand(8, WORLD_W - 9));
@@ -1575,6 +1602,7 @@
   }
 
   function generateGoldOre(state) {
+    const { WORLD_W } = Game.constants;
     const veinCount = Math.floor(rand(72, 112));
     for (let i = 0; i < veinCount; i += 1) {
       const tx = Math.floor(rand(8, WORLD_W - 9));
@@ -1599,6 +1627,7 @@
   }
 
   function generateIronOre(state) {
+    const { WORLD_W } = Game.constants;
     const veinCount = Math.floor(rand(92, 138));
     for (let i = 0; i < veinCount; i += 1) {
       const tx = Math.floor(rand(8, WORLD_W - 9));
@@ -1624,6 +1653,7 @@
   }
 
   function countBlockInWorld(state, blockId) {
+    const { WORLD_W } = Game.constants;
     let total = 0;
     for (let ty = 0; ty < WORLD_H; ty += 1) {
       for (let tx = 0; tx < WORLD_W; tx += 1) {
@@ -1644,6 +1674,7 @@
   }
 
   function retrofitWorldFeatures(state) {
+    const { WORLD_W } = Game.constants;
     retrofitVillageBackWalls(state);
     retrofitVillageWorkyards(state);
     // This world type is generated with current features from the start.
@@ -1675,6 +1706,7 @@
   }
 
   function generateDeepOre(state) {
+    const { WORLD_W } = Game.constants;
     const veinCount = Math.floor(rand(56, 84));
     for (let i = 0; i < veinCount; i += 1) {
       const tx = Math.floor(rand(8, WORLD_W - 9));
@@ -1716,6 +1748,7 @@
   }
 
   function carveSurfaceBasin(state, options) {
+    const { WORLD_W } = Game.constants;
     const allowedCenters = [];
     for (let tx = options.minX; tx <= options.maxX; tx += 1) {
       const biome = state.biomeAt[tx];
@@ -1750,6 +1783,7 @@
   }
 
   function carveFallbackBasin(state, type) {
+    const { WORLD_W } = Game.constants;
     for (let attempt = 0; attempt < 42; attempt += 1) {
       const center = Math.floor(rand(12, WORLD_W - 12));
       if (state.biomeAt[center] !== 'plains' && state.biomeAt[center] !== 'forest') continue;
@@ -1790,6 +1824,7 @@
   }
 
   function reinforceSurfaceLayer(state, surfaceFluidColumns = null) {
+    const { WORLD_W } = Game.constants;
     for (let tx = 0; tx < WORLD_W; tx += 1) {
       if (surfaceFluidColumns && (surfaceFluidColumns.has(tx) || surfaceFluidColumns.has(tx - 1) || surfaceFluidColumns.has(tx + 1))) continue;
       const s = state.surfaceAt[tx];
@@ -1810,6 +1845,7 @@
   }
 
   function removeFloatingDebris(state) {
+    const { WORLD_W } = Game.constants;
     for (let ty = 6; ty < WORLD_H - 2; ty += 1) {
       for (let tx = 2; tx < WORLD_W - 2; tx += 1) {
         const id = getBlock(state, tx, ty);
@@ -1833,6 +1869,7 @@
   }
 
   function carveCaveEntrances(state, blockedColumns, count) {
+    const { WORLD_W } = Game.constants;
     let carved = 0;
     let attempts = 0;
     while (carved < count && attempts < 200) {
@@ -1871,6 +1908,7 @@
   }
 
   function canPlantSequoiaAt(state, tx, radius, surfaceFluidColumns) {
+    const { WORLD_W } = Game.constants;
     if (tx < radius + 5 || tx >= WORLD_W - radius - 5) return false;
     for (let xx = tx - radius - 2; xx <= tx + radius + 2; xx += 1) {
       if (surfaceFluidColumns.has(xx)) return false;
@@ -1888,6 +1926,7 @@
   }
 
   function plantSequoiaTree(state, tx, s, radius = 1) {
+    const { WORLD_W } = Game.constants;
     const maxHeight = Math.max(16, s - 3);
     const targetHeight = radius >= 2 ? Math.floor(rand(28, 39)) : Math.floor(rand(22, 32));
     const height = clamp(targetHeight, 16, maxHeight);
@@ -1948,6 +1987,7 @@
   }
 
   function placeFallenSequoia(state, tx, dir, length, surfaceFluidColumns) {
+    const { WORLD_W } = Game.constants;
     for (let step = 0; step < length; step += 1) {
       const xx = tx + dir * step;
       if (xx < 3 || xx >= WORLD_W - 3 || state.biomeAt[xx] !== 'sequoia_forest' || surfaceFluidColumns.has(xx)) return;
@@ -1962,6 +2002,7 @@
   }
 
   function decorateSequoiaForest(state, surfaceFluidColumns) {
+    const { WORLD_W } = Game.constants;
     let tx = 6;
     while (tx < WORLD_W - 6) {
       if (state.biomeAt[tx] !== 'sequoia_forest') {
@@ -1987,6 +2028,7 @@
   }
 
   function plantTrees(state, surfaceFluidColumns) {
+    const { WORLD_W } = Game.constants;
     function tryPlantOakTreeAt(tx) {
       if (tx < 4 || tx >= WORLD_W - 4 || surfaceFluidColumns.has(tx)) return false;
       const biome = state.biomeAt[tx];
@@ -2033,6 +2075,7 @@
   }
 
   function plantDesertFlora(state, surfaceFluidColumns) {
+    const { WORLD_W } = Game.constants;
     let cactusCount = 0;
     let bushCount = 0;
     const inFirePyramid = (tx) => !!(state.firePyramid && state.firePyramid.bounds && tx >= state.firePyramid.bounds.x0 - 1 && tx <= state.firePyramid.bounds.x1 + 1);
@@ -2091,6 +2134,7 @@
   }
 
   function prepareVillageGround(state, x0, x1, baseY, type = 'plains_village') {
+    const { WORLD_W } = Game.constants;
     const style = getVillageStyle(type);
     for (let tx = x0; tx <= x1; tx += 1) {
       if (tx < 3 || tx >= WORLD_W - 3) continue;
@@ -2117,6 +2161,7 @@
   }
 
   function canHostFirePyramid(state, centerX) {
+    const { WORLD_W } = Game.constants;
     if (centerX < 10 || centerX > WORLD_W - 11) return false;
     if ((state.climateAt[centerX] || CLIMATE.TEMPERATE) !== CLIMATE.WARM) return false;
     const biome = state.biomeAt[centerX];
@@ -2207,6 +2252,7 @@
   }
 
   function generateFirePyramid(state) {
+    const { WORLD_W } = Game.constants;
     state.firePyramid = null;
     const candidates = [];
     for (let tx = 10; tx < WORLD_W - 10; tx += 1) {
@@ -2252,6 +2298,7 @@
   }
 
   function canHostWaterWell(state, centerX) {
+    const { WORLD_W } = Game.constants;
     if (centerX < 12 || centerX > WORLD_W - 13) return false;
     if (state.biomeAt[centerX] !== 'snow_plains') return false;
     const baseY = state.surfaceAt[centerX];
@@ -2324,6 +2371,7 @@
   }
 
   function generateWaterWell(state) {
+    const { WORLD_W } = Game.constants;
     state.waterWell = null;
     if (state.worldMeta?.worldType === 'infinite_village') return;
     const candidates = [];
@@ -2608,6 +2656,7 @@
   }
 
   function retrofitVillageBackWalls(state) {
+    const { WORLD_W } = Game.constants;
     for (const village of state.humanSettlements?.villages || []) {
       const material = village.type === 'desert_village' ? BLOCK.SANDSTONE : BLOCK.PLANK;
       for (const house of village.houses || []) {
@@ -2626,6 +2675,7 @@
   }
 
   function findBiomeSegments(state, biome) {
+    const { WORLD_W } = Game.constants;
     const segments = [];
     let x = 0;
     while (x < WORLD_W) {
@@ -2641,6 +2691,7 @@
   }
 
   function generateHumanVillage(state, segment, type, index) {
+    const { WORLD_W } = Game.constants;
     const village = {
       id: `human-village-${index}`,
       type,
@@ -2740,6 +2791,7 @@
   }
 
   function applySingleBiomeSurface(state, biome) {
+    const { WORLD_W } = Game.constants;
     const climate = climateForBiome(biome);
     let prev = SURFACE_BASE;
     const mountainRidges = [];
@@ -2811,6 +2863,7 @@
   }
 
   function collectSingleBiomeVolcanoSegments(state) {
+    const { WORLD_W } = Game.constants;
     const segments = [];
     let x = 0;
     while (x < WORLD_W) {
@@ -2832,6 +2885,7 @@
   }
 
   function generateSingleBiomeFireWorld(state, biome) {
+    const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill(biome);
     state.climateAt = Array(WORLD_W).fill(CLIMATE.WARM);
@@ -2928,6 +2982,7 @@
   }
 
   function generateSingleBiomeWaterWorld(state, biome) {
+    const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill(biome);
     state.climateAt = Array(WORLD_W).fill(CLIMATE.ANY);
@@ -3036,6 +3091,7 @@
   }
 
   function generateSingleBiomeAirWorld(state, biome) {
+    const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill(biome === 'air_isles' ? 'air_plains' : biome);
     state.climateAt = Array(WORLD_W).fill(CLIMATE.ANY);
@@ -3100,6 +3156,7 @@
   }
 
   function resetUndergroundSingleBiomeState(state) {
+    const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('underground_plains');
     state.climateAt = Array(WORLD_W).fill(CLIMATE.ANY);
@@ -3145,6 +3202,7 @@
   }
 
   function generateSingleBiomeUndergroundWorld(state, biome) {
+    const { WORLD_W } = Game.constants;
     resetUndergroundSingleBiomeState(state);
     const baseY = 48;
     const spawnX = Math.floor(WORLD_W * 0.18);
@@ -3327,6 +3385,7 @@
   }
 
   function generateFlatWorld(state) {
+    const { WORLD_W } = Game.constants;
     state.biomeAt = Array(WORLD_W).fill('plains');
     state.climateAt = Array(WORLD_W).fill(CLIMATE.TEMPERATE);
     state.surfaceAt = Array(WORLD_W).fill(Math.round(SURFACE_BASE + 4));
@@ -3344,6 +3403,7 @@
   }
 
   function generateSingleBiomeWorld(state, biome) {
+    const { WORLD_W } = Game.constants;
     if (SINGLE_BIOME_CAVE_SET.has(biome)) {
       generateCavernWorld(state, biome);
       state.worldMeta.worldType = 'single_biome';
@@ -3442,6 +3502,7 @@
   }
 
   function stampFloatingIsland(state, cx, cy, rx, ry, topBiome = 'plains') {
+    const { WORLD_W } = Game.constants;
     const topBlock = floatingSurfaceBlock(topBiome);
     for (let tx = Math.floor(cx - rx - 1); tx <= Math.ceil(cx + rx + 1); tx += 1) {
       if (tx < 2 || tx >= WORLD_W - 2) continue;
@@ -3467,6 +3528,7 @@
   }
 
   function generateFloatingIslandsWorld(state) {
+    const { WORLD_W } = Game.constants;
     state.biomeAt = Array(WORLD_W).fill('void');
     state.climateAt = Array(WORLD_W).fill(CLIMATE.ANY);
     state.surfaceAt = Array(WORLD_W).fill(WORLD_H - 4);
@@ -3507,6 +3569,7 @@
   }
 
   function applyCavernBiomeBands(state, cavernBiome) {
+    const { WORLD_W } = Game.constants;
     if (cavernBiome && cavernBiome !== 'mix') {
       state.biomeAt = Array(WORLD_W).fill(cavernBiome);
       state.climateAt = Array(WORLD_W).fill(cavernBiome === 'fire_caves' ? CLIMATE.WARM : CLIMATE.ANY);
@@ -3535,6 +3598,7 @@
   }
 
   function generateCavernWorld(state, cavernBiome) {
+    const { WORLD_W } = Game.constants;
     state.surfaceAt = Array(WORLD_W).fill(5);
     applyCavernBiomeBands(state, cavernBiome);
     for (let tx = 0; tx < WORLD_W; tx += 1) {
@@ -3606,6 +3670,7 @@
   }
 
   function chooseSpawnColumn(state, blockedColumns) {
+    const { WORLD_W } = Game.constants;
     const singleBiome = state.worldMeta && state.worldMeta.worldType === 'single_biome' ? state.worldMeta.singleBiome : null;
     const worldType = state.worldMeta && state.worldMeta.worldType ? state.worldMeta.worldType : 'normal';
     if (worldType === 'floating_islands') {
@@ -3635,6 +3700,7 @@
   }
 
   function generateInfiniteDwarfComplex(state) {
+    const { WORLD_W } = Game.constants;
     const levels = [
       { y: 52, top: 36, bottom: 65 },
       { y: 83, top: 69, bottom: 96 },
@@ -3682,6 +3748,7 @@
   }
 
   function generateInfiniteVillageWorld(state, requestedBiome) {
+    const { WORLD_W } = Game.constants;
     const biome = Game.world.getVillageBiomes().includes(requestedBiome) ? requestedBiome : 'plains';
     state.worldMeta.singleBiome = biome;
     const type = {plains:'plains_village',mountains:'mountain_village',snow_plains:'winter_village',desert:'desert_village'}[biome];
@@ -3736,6 +3803,7 @@
   }
 
   function generateWorld(state) {
+    const { WORLD_W } = Game.constants;
     const worldType = state.worldMeta && state.worldMeta.worldType ? state.worldMeta.worldType : 'normal';
     const singleBiome = state.worldMeta && state.worldMeta.singleBiome ? state.worldMeta.singleBiome : 'forest';
     const cavernBiome = state.worldMeta && state.worldMeta.cavernBiome ? state.worldMeta.cavernBiome : 'mix';
@@ -3881,6 +3949,7 @@
   }
 
   function carveFireArrivalChamber(state, centerX, portalY) {
+    const { WORLD_W } = Game.constants;
     for (let tx = centerX - 10; tx <= centerX + 10; tx += 1) {
       if (tx < 0 || tx >= WORLD_W) continue;
       state.biomeAt[tx] = 'red_land';
@@ -4225,6 +4294,7 @@
   }
 
   function generateFireDimension(state) {
+    const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('red_land');
     state.climateAt = Array(WORLD_W).fill(CLIMATE.WARM);
@@ -4334,7 +4404,7 @@
       if (getBlock(state, tx, portalY + 5) === BLOCK.AIR) setBlock(state, tx, portalY + 5, BLOCK.BASALT);
     }
 
-    const castleCenterX = modern ? portalX + Math.floor(rand(288,350)) : WORLD_W - 72;
+    const castleCenterX = WORLD_W - 72;
     const roadY = modern ? 35 : Math.min(lavaLakeStart - 10, Math.max(portalY + 9, floor[Math.min(WORLD_W - 1, castleCenterX)] - 2));
     carveFireCastleRoad(state, portalX + 12, castleCenterX - 23, roadY);
     const castle = buildFireKingCastle(state, castleCenterX, roadY);
@@ -4511,6 +4581,7 @@
   }
 
   function buildWaterArrivalDome(state, centerX, centerY) {
+    const { WORLD_W } = Game.constants;
     const rx = 8;
     const ry = 5;
     const x0 = centerX - rx;
@@ -4533,6 +4604,7 @@
   }
 
   function plantGoldenFlower(state, tx, ty) {
+    const { WORLD_W } = Game.constants;
     if (tx < 2 || tx >= WORLD_W - 2 || ty < 2 || ty >= WORLD_H - 2) return;
     setBlock(state, tx, ty, BLOCK.GOLDEN_FLOWER);
   }
@@ -4682,6 +4754,7 @@
   }
 
   function findOpenWaterMobSpawn(state, tx, ty) {
+    const { WORLD_W } = Game.constants;
     const baseTx = Math.max(2, Math.min(WORLD_W - 3, tx));
     const baseTy = Math.max(4, Math.min(WORLD_H - 4, ty));
     for (let radius = 0; radius <= 6; radius += 1) {
@@ -4816,6 +4889,7 @@
   }
 
   function generateWaterDimension(state) {
+    const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('water_surface');
     state.climateAt = Array(WORLD_W).fill(CLIMATE.ANY);
@@ -4877,8 +4951,8 @@
     const portalX = Math.floor(WORLD_W / 2);
     const portalY = 18;
     const arrivalDome = buildWaterArrivalDome(state, portalX, portalY);
-    const goldenGarden = buildGoldenGarden(state, state.worldMeta.interworld ? portalX-55 : 56, floorStart);
-    const castle = buildWaterCastle(state, state.worldMeta.interworld ? portalX+Math.floor(rand(256,295)) : WORLD_W - 74, floorStart - 1);
+    const goldenGarden = buildGoldenGarden(state, 56, floorStart);
+    const castle = buildWaterCastle(state, WORLD_W - 74, floorStart - 1);
     // Keep the entire 19-block well west of the two palace houses.
     const mainWellCenterX = state.worldMeta.interworld ? castle.x0 - 64
       : Math.round((goldenGarden.centerX + castle.centerX) / 2);
@@ -5039,6 +5113,7 @@
   }
 
   function carveCloudIsland(state, centerX, centerY, rx, ry, thickness = 4) {
+    const { WORLD_W } = Game.constants;
     const x0 = centerX - rx - 2;
     const x1 = centerX + rx + 2;
     const y0 = centerY - ry - 2;
@@ -5057,6 +5132,7 @@
   }
 
   function cutAirRoom(state, x0, x1, y0, y1) {
+    const { WORLD_W } = Game.constants;
     for (let ty = y0; ty <= y1; ty += 1) {
       for (let tx = x0; tx <= x1; tx += 1) {
         if (tx < 1 || tx >= WORLD_W - 1 || ty < 1 || ty >= WORLD_H - 1) continue;
@@ -5168,6 +5244,7 @@
   }
 
   function setMushroomCapBlock(state, tx, ty, blockId) {
+    const { WORLD_W } = Game.constants;
     if (tx < 1 || tx >= WORLD_W - 1 || ty < 1 || ty >= WORLD_H - 1) return;
     setBlock(state, tx, ty, blockId);
   }
@@ -5257,6 +5334,7 @@
   }
 
   function generateUndergroundDimension(state) {
+    const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('underground_plains');
     state.climateAt = Array(WORLD_W).fill(CLIMATE.ANY);
@@ -5301,16 +5379,16 @@
     state.fluidTick = 0;
 
     const baseY = 48;
-    const lakeX0 = state.worldMeta.interworld ? 328 : Math.floor(WORLD_W * 0.03);
+    const lakeX0 = Math.floor(WORLD_W * 0.03);
     const lakeX1 = Math.floor(WORLD_W * 0.11);
-    const lavaX0 = state.worldMeta.interworld ? 665 : Math.floor(WORLD_W * 0.23);
-    const lavaX1 = state.worldMeta.interworld ? 704 : Math.floor(WORLD_W * 0.31);
-    const crystalX0 = state.worldMeta.interworld ? 446 : Math.floor(WORLD_W * 0.34);
-    const crystalX1 = state.worldMeta.interworld ? 530 : Math.floor(WORLD_W * 0.5);
-    const rootsX0 = state.worldMeta.interworld ? 746 : Math.floor(WORLD_W * 0.54);
-    const rootsX1 = state.worldMeta.interworld ? 808 : Math.floor(WORLD_W * 0.61);
-    const gardenX0 = state.worldMeta.interworld ? 812 : Math.floor(WORLD_W * 0.62);
-    const gardenX1 = state.worldMeta.interworld ? 1012 : Math.floor(WORLD_W * 0.82);
+    const lavaX0 = Math.floor(WORLD_W * 0.23);
+    const lavaX1 = Math.floor(WORLD_W * 0.31);
+    const crystalX0 = Math.floor(WORLD_W * 0.34);
+    const crystalX1 = Math.floor(WORLD_W * 0.5);
+    const rootsX0 = Math.floor(WORLD_W * 0.54);
+    const rootsX1 = Math.floor(WORLD_W * 0.61);
+    const gardenX0 = Math.floor(WORLD_W * 0.62);
+    const gardenX1 = Math.floor(WORLD_W * 0.82);
     const mushroomX0 = Math.floor(WORLD_W * 0.84);
     const mushroomX1 = Math.floor(WORLD_W * 0.97);
     let gardenGroundY = baseY;
@@ -5736,6 +5814,7 @@
   }
 
   function generateAirDimension(state) {
+    const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('air_plains');
     state.climateAt = Array(WORLD_W).fill(CLIMATE.ANY);
@@ -5971,6 +6050,7 @@
   }
 
   function stampMossCrown(state, centerX, crownY) {
+    const { WORLD_W } = Game.constants;
     const rx = 26;
     const ry = 12;
     const thickness = 9;
@@ -6023,6 +6103,7 @@
   }
 
   function generateEndDimension(state) {
+    const { WORLD_W } = Game.constants;
     state.world = createGrid();
     state.biomeAt = Array(WORLD_W).fill('end_great_tree');
     state.climateAt = Array(WORLD_W).fill('any');
@@ -6145,6 +6226,7 @@
   }
 
   function placePlayerAtWorldCenter(state) {
+    const { WORLD_W } = Game.constants;
     const player = state.player;
     const centerX = WORLD_W * TILE / 2;
     const left = Math.floor((centerX - player.w / 2) / TILE);
@@ -6214,7 +6296,7 @@
       if (state.worldMeta.interworld && ['normal','seasons'].includes(state.worldMeta.worldType)) {
         // Reserve fallback ground before fields and structures are finished.
         const reserve = start => {
-          for (let x=start;x<WORLD_W-24;x+=23) {
+          for (let x=start;x<Game.constants.WORLD_W-24;x+=23) {
             if (state.surfaceAt[x]<13 || state.surfaceAt[x]>WORLD_H-14) continue;
             if (state.humanSettlements.villages.some(v=>x>=v.bounds.x0-16&&x<=v.bounds.x1+16)) continue;
             if ([state.firePyramid,state.waterWell].some(v=>v&&Math.abs(v.centerX-x)<36)) continue;

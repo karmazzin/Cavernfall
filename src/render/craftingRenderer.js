@@ -281,11 +281,12 @@
       if (icon) drawItem(ctx,icon,r.x+4,r.y+(r.h-size)/2,size);
       ctx.fillStyle = enabled ? '#fffaed' : '#bcb6ac';
       const text = (sale ? 'Продать ' : '') + offer.label;
-      ctx.fillText(text,r.x+size+9,r.y+r.h/2+4,r.w-size-(small ? 45 : 70));
+      const price = (sale ? '+' + offer.rewardCount : '−' + offer.cost) + (small ? ' м.' : ' мон.');
+      const labelWidth = r.w - size - 21 - ctx.measureText(price).width;
+      ctx.fillText(text,r.x+size+9,r.y+r.h/2+4,Math.max(1,labelWidth));
       ctx.textAlign = 'right';
       ctx.fillStyle = sale ? '#ffe19a' : '#e4d7b8';
-      const price = sale ? '+' + offer.rewardCount : '−' + offer.cost;
-      ctx.fillText(price + (small ? ' м.' : ' мон.'),r.x+r.w-6,r.y+r.h/2+4);
+      ctx.fillText(price,r.x+r.w-6,r.y+r.h/2+4);
       ctx.textAlign = 'left';
     });
     ctx.fillStyle = '#ffd36e';

@@ -1,6 +1,6 @@
 (() => {
   const G=window.MC2D, B=G.blocks.BLOCK;
-  const {WORLD_W,WORLD_H}=G.constants;
+  const {WORLD_H}=G.constants;
   const TREE_SPECIES={
     swamp:['WILLOW','MANGROVE'],
     jungle:['JUNGLE'],
@@ -16,7 +16,7 @@
       const totals={}; for(const b of state.biomeAt) totals[b]=(totals[b]||0)+1;
       let candidates=[];
       for(const width of [110,80,60]) {
-        for(let start=12;start<WORLD_W-width-12;start+=4) {
+        for(let start=12;start<G.constants.WORLD_W-width-12;start+=4) {
           const counts={};let allowed=true;
           for(let x=start;x<start+width;x++) {
             const b=state.biomeAt[x];
@@ -40,7 +40,7 @@
   function isNatural(id) {return [B.GRASS,B.DIRT,B.PODZOL,B.MUD,B.MOSS,B.AUTUMN_GRASS,B.SNOW,B.AIR].includes(id);}
   function pond(state,center,width=6) {
     const y=state.surfaceAt[center], start=center-Math.floor(width/2),end=start+width;
-    if(start<2||end>=WORLD_W-2)return false;
+    if(start<2||end>=G.constants.WORLD_W-2)return false;
     for(let x=start-1;x<=end;x++) {
       if(Math.abs(state.surfaceAt[x]-y)>1)return false;
       for(let yy=y-2;yy<=y+2;yy++)if(!isNatural(state.world[yy]?.[x]))return false;
@@ -55,8 +55,8 @@
   function decorate(state,minX=0) {
     if(state.activeDimension && state.activeDimension!=='overworld')return;
     const specs=G.farming.SPECIES;
-    for(let start=minX;start<WORLD_W;) {
-      const biome=state.biomeAt[start];let end=start+1;while(end<WORLD_W&&state.biomeAt[end]===biome)end++;
+    for(let start=minX;start<G.constants.WORLD_W;) {
+      const biome=state.biomeAt[start];let end=start+1;while(end<G.constants.WORLD_W&&state.biomeAt[end]===biome)end++;
       if(!BIOMES.includes(biome)){start=end;continue;}
       const deciduous=biome==='mixed_deciduous_forest';
       const mixed=biome==='mixed_forest'||deciduous;
@@ -100,7 +100,7 @@
       G.biomeTransitions?.smooth(proxy,oldWidth);
     }
     // Populate only appended columns; existing cells and all pet records stay intact.
-    for(let x=oldWidth;x<WORLD_W;x++) {
+    for(let x=oldWidth;x<G.constants.WORLD_W;x++) {
       const biome=proxy.biomeAt[x],y=proxy.surfaceAt[x];
       for(let yy=0;yy<WORLD_H;yy++) {
         const id=yy===WORLD_H-1?B.BEDROCK:biome==='void'||yy<y?B.AIR
@@ -111,7 +111,7 @@
     }
     decorate(proxy,oldWidth+5);
     // Leave a tree-crown margin so no growth can touch explored cells.
-    for(let x=oldWidth+8;x<WORLD_W-8;x+=7) {
+    for(let x=oldWidth+8;x<G.constants.WORLD_W-8;x+=7) {
       const biome=proxy.biomeAt[x],y=proxy.surfaceAt[x]-1;
       const name=biome==='forest'?'OAK':biome==='snow_plains'?'SPRUCE':biome==='sequoia_forest'?'SEQUOIA':biome==='autumn_forest'?'MAPLE':biome==='cherry_forest'?'CHERRY':null;
       if(!name||G.world.getBlock(proxy,x,y)!==B.AIR)continue;
