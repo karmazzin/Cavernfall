@@ -222,6 +222,7 @@
       mouse.down = true;
       mouse.justPressed = true;
       mouse.button = event.button;
+      mouse.shiftKey = event.shiftKey;
     }
 
     function onMouseUp() {
@@ -252,6 +253,7 @@
       }
       finger = touch.identifier;
       mouse.button = 0;
+      mouse.shiftKey = false;
       inventoryPress = state.crafting?.open ? event.timeStamp : null;
       mouse.down = !(state.pause?.open || state.crafting?.open || state.gameOver || state.endingScene?.active);
       touchTarget.active = mouse.down;
