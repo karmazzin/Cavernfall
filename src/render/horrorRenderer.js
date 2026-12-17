@@ -5,30 +5,48 @@
       const x=Math.round(m.x-camera.x),y=Math.round(m.y-camera.y);
       if(m.hp<=0||x < -80 || x > 2200 || y < -100 || y > 1600)continue;
       ctx.save();
-      G.graphics?.pose(ctx,m,camera,s.horror?.time || 0);
+      const time=s.horror?.time || s.undergroundSites?.time || 0;
+      G.graphics?.pose(ctx,m,camera,time);
+      ctx.translate(x+(m.dir<0?12:0),y);
+      if(m.dir<0)ctx.scale(-1,1);
+      const r=(c,u,v,w=1,h=1)=>{ctx.fillStyle=c;ctx.fillRect(u,v,w,h);};
+      const ink='#282235',bone='#ece4c9',shade='#a69d90';
       if(m.kind==='bat') {
-        const wing=Math.sin((s.horror?.time||0)*20+m.phase)*5;
-        ctx.fillStyle='#241d32';ctx.fillRect(x+4,y+2,5,5);
-        ctx.beginPath();ctx.moveTo(x+5,y+3);ctx.lineTo(x-7,y-3+wing);ctx.lineTo(x-4,y+6);ctx.lineTo(x+5,y+5);ctx.fill();
-        ctx.beginPath();ctx.moveTo(x+8,y+3);ctx.lineTo(x+19,y-3+wing);ctx.lineTo(x+16,y+6);ctx.lineTo(x+8,y+5);ctx.fill();
-        ctx.fillStyle='#de9c59';ctx.fillRect(x+5,y+3,1,1);ctx.fillRect(x+8,y+3,1,1);
+        const flap=Math.round(Math.sin(time*17+m.phase)*4);
+        for(const d of [-1,1]) {
+          for(let i=0;i<5;i++) {
+            const u=5+d*(3+2*i),v=2-i+Math.round(flap*i/4);
+            r(ink,u,v,2,6-i%2-i*.5);r('#8f5c50',u,v+1,2,3-i%2);
+            r('#c49368',u,v,2);
+          }
+        }
+        r('#492d31',3,-2,2,5);r('#492d31',8,-2,2,5);
+        r('#764536',3,1,7,5);r('#c98c5d',5,4,4,3);
+        r('#ffe0a2',4,2);r('#ffe0a2',8,2);
       } else if(m.kind==='skeleton') {
-        ctx.fillStyle='#d9d8c3';ctx.fillRect(x+2,y,9,8);ctx.fillRect(x+5,y+8,3,10);
-        for(let k=0;k<3;k++)ctx.fillRect(x+2,y+9+k*3,9,1);
-        ctx.fillRect(x+2,y+18,3,6);ctx.fillRect(x+8,y+18,3,6);
-        ctx.fillRect(x-1,y+10,3,8);ctx.fillRect(x+11,y+10,2,7);
-        ctx.fillStyle='#202b32';ctx.fillRect(x+3,y+2,2,3);ctx.fillRect(x+8,y+2,2,3);ctx.fillRect(x+5,y+6,3,1);
-        ctx.strokeStyle='#a57a45';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+(m.dir>0?15:-3),y+12,7,-1.4,1.4);ctx.stroke();
+        r(ink,1,0,11,8);r(shade,2,0,10,7);r(bone,3,0,9,6);r('#fff5df',4,0,7);
+        r(ink,5,2,2,2);r(ink,10,2,2,2);r(ink,8,4);
+        for(let i=5;i<12;i+=2)r(bone,i,6,1,2);
+        r(shade,5,8,2,11);
+        for(let i=0;i<3;i++){r(bone,2,9+i*3,9);r(shade,2,10+i*3,2);r(shade,9,10+i*3,2);}
+        r(bone,3,17,7,2);
+        for(const u of [3,8]){r(shade,u,19,2,5);r(bone,u,19,1,4);r(bone,u,23,3);}
+        r(shade,0,9,2,7);r(bone,1,9,1,6);r(bone,10,10,6,2);
+        for(let i=-6;i<=6;i++){r('#e6c690',14,12+i);r('#a66336',18-Math.round(i*i/9),12+i,2);}
+        r('#f7d99a',11,12,10);r(shade,20,11,2,3);
       } else {
-        ctx.fillStyle='#523266';ctx.fillRect(x+1,y+8,11,14);ctx.fillRect(x-2,y+20,16,3);
-        ctx.fillStyle='#91a278';ctx.fillRect(x+2,y,9,9);ctx.fillRect(x+(m.dir>0?10:-2),y+5,4,3);
-        ctx.fillStyle='#181223';ctx.fillRect(x-2,y-2,17,3);
-        ctx.beginPath();ctx.moveTo(x+1,y-2);ctx.lineTo(x+6,y-13);ctx.lineTo(x+11,y-2);ctx.fill();
-        ctx.fillStyle='#c58432';ctx.fillRect(x+1,y-4,10,2);
-        ctx.fillStyle='#daee92';ctx.fillRect(x+4,y+3,2,2);ctx.fillRect(x+8,y+3,2,2);
-        ctx.fillStyle='#ad64d5';ctx.fillRect(x+(m.dir>0?13:-5),y+13,4,5);
+        r(ink,0,8,12,15);r('#583771',1,9,10,13);r('#85539a',2,9,3,12);
+        r('#362d55',-2,20,16,4);r('#dbac59',-1,21,14);
+        r('#b682b5',6,10,2,10);r('#473248',0,14,12,2);r('#efbd5a',5,14,3,2);
+        r('#789972',2,0,10,9);r('#a7be84',4,1,8,6);
+        r(ink,5,3,2);r(ink,10,3,2);r('#ac9466',8,4,6,3);r('#766848',9,7,4);
+        r('#34233f',-3,-2,19,3);r('#623d76',0,-6,12,4);r('#583469',2,-10,8,4);
+        r('#392843',3,-13,5,4);r('#392843',-1,-12,5,2);r('#292239',1,-5,10,2);
+        r('#ffbc4c',5,-6,3,3);r('#794993',6,-5);
+        r('#9660a3',9,10,5,5);r('#9bb77a',12,13,3,2);
+        r('#d4faff',14,10,3,4);r('#b9daef',13,13,5,5);r('#46aaa1',14,14,3,3);
+        r('#f3e7ae',14,10,3);r('#fff',14,14);
       }
-      if(G.graphics?.enabled) G.mobArt.details(ctx,m.kind,m,x,y,s.horror?.time);
       ctx.restore();
     }
     for(const shot of s.horrorShots||[]) {

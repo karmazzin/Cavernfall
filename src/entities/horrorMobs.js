@@ -59,12 +59,17 @@
     });
   }
   function update(s,dt) {
-    if(!G.horror.isWorld(s)||s.activeDimension!=='overworld'||!s.horror)return;
-    const h=s.horror;h.time=(h.time||0)+dt;h.grace=Math.max(0,(h.grace||0)-dt);
+    if(s.activeDimension!=='overworld')return;
+    const dungeon=!G.horror.isWorld(s);
+    if(dungeon && !s.undergroundSites?.dungeons?.length)return;
+    const h=dungeon?s.undergroundSites:s.horror;
+    if(!h)return;
+    if(dungeon) h.grace=0;
+    h.time=(h.time||0)+dt;h.grace=Math.max(0,(h.grace||0)-dt);
     s.horrorMobs ||= [];s.horrorShots ||= [];
-    if(h.grace<=0) {h.spawnTick=(h.spawnTick||0)+dt;if(h.spawnTick>=(G.horrorWaves?.active(s)?2:4)){h.spawnTick=0;spawn(s);}}
+    if(!dungeon && h.grace<=0) {h.spawnTick=(h.spawnTick||0)+dt;if(h.spawnTick>=(G.horrorWaves?.active(s)?2:4)){h.spawnTick=0;spawn(s);}}
     for(const m of s.horrorMobs) {
-      if(m.hp<=0)continue;
+      if(m.hp<=0 || (dungeon && Math.abs(m.x-s.player.x)>T*70))continue;
       m.attackCd=Math.max(0,(m.attackCd||0)-dt);m.clickCd=Math.max(0,(m.clickCd||0)-dt);m.jumpCd=Math.max(0,(m.jumpCd||0)-dt);
       if(m.kind==='bat') {
         m.x=m.anchorX+Math.sin(h.time*1.7+m.phase)*35;
@@ -83,11 +88,12 @@
       }
       if(m.horrorDigging){m.vx=0;m.vy=Math.max(0,m.vy);}
       G.layers.withLayer(s,1,()=>G.physics.moveEntity(s,m,dt));
+      if(dungeon) m.x=Math.max(m.homeLeft+T,Math.min(m.homeRight-m.w,m.x));
       G.mobUtils.applyMobEnvironmentDamage(s,m,dt,was,oldVy);
       if(visible&&m.attackCd<=0&&m.hp>0)shoot(s,m);
     }
     updateShots(s,dt);
-    s.horrorMobs=s.horrorMobs.filter(m=>m.hp>0&&Math.abs(m.x-s.player.x)<T*70);
+    s.horrorMobs=s.horrorMobs.filter(m=>m.hp>0&&(dungeon||Math.abs(m.x-s.player.x)<T*70));
   }
   G.horrorMobs={create,update,hit,clearLine};
 })();

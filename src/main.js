@@ -295,6 +295,7 @@
           cavernBiome: options.cavernBiome || 'mix',
           newGeneration: options.newGeneration !== false,
           landscape3d: !!options.landscape3d,
+          unknown: !!options.unknown && !['horror','christmas'].includes(options.worldType),
           seed,
           preview: null,
           promoCode: Game.promoCodes.snapshot(result.definition),

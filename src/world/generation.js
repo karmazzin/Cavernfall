@@ -567,196 +567,12 @@
     }
   }
 
-  function countSolidNeighbors(state, tx, ty, radiusX, radiusY) {
-    let solid = 0;
-    let total = 0;
-    for (let yy = ty - radiusY; yy <= ty + radiusY; yy += 1) {
-      for (let xx = tx - radiusX; xx <= tx + radiusX; xx += 1) {
-        total += 1;
-        if (isRockLike(getBlock(state, xx, yy))) solid += 1;
-      }
-    }
-    return { solid, total };
-  }
-
-  function canHostMineRoom(state, tx, topY) {
-    if (!isUpperBand(topY + 2)) return false;
-    const around = countSolidNeighbors(state, tx, topY + 2, 4, 3);
-    return around.solid / around.total >= 0.7;
-  }
-
-  function carveMineCell(state, tx, topY, withSupport = false) {
-    const ceilingY = topY;
-    const floorY = topY + 5;
-    for (let ty = ceilingY + 1; ty <= floorY - 1; ty += 1) setBlock(state, tx, ty, BLOCK.AIR);
-    setBlock(state, tx, ceilingY, BLOCK.PLANK);
-    setBlock(state, tx, floorY, BLOCK.PLANK);
-
-    if (withSupport) {
-      for (let ty = ceilingY + 1; ty <= floorY - 1; ty += 1) {
-        setBlock(state, tx - 1, ty, BLOCK.PILLAR);
-        setBlock(state, tx + 1, ty, BLOCK.PILLAR);
-      }
-    }
-
-    if (Math.random() < 0.12) setBlock(state, tx, ceilingY + 1 + Math.floor(rand(0, 3)), BLOCK.COBWEB);
-  }
-
-  function carveVerticalMineEntrance(state, centerX, surfaceY, topY) {
-    for (let ty = surfaceY - 1; ty <= topY + 4; ty += 1) {
-      for (let tx = centerX - 1; tx <= centerX + 1; tx += 1) setBlock(state, tx, ty, BLOCK.AIR);
-      setBlock(state, centerX, ty, BLOCK.LADDER);
-      if ((ty - surfaceY) % 5 === 0) {
-        setBlock(state, centerX - 2, ty, BLOCK.PILLAR);
-        setBlock(state, centerX + 2, ty, BLOCK.PILLAR);
-      }
-    }
-    for (let tx = centerX - 2; tx <= centerX + 2; tx += 1) carveMineCell(state, tx, topY, false);
-  }
-
   function carveLadderShaft(state, centerX, minY, maxY) {
-    for (let ty = minY; ty <= maxY; ty += 1) {
-      for (let tx = centerX - 1; tx <= centerX + 1; tx += 1) setBlock(state, tx, ty, BLOCK.AIR);
+    for (let ty = minY; ty <= maxY; ty++) {
       setBlock(state, centerX, ty, BLOCK.LADDER);
-      setBlock(state, centerX - 1, ty, BLOCK.PLANK);
-      setBlock(state, centerX + 1, ty, BLOCK.PLANK);
-      if ((ty - minY) % 6 === 0) {
-        setBlock(state, centerX - 2, ty, BLOCK.PILLAR);
-        setBlock(state, centerX + 2, ty, BLOCK.PILLAR);
+      for (const x of [centerX-1, centerX+1]) {
+        if (getBlock(state,x,ty) !== BLOCK.LADDER) setBlock(state,x,ty,BLOCK.PILLAR);
       }
-    }
-  }
-
-  function decorateSealedMineHint(state, roomX, topY, dir, isReal) {
-    setBlock(state, roomX - 2, topY, BLOCK.PLANK);
-    setBlock(state, roomX + 2, topY, BLOCK.PLANK);
-    setBlock(state, roomX - 3, topY + 2, BLOCK.PILLAR);
-    setBlock(state, roomX + 3, topY + 2, BLOCK.PILLAR);
-    placeTorchPair(state, roomX - 2, topY + 1);
-    placeTorchPair(state, roomX + 2, topY + 1);
-    if (isReal) {
-      setBlock(state, roomX + dir, topY + 4, BLOCK.PLANK);
-      setBlock(state, roomX + dir * 2, topY + 4, BLOCK.PLANK);
-      if (Math.random() < 0.6) setBlock(state, roomX - dir, topY + 3, BLOCK.COBWEB);
-    } else {
-      if (Math.random() < 0.65) setBlock(state, roomX + dir, topY + 3, BLOCK.COBWEB);
-      setBlock(state, roomX - dir, topY + 4, BLOCK.PLANK);
-    }
-  }
-
-  function buildDeepShield(state, faceX, topY, dir) {
-    for (let ty = topY; ty <= topY + 5; ty += 1) {
-      for (let depth = 0; depth < 3; depth += 1) {
-        setBlock(state, faceX + dir * depth, ty, BLOCK.DEEPSTONE);
-      }
-    }
-    setBlock(state, faceX - 1, topY + 1, BLOCK.PILLAR);
-    setBlock(state, faceX - 1, topY + 4, BLOCK.PILLAR);
-    setBlock(state, faceX + 1, topY + 1, BLOCK.PILLAR);
-    setBlock(state, faceX + 1, topY + 4, BLOCK.PILLAR);
-  }
-
-  function carveMineConnector(state, tx, fromTopY, toTopY) {
-    carveLadderShaft(state, tx, Math.min(fromTopY, toTopY) - 1, Math.max(fromTopY, toTopY) + 6);
-  }
-
-  function buildCurvedMineshaft(state, startX, topY, length, direction, depth = 0) {
-    const { WORLD_W } = Game.constants;
-    let x = startX;
-    let y = topY;
-    let carved = 0;
-    let supportGap = 0;
-    const maxLength = Math.min(length, 108);
-
-    while (carved < maxLength) {
-      if (x < 5 || x >= WORLD_W - 5 || y < upperStartAt(x) - 8 || y >= upperEndAt(x) - 8) break;
-      const density = countSolidNeighbors(state, x, y + 2, 3, 2);
-      if (density.solid / density.total < 0.62 && carved > 14) break;
-
-      const support = supportGap >= 6;
-      carveMineCell(state, x, y, support);
-      supportGap = support ? 0 : supportGap + 1;
-
-      if (carved > 6 && carved % 10 === 0 && Math.random() < 0.28) addSpider(state, x, y + 3);
-
-      x += direction;
-      if (Math.random() < 0.14) y += Math.random() < 0.5 ? -1 : 1;
-      y = clamp(y, upperStartAt(x) - 6, upperEndAt(x) - 10);
-
-      if (depth < 1 && carved > 16 && carved % 14 === 0 && Math.random() < 0.28) {
-        const branchTopY = clamp(y + (Math.random() < 0.5 ? -5 : 5), upperStartAt(x) - 6, upperEndAt(x) - 12);
-        const branchDensity = countSolidNeighbors(state, x, branchTopY + 2, 3, 2);
-        if (branchDensity.solid / branchDensity.total >= 0.6) {
-          carveMineConnector(state, x, y, branchTopY);
-          buildCurvedMineshaft(state, x + direction, branchTopY, Math.floor(length * rand(0.45, 0.7)), Math.random() < 0.8 ? direction : -direction, depth + 1);
-        }
-      }
-
-      carved += 1;
-    }
-
-    return carved;
-  }
-
-  function addSpider(state, tx, ty) {
-    if (state._spawnQueue) {
-      state._spawnQueue.push(()=> {
-        const id=getBlock(state,tx,ty,1);
-        if (!Game.world.blockSolid(id) && id!==BLOCK.LAVA && id!==BLOCK.WATER) addSpider(state,tx,ty);
-      });
-      return;
-    }
-    state.spiders.push({
-      x: tx * TILE + 1,
-      y: ty * TILE + 4,
-      w: 14,
-      h: 10,
-      vx: 0,
-      vy: 0,
-      onGround: false,
-      hp: 2,
-      attackCd: 0,
-      clickCd: 0,
-      moveTimer: rand(0.4, 1.5),
-      dir: Math.random() < 0.5 ? -1 : 1,
-    });
-  }
-
-  function generateMineshafts(state) {
-    const { WORLD_W } = Game.constants;
-    const shaftCount = Math.floor(rand(3, 5));
-    let built = 0;
-    let attempts = 0;
-    while (built < shaftCount && attempts < 220) {
-      attempts += 1;
-      const tx = Math.floor(rand(16, WORLD_W - 17));
-      const biome = state.biomeAt[tx];
-      if (biome === 'volcano') continue;
-      const topY = clamp(Math.max(state.surfaceAt[tx] + 11, Math.floor(rand(upperStartAt(tx) - 2, upperEndAt(tx) - 12))), upperStartAt(tx) - 4, upperEndAt(tx) - 12);
-      if (!canHostMineRoom(state, tx, topY)) continue;
-      const carved = buildCurvedMineshaft(state, tx, topY, Math.floor(rand(64, 106)), Math.random() < 0.5 ? -1 : 1);
-      if (carved < 18) continue;
-      built += 1;
-    }
-  }
-
-  function generateMineEntranceShafts(state, blockedColumns) {
-    const { WORLD_W } = Game.constants;
-    const target = Math.floor(rand(1, 3));
-    let built = 0;
-    let attempts = 0;
-    while (built < target && attempts < 180) {
-      attempts += 1;
-      const tx = Math.floor(rand(18, WORLD_W - 19));
-      const biome = state.biomeAt[tx];
-      if (biome === 'volcano') continue;
-      if (blockedColumns.has(tx) || blockedColumns.has(tx - 1) || blockedColumns.has(tx + 1)) continue;
-      const surfaceY = state.surfaceAt[tx];
-      const topY = clamp(surfaceY + Math.floor(rand(10, 18)), upperStartAt(tx) - 4, upperEndAt(tx) - 12);
-      if (!canHostMineRoom(state, tx, topY)) continue;
-      carveVerticalMineEntrance(state, tx, surfaceY, topY);
-      buildCurvedMineshaft(state, tx + 2, topY, Math.floor(rand(54, 96)), 1);
-      built += 1;
     }
   }
 
@@ -856,22 +672,6 @@
     setBlock(state, hall.x + hall.halfW, floorY, BLOCK.PILLAR);
   }
 
-  function carveDwarfDwelling(state, hall) {
-    const { WORLD_W } = Game.constants;
-    const entranceX = clamp(hall.x + Math.floor(rand(-2, 3)), 6, WORLD_W - 7);
-    const roomCenterY = clamp(hall.y + hall.halfH + Math.floor(rand(7, 11)), dwarfStartAt(entranceX) + 6, dwarfEndAt(entranceX) + 6);
-    const roomHalfW = Math.floor(rand(2, 4));
-    const roomHalfH = Math.floor(rand(2, 3));
-    carveLadderShaft(state, entranceX, hall.y + hall.halfH, roomCenterY + roomHalfH);
-    carveRect(state, entranceX - roomHalfW, roomCenterY - roomHalfH, entranceX + roomHalfW, roomCenterY + roomHalfH, BLOCK.AIR);
-    for (let tx = entranceX - roomHalfW; tx <= entranceX + roomHalfW; tx += 1) setBlock(state, tx, roomCenterY + roomHalfH + 1, BLOCK.DEEPSTONE);
-    placeTorchPair(state, entranceX - roomHalfW + 1, roomCenterY - roomHalfH + 1, 0.7);
-    placeTorchPair(state, entranceX + roomHalfW - 1, roomCenterY - roomHalfH + 1, 0.7);
-    setBlock(state, entranceX - roomHalfW + 1, roomCenterY + roomHalfH, BLOCK.PLANK);
-    setBlock(state, entranceX + roomHalfW - 1, roomCenterY + roomHalfH, BLOCK.PLANK);
-    if (roomHalfW >= 4) setBlock(state, entranceX, roomCenterY + roomHalfH, BLOCK.PLANK);
-  }
-
   function carveDwarfBranchRoom(state, anchorX, anchorY, side, type, settlement) {
     const { WORLD_W } = Game.constants;
     const roomHalfW = type === 'storage' ? Math.floor(rand(4, 6)) : Math.floor(rand(3, 5));
@@ -882,7 +682,11 @@
     const topAt = x => settlement.verticalRange ? settlement.verticalRange.top : dwarfStartAt(x);
     const bottomAt = x => settlement.verticalRange ? settlement.verticalRange.bottom - 6 : dwarfEndAt(x);
 
-    if (side === 'below') {
+    if (!settlement.verticalRange) {
+      // Two residential galleries around a shared shaft, storage on the main road.
+      centerX += side.startsWith('left') ? -9 : 9;
+      centerY += type === 'storage' ? 0 : side.endsWith('Upper') ? -8 : 8;
+    } else if (side === 'below') {
       centerY = clamp(anchorY + Math.floor(rand(7, 11)), topAt(anchorX) + 5, bottomAt(anchorX) + 6);
       carveLadderShaft(state, anchorX, anchorY, centerY + roomHalfH);
     } else if (side === 'above') {
@@ -989,16 +793,10 @@
 
   function buildDwarfSettlement(state, hall, index, groupId) {
     const range = hall.verticalRange;
-    const shaftX = range ? hall.x : clamp(hall.x + Math.floor(rand(-2, 3)), hall.x - hall.halfW + 2, hall.x + hall.halfW - 2);
+    const shaftX = hall.x;
     const shaftTop = clamp(hall.y - hall.halfH - Math.floor(rand(4, 7)), (range ? range.top : dwarfStartAt(shaftX)) + 3, hall.y - 1);
     const shaftBottom = clamp(hall.y + hall.halfH + Math.floor(rand(6, 10)), hall.y + 4, range ? range.bottom : dwarfEndAt(shaftX) + 8);
     carveLadderShaft(state, shaftX, shaftTop, shaftBottom);
-    for (let ty = shaftTop; ty <= shaftBottom; ty += 1) {
-      if ((ty - shaftTop) % 5 === 0) {
-        setBlock(state, shaftX - 3, ty, BLOCK.PILLAR);
-        setBlock(state, shaftX + 3, ty, BLOCK.PILLAR);
-      }
-    }
     placeTorchPair(state, shaftX - 3, hall.y - 1, 0.7);
     placeTorchPair(state, shaftX + 3, hall.y - 1, 0.7);
 
@@ -1040,11 +838,11 @@
       if (Math.abs(ty - hall.y) <= 3) addDwarfEdge(state, hallNode, shaftNode, 'walk');
     }
 
-    const roomSides = ['below', 'above', 'left', 'right', 'below', 'above'];
-    const homeCount = range ? 2 : Math.floor(rand(4, 7));
+    const roomSides = range ? ['below', 'above'] : ['leftUpper','rightUpper','leftLower','rightLower'];
+    const homeCount = roomSides.length;
     for (let i = 0; i < homeCount; i += 1) {
       const side = roomSides[i % roomSides.length];
-      const anchorY = side === 'below' ? hall.y + hall.halfH : side === 'above' ? hall.y - hall.halfH : hall.y + Math.floor(rand(-2, 3));
+      const anchorY = side === 'below' ? hall.y + hall.halfH : side === 'above' ? hall.y - hall.halfH : hall.y;
       carveDwarfBranchRoom(state, shaftX, anchorY, side, 'home', settlement);
     }
 
@@ -1064,11 +862,7 @@
       return settlement;
     }
     const storageSide = Math.random() < 0.5 ? 'left' : 'right';
-    carveDwarfBranchRoom(state, shaftX, hall.y + Math.floor(rand(-2, 3)), storageSide, 'storage', settlement);
-    if (Math.random() < 0.2) {
-      const extraStorageSide = storageSide === 'left' ? 'right' : 'left';
-      carveDwarfBranchRoom(state, shaftX, hall.y + Math.floor(rand(-3, 4)), extraStorageSide, 'storage', settlement);
-    }
+    carveDwarfBranchRoom(state, shaftX, hall.y, storageSide, 'storage', settlement);
     createDwarfWorksites(state, settlement, hall);
     return settlement;
   }
@@ -1121,15 +915,9 @@
       const hallCount = Math.floor(rand(2, 4));
       const halls = [];
       let cursorX = clamp(Math.floor(rand(sectorStart + 8, sectorStart + Math.max(16, clusterSpan * 0.25))), sectorStart, sectorEnd);
-      let cursorY = clamp(
-        Math.floor(rand(dwarfStartAt(cursorX) + 6, dwarfEndAt(cursorX) - 6)),
-        dwarfStartAt(cursorX) + 4,
-        dwarfEndAt(cursorX) - 4
-      );
-
+      const y = 81 + Math.floor(rand(0,5));
       for (let i = 0; i < hallCount; i += 1) {
-        const x = clamp(cursorX + Math.floor(rand(-12, 13)), sectorStart, sectorEnd);
-        const y = clamp(cursorY + Math.floor(rand(-3, 4)), dwarfStartAt(x) + 4, dwarfEndAt(x) - 4);
+        const x = cursorX;
         const halfW = Math.floor(rand(5, 10));
         const halfH = Math.floor(rand(2, 3));
         carveDwarfHall(state, x, y, halfW, halfH);
@@ -1137,93 +925,12 @@
         placeTorchPair(state, x - halfW + 1, y - 1, 0.7);
         placeTorchPair(state, x + halfW - 1, y - 1, 0.7);
         halls.push({ x, y, halfW, halfH, cluster });
-        cursorX = clamp(x + Math.floor(rand(20, 34)), sectorStart, sectorEnd);
-        cursorY = clamp(y + Math.floor(rand(-2, 3)), dwarfStartAt(cursorX) + 4, dwarfEndAt(cursorX) - 4);
-      }
-
-      halls.sort((a, b) => a.x - b.x);
-      for (let i = 1; i < halls.length; i += 1) {
-        carveDwarfCorridor(state, halls[i - 1].x, halls[i - 1].y, halls[i].x, halls[i].y);
-      }
-
-      for (const hall of halls) {
-        const sideRoomCount = Math.random() < 0.35 ? 1 : 0;
-        for (let s = 0; s < sideRoomCount; s += 1) {
-          if (Math.random() < 0.72) {
-            const sideX = hall.x + (Math.random() < 0.5 ? -(hall.halfW + Math.floor(rand(5, 8))) : hall.halfW + Math.floor(rand(5, 8)));
-            const sideY = clamp(hall.y + Math.floor(rand(-3, 4)), dwarfStartAt(sideX) + 4, dwarfEndAt(sideX) - 4);
-            const sideHalfW = Math.floor(rand(4, 7));
-            const sideHalfH = Math.floor(rand(2, 3));
-            carveDwarfHall(state, sideX, sideY, sideHalfW, sideHalfH);
-            decorateDwarfHall(state, { x: sideX, y: sideY, halfW: sideHalfW, halfH: sideHalfH });
-            carveDwarfCorridor(state, hall.x, hall.y, sideX, sideY);
-          }
-        }
-      }
-
-      for (const hall of halls) {
-        if (Math.random() < 0.22) carveDwarfDwelling(state, hall);
+        cursorX += Math.floor(rand(35,44));
       }
       for (const hall of halls) settlements.push(buildDwarfSettlement(state, hall, settlementIndex++, cluster));
     }
 
     return settlements;
-  }
-
-  function generateDwarfEntrances(state, settlements) {
-    const { WORLD_W } = Game.constants;
-    const representatives = [];
-    const seen = new Set();
-    for (const settlement of settlements) {
-      if (seen.has(settlement.groupId)) continue;
-      seen.add(settlement.groupId);
-      representatives.push(settlement);
-    }
-    for (const settlement of representatives) {
-      const dir = Math.random() < 0.5 ? -1 : 1;
-      const entryTx = clamp(settlement.shaftX + dir * Math.floor(rand(7, 13)), 10, WORLD_W - 11);
-      const entryTopY = clamp(Math.floor(rand(upperStartAt(entryTx) + 2, upperEndAt(entryTx) - 10)), upperStartAt(entryTx) + 2, upperEndAt(entryTx) - 10);
-
-      for (let tx = entryTx - 2; tx <= entryTx + 2; tx += 1) carveMineCell(state, tx, entryTopY, tx === entryTx - 2 || tx === entryTx + 2);
-
-      const plugFaceX = entryTx + dir * 2;
-      const shaftTx = entryTx + dir * 7;
-      carveLadderShaft(state, shaftTx, entryTopY, settlement.hallY + 3);
-      buildDeepShield(state, plugFaceX, entryTopY, dir);
-      for (let ty = entryTopY + 1; ty <= entryTopY + 4; ty += 1) {
-        for (let tx = plugFaceX + dir * 3; tx !== shaftTx; tx += dir) {
-          setBlock(state, tx, ty, BLOCK.AIR);
-        }
-      }
-      setBlock(state, shaftTx, entryTopY, BLOCK.PLANK);
-      setBlock(state, shaftTx - 1, entryTopY, BLOCK.PLANK);
-      setBlock(state, shaftTx + 1, entryTopY, BLOCK.PLANK);
-      decorateSealedMineHint(state, entryTx, entryTopY, dir, true);
-      placeTorchPair(state, settlement.shaftX - 3, settlement.hallY - 1, 0.7);
-      placeTorchPair(state, settlement.shaftX + 3, settlement.hallY - 1, 0.7);
-    }
-  }
-
-  function generateFalseDwarfSeals(state, count) {
-    const { WORLD_W } = Game.constants;
-    let built = 0;
-    let attempts = 0;
-    while (built < count && attempts < 220) {
-      attempts += 1;
-      const dir = Math.random() < 0.5 ? -1 : 1;
-      const entryTx = Math.floor(rand(18, WORLD_W - 19));
-      const entryTopY = clamp(
-        Math.floor(rand(upperStartAt(entryTx) + 2, upperEndAt(entryTx) - 10)),
-        upperStartAt(entryTx) + 2,
-        upperEndAt(entryTx) - 10
-      );
-      if (!canHostMineRoom(state, entryTx, entryTopY)) continue;
-      for (let tx = entryTx - 2; tx <= entryTx + 2; tx += 1) carveMineCell(state, tx, entryTopY, tx === entryTx - 2 || tx === entryTx + 2);
-      const plugFaceX = entryTx + dir * 2;
-      buildDeepShield(state, plugFaceX, entryTopY, dir);
-      decorateSealedMineHint(state, entryTx, entryTopY, dir, false);
-      built += 1;
-    }
   }
 
   function carveVolcanoCore(state, segment) {
@@ -3554,11 +3261,8 @@
 
     fillTerrain(state);
     carveUpperCaves(state);
-    generateMineshafts(state);
-    generateMineEntranceShafts(state, surfaceFluidColumns);
-    const dwarfSettlements = generateDwarfCaverns(state);
-    generateDwarfEntrances(state, dwarfSettlements);
-    generateFalseDwarfSeals(state, Math.floor(rand(2, 5)));
+    Game.corridors.deepCaves(state);
+    generateDwarfCaverns(state);
     generateDeepZones(state, volcanoSegments);
     generateFireCaves(state);
     generateWaterCaves(state);
@@ -3737,12 +3441,10 @@
     const allowMix = cavernBiome === 'mix';
     if (allowMix || cavernBiome === 'cave') {
       carveUpperCaves(state);
-      generateMineshafts(state);
     }
 
     if (allowMix || cavernBiome === 'dwarf_caves') {
       generateDwarfCaverns(state);
-      generateFalseDwarfSeals(state, Math.floor(rand(2, 5)));
     }
 
     if (allowMix || cavernBiome === 'deep' || cavernBiome === 'fire_caves') {
@@ -3994,11 +3696,8 @@
 
     fillTerrain(state);
     carveUpperCaves(state);
-    generateMineshafts(state);
-    generateMineEntranceShafts(state, surfaceFluidColumns);
-    const dwarfSettlements = generateDwarfCaverns(state);
-    generateDwarfEntrances(state, dwarfSettlements);
-    generateFalseDwarfSeals(state, Math.floor(rand(2, 5)));
+    Game.corridors.deepCaves(state);
+    generateDwarfCaverns(state);
     generateDeepZones(state, volcanoSegments);
     generateFireCaves(state);
     generateWaterCaves(state);
@@ -6470,6 +6169,7 @@
       if (!modern) Game.wildlife?.initialize(state);
       if (state.worldMeta.worldType === 'seasons') Game.seasons.initialize(state);
       if (!modern) constructVillages(state);
+      Game.corridors.build(state);
       Game.layers.initialize(state);
       Game.winter?.trees(state);
       phase(8);

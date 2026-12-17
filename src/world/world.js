@@ -358,9 +358,8 @@
       };
     }
     const surfaceY = state.surfaceAt[safeTx];
-    const block = getBlock(state, tx, ty);
-    const airLike = Game.blocks.GROUND_COVER.has(block) || block === BLOCK.AIR || block === BLOCK.COBWEB || block === BLOCK.TORCH || block === BLOCK.PILLAR || block === BLOCK.LADDER || liquid(block);
-    const inCave = ty >= caveStartY(state, safeTx) && airLike;
+    // A solid tile around the player does not change the geological layer.
+    const inCave = ty >= caveStartY(state, safeTx);
     const offset = layerOffset(safeTx);
     const deepStart = DEEP_START + offset;
     const dwarfEnd = DWARF_END + offset;

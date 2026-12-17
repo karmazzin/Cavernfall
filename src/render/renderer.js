@@ -838,6 +838,7 @@
       ctx.restore();
     }
 
+    if (state.worldMeta.unknown) Game.unknown.captureSky(canvas,state);
     ctx.save();
     ctx.scale(VIEW_ZOOM, VIEW_ZOOM);
 
@@ -848,6 +849,7 @@
 
     Game.backgroundRenderer.draw(ctx, state.backdrop, renderCamera, startX, startY, endX, endY);
 
+    Game.unknown?.masonry(ctx,state,renderCamera,startX,startY,endX,endY);
     const cachedTerrain = (state.worldMeta.worldType === 'infinite_village' && state.activeDimension === 'overworld') || (Game.graphics?.enabled && !Game.christmas?.isWorld(state) && !Game.horror?.isWorld(state));
     if (cachedTerrain) drawMasonry(ctx,state,renderCamera,startX,startY,endX,endY);
     const details = Game.graphics?.enabled;
@@ -954,6 +956,7 @@
       ctx.fillRect(px + 2, py + TILE - 4, (TILE - 4) * ratio, 2);
     }
 
+    Game.unknown?.mineDetails(ctx,state,renderCamera);
     for (const food of state.foods) {
       if (food.itemId != null) drawItem(ctx, food.itemId, food.x - renderCamera.x, food.y - renderCamera.y, 14);
       else {
@@ -1066,6 +1069,7 @@
     }
     drawAirEntranceGuide(ctx, canvas, state);
 
+    if (state.worldMeta.unknown) Game.unknown.draw(ctx,state,renderCamera,view);
     if (darkness > 0) drawDarknessMask(ctx, view, state, renderCamera, input, location, darkness);
     Game.shows?.draw(ctx,state,renderCamera);
     if (state.relics) Game.drawRelics(ctx, state, renderCamera, view, time);

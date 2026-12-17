@@ -339,6 +339,7 @@
       singleBiome: data.singleBiome || 'forest',
       cavernBiome: data.cavernBiome || 'mix',
       landscape3d: !!data.landscape3d,
+      unknown: !!data.unknown,
       createdAt: now,
       updatedAt: now,
       preview: data.preview || null,
@@ -461,6 +462,7 @@
       state.christmasMobs = Array.isArray(data.christmasMobs) ? data.christmasMobs : [];
       state.christmasProgress = Math.max(0, Math.min(5, Number(data.christmasProgress) || 0));
       state.horror = data.horror && typeof data.horror === 'object' ? data.horror : null;
+      state.undergroundSites = data.undergroundSites || null;
       state.horrorMobs = Array.isArray(data.horrorMobs) ? data.horrorMobs : [];
       state.horrorShots = Array.isArray(data.horrorShots) ? data.horrorShots : [];
       state.animals = Array.isArray(data.animals) ? data.animals : state.animals;

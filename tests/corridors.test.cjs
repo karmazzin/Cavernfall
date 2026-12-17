@@ -1,0 +1,104 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+function loadGame() {
+  const storage = new Map();
+  const context = vm.createContext({ window: {}, document: { getElementById: () => null }, console,
+    localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) } });
+  for (const [, file] of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/src="\.\/(src\/[^" ]+\.js)"/g)) {
+    if (file === 'src/app/menuUi.js') break;
+    vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
+  }
+  return {G:context.window.MC2D,context};
+}
+
+
+function generate(G,meta,seed='center-spawn') {
+  const s=G.state.createGameState(meta);
+  G.random.withSeed(seed,()=>G.generation.generateWorld(s));
+  return s;
+}
+
+function reachable(G,s,x,y) {
+  const B=G.blocks.BLOCK, seen=new Set(), todo=[[x,y]];
+  const solid=(i,j)=>G.world.blockSolid(G.world.getBlock(s,i,j,1));
+  while(todo.length) {
+    const [i,j]=todo.pop(),key=i+','+j;
+    if(seen.has(key)||solid(i,j)||solid(i,j-1)) continue;
+    seen.add(key);
+    const climb=s.world[j][i]===B.LADDER || s.world[j-1][i]===B.LADDER;
+    if(climb) todo.push([i,j-1]);
+    if(climb || solid(i,j+1) || s.world[j+1]?.[i]===B.LADDER) todo.push([i-1,j],[i+1,j]);
+    todo.push([i,j+1]);
+  }
+  return (i,j)=>seen.has(i+','+j);
+}
+
+test('two surface mazes, accessible mines and dwarf galleries across seeds',()=>{
+  const {G}=loadGame(),B=G.blocks.BLOCK,layouts=new Set();
+  for(const seed of ['8','15','7','corridor']) {
+    const s=generate(G,{id:seed,seed,worldType:'normal',newGeneration:seed!=='corridor',interworld:true,unknown:true},seed);
+    const u=s.undergroundSites;
+    assert.equal(u.dungeons.length,2);
+    assert.equal(u.mines.length,2);
+    for(const d of u.dungeons) {
+      const open=reachable(G,s,d.x,s.surfaceAt[d.x]-1);
+      for(const p of d.cells) assert.ok(open(p.x,p.y),seed+' maze '+JSON.stringify(p));
+      layouts.add(d.cells.map(p=>p.links).join(''));
+      for(let y=d.top;y<=d.bottom;y++) assert.ok(!s.world[y].slice(d.left,d.right+1).includes(B.CHEST));
+      assert.ok(Number.isFinite(G.tools.getBreakTime(B.WET_BRICK,G.items.ITEM.STONE_PICKAXE)));
+      assert.ok(!G.ancient.locked(s,d.left,d.top,B.WET_BRICK));
+    }
+    for(const m of u.mines) {
+      const open=reachable(G,s,m.x,s.surfaceAt[m.x]-1);
+      for(const l of m.levels) assert.ok(open(l.lo,l.y)&&open(l.hi,l.y),seed+' mine '+JSON.stringify(l));
+      assert.equal(m.bridges.length,2);
+    }
+    const c=s.dwarfColony;
+    for(const a of c.settlements.filter(a=>a.entry)) {
+      const open=reachable(G,s,a.entry.x,a.entry.y);
+      for(const room of [...c.homes,...c.stockpiles,...c.worksites]) {
+        if(c.settlements.find(t=>t.id===room.settlementId).groupId!==a.groupId) continue;
+        assert.ok(open(room.x,room.y+(room.halfH||1)-1),seed+' room '+JSON.stringify(room));
+      }
+    }
+    assert.ok(s.world.slice(102,124).flat().filter(b=>b===B.AIR).length>3000);
+    assert.equal(G.world.getLocationInfo(s,10,126).biome,'deep');
+    assert.deepEqual(new Set(s.horrorMobs.map(m=>m.kind)),new Set(['bat','witch','skeleton']));
+    G.horrorMobs.update(s,.016);
+    assert.equal(s.horrorMobs.length,10);
+    if(seed==='8') {
+      assert.equal(G.saveSystem.saveWorld(s),true);
+      const restored=G.saveSystem.loadWorld(seed);
+      assert.equal(restored.worldMeta.unknown,true);
+      assert.equal(restored.horrorMobs.length,10);
+      assert.equal(JSON.stringify(restored.undergroundSites),JSON.stringify(u));
+    }
+  }
+  assert.ok(layouts.size>4);
+});
+
+test('unknown is opt in and covers the space beyond the exposed wall',()=>{
+  const {G}=loadGame();
+  assert.equal(G.state.createGameState({}).worldMeta.unknown,false);
+  const wall=x=>x>=3 && x<=5;
+  assert.deepEqual([2,3,4,5,6,9].map(x=>G.unknown.trace(0,0,x,0,wall)),[0,0,1,2,3,3]);
+  assert.equal(G.unknown.trace(7,0,1,0,wall),3);
+});
+
+test('assistant explains the corridor update',()=>{
+  const {G}=loadGame();
+  for(const [question,expected] of [
+    ['Где найти Подземелье?',/два Подземелья/],
+    ['Чем ломать стены Подземелья?',/обычной киркой/],
+    ['Где найти скелета?',/нет звуков/],
+    ['Как включить Неизвестность?',/выключена/],
+    ['Как устроены заброшенные шахты?',/подвесные мосты/],
+    ['Как попасть к дворфам?',/ложных входов больше нет/],
+    ['Где искать глубокие пещеры?',/разломы/],
+    ['Почему меняется биом внутри блока?',/застрял/],
+  ]) assert.match(G.gameAssistant.answerQuestion(question),expected,question);
+});
