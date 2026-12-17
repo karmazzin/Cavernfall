@@ -221,6 +221,9 @@
         }
       }
       if (spider.horrorDigging) { spider.vx = 0; spider.vy = Math.max(0, spider.vy); }
+      if (targetIsPlayer && distance < 170 && !spider.inWater && !spider.horrorDigging) {
+        Game.mobUtils.pursueAcrossLevels(state, spider, 95, dt);
+      }
       moveEntity(state, spider, dt);
       applyMobEnvironmentDamage(state, spider, dt, wasOnGround, preMoveVy);
 

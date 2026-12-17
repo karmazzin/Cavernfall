@@ -567,6 +567,170 @@
     }
   }
 
+  function countSolidNeighbors(state, tx, ty, radiusX, radiusY) {
+    let solid = 0;
+    let total = 0;
+    for (let yy = ty - radiusY; yy <= ty + radiusY; yy += 1) {
+      for (let xx = tx - radiusX; xx <= tx + radiusX; xx += 1) {
+        total += 1;
+        if (isRockLike(getBlock(state, xx, yy))) solid += 1;
+      }
+    }
+    return { solid, total };
+  }
+
+  function canHostMineRoom(state, tx, topY) {
+    if (!isUpperBand(topY + 2)) return false;
+    const around = countSolidNeighbors(state, tx, topY + 2, 4, 3);
+    return around.solid / around.total >= 0.7;
+  }
+
+  function carveMineCell(state, tx, topY, withSupport = false) {
+    const ceilingY = topY;
+    const floorY = topY + 5;
+    for (let ty = ceilingY + 1; ty <= floorY - 1; ty += 1) setBlock(state, tx, ty, BLOCK.AIR);
+    setBlock(state, tx, ceilingY, BLOCK.PLANK);
+    setBlock(state, tx, floorY, BLOCK.PLANK);
+
+    if (withSupport) {
+      for (let ty = ceilingY + 1; ty <= floorY - 1; ty += 1) {
+        setBlock(state, tx - 1, ty, BLOCK.PILLAR);
+        setBlock(state, tx + 1, ty, BLOCK.PILLAR);
+      }
+    }
+
+    if (Math.random() < 0.12) setBlock(state, tx, ceilingY + 1 + Math.floor(rand(0, 3)), BLOCK.COBWEB);
+  }
+
+  function carveVerticalMineEntrance(state, centerX, surfaceY, topY) {
+    for (let ty = surfaceY - 1; ty <= topY + 4; ty += 1) {
+      for (let tx = centerX - 1; tx <= centerX + 1; tx += 1) setBlock(state, tx, ty, BLOCK.AIR);
+      setBlock(state, centerX, ty, BLOCK.LADDER);
+      if ((ty - surfaceY) % 5 === 0) {
+        setBlock(state, centerX - 2, ty, BLOCK.PILLAR);
+        setBlock(state, centerX + 2, ty, BLOCK.PILLAR);
+      }
+    }
+    for (let tx = centerX - 2; tx <= centerX + 2; tx += 1) carveMineCell(state, tx, topY, false);
+  }
+
+  function carveMineLadderShaft(state, centerX, minY, maxY) {
+    for (let ty = minY; ty <= maxY; ty += 1) {
+      for (let tx = centerX - 1; tx <= centerX + 1; tx += 1) setBlock(state, tx, ty, BLOCK.AIR);
+      setBlock(state, centerX, ty, BLOCK.LADDER);
+      setBlock(state, centerX - 1, ty, BLOCK.PLANK);
+      setBlock(state, centerX + 1, ty, BLOCK.PLANK);
+      if ((ty - minY) % 6 === 0) {
+        setBlock(state, centerX - 2, ty, BLOCK.PILLAR);
+        setBlock(state, centerX + 2, ty, BLOCK.PILLAR);
+      }
+    }
+  }
+
+  function carveMineConnector(state, tx, fromTopY, toTopY) {
+    carveMineLadderShaft(state, tx, Math.min(fromTopY, toTopY) - 1, Math.max(fromTopY, toTopY) + 6);
+  }
+
+  function buildCurvedMineshaft(state, startX, topY, length, direction, depth = 0) {
+    const { WORLD_W } = Game.constants;
+    let x = startX;
+    let y = topY;
+    let carved = 0;
+    let supportGap = 0;
+    const maxLength = Math.min(length, 108);
+
+    while (carved < maxLength) {
+      if (x < 5 || x >= WORLD_W - 5 || y < upperStartAt(x) - 8 || y >= upperEndAt(x) - 8) break;
+      const density = countSolidNeighbors(state, x, y + 2, 3, 2);
+      if (density.solid / density.total < 0.62 && carved > 14) break;
+
+      const support = supportGap >= 6;
+      carveMineCell(state, x, y, support);
+      supportGap = support ? 0 : supportGap + 1;
+
+      if (carved > 6 && carved % 10 === 0 && Math.random() < 0.28) addSpider(state, x, y + 3);
+
+      x += direction;
+      if (Math.random() < 0.14) y += Math.random() < 0.5 ? -1 : 1;
+      y = clamp(y, upperStartAt(x) - 6, upperEndAt(x) - 10);
+
+      if (depth < 1 && carved > 16 && carved % 14 === 0 && Math.random() < 0.28) {
+        const branchTopY = clamp(y + (Math.random() < 0.5 ? -5 : 5), upperStartAt(x) - 6, upperEndAt(x) - 12);
+        const branchDensity = countSolidNeighbors(state, x, branchTopY + 2, 3, 2);
+        if (branchDensity.solid / branchDensity.total >= 0.6) {
+          carveMineConnector(state, x, y, branchTopY);
+          buildCurvedMineshaft(state, x + direction, branchTopY, Math.floor(length * rand(0.45, 0.7)), Math.random() < 0.8 ? direction : -direction, depth + 1);
+        }
+      }
+
+      carved += 1;
+    }
+
+    return carved;
+  }
+
+  function addSpider(state, tx, ty) {
+    if (state._spawnQueue) {
+      state._spawnQueue.push(()=> {
+        const id=getBlock(state,tx,ty,1);
+        if (!Game.world.blockSolid(id) && id!==BLOCK.LAVA && id!==BLOCK.WATER) addSpider(state,tx,ty);
+      });
+      return;
+    }
+    state.spiders.push({
+      x: tx * TILE + 1,
+      y: ty * TILE + 4,
+      w: 14,
+      h: 10,
+      vx: 0,
+      vy: 0,
+      onGround: false,
+      hp: 2,
+      attackCd: 0,
+      clickCd: 0,
+      moveTimer: rand(0.4, 1.5),
+      dir: Math.random() < 0.5 ? -1 : 1,
+    });
+  }
+
+  function generateMineshafts(state) {
+    const { WORLD_W } = Game.constants;
+    const shaftCount = Math.floor(rand(3, 5));
+    let built = 0;
+    let attempts = 0;
+    while (built < shaftCount && attempts < 220) {
+      attempts += 1;
+      const tx = Math.floor(rand(16, WORLD_W - 17));
+      const biome = state.biomeAt[tx];
+      if (biome === 'volcano') continue;
+      const topY = clamp(Math.max(state.surfaceAt[tx] + 11, Math.floor(rand(upperStartAt(tx) - 2, upperEndAt(tx) - 12))), upperStartAt(tx) - 4, upperEndAt(tx) - 12);
+      if (!canHostMineRoom(state, tx, topY)) continue;
+      const carved = buildCurvedMineshaft(state, tx, topY, Math.floor(rand(64, 106)), Math.random() < 0.5 ? -1 : 1);
+      if (carved < 18) continue;
+      built += 1;
+    }
+  }
+
+  function generateMineEntranceShafts(state, blockedColumns) {
+    const { WORLD_W } = Game.constants;
+    const target = Math.floor(rand(1, 3));
+    let built = 0;
+    let attempts = 0;
+    while (built < target && attempts < 180) {
+      attempts += 1;
+      const tx = Math.floor(rand(18, WORLD_W - 19));
+      const biome = state.biomeAt[tx];
+      if (biome === 'volcano') continue;
+      if (blockedColumns.has(tx) || blockedColumns.has(tx - 1) || blockedColumns.has(tx + 1)) continue;
+      const surfaceY = state.surfaceAt[tx];
+      const topY = clamp(surfaceY + Math.floor(rand(10, 18)), upperStartAt(tx) - 4, upperEndAt(tx) - 12);
+      if (!canHostMineRoom(state, tx, topY)) continue;
+      carveVerticalMineEntrance(state, tx, surfaceY, topY);
+      buildCurvedMineshaft(state, tx + 2, topY, Math.floor(rand(54, 96)), 1);
+      built += 1;
+    }
+  }
+
   function carveLadderShaft(state, centerX, minY, maxY) {
     for (let ty = minY; ty <= maxY; ty++) {
       setBlock(state, centerX, ty, BLOCK.LADDER);
@@ -3261,6 +3425,8 @@
 
     fillTerrain(state);
     carveUpperCaves(state);
+    generateMineshafts(state);
+    generateMineEntranceShafts(state, surfaceFluidColumns);
     Game.corridors.deepCaves(state);
     generateDwarfCaverns(state);
     generateDeepZones(state, volcanoSegments);
@@ -3441,6 +3607,7 @@
     const allowMix = cavernBiome === 'mix';
     if (allowMix || cavernBiome === 'cave') {
       carveUpperCaves(state);
+      generateMineshafts(state);
     }
 
     if (allowMix || cavernBiome === 'dwarf_caves') {
@@ -3696,6 +3863,8 @@
 
     fillTerrain(state);
     carveUpperCaves(state);
+    generateMineshafts(state);
+    generateMineEntranceShafts(state, surfaceFluidColumns);
     Game.corridors.deepCaves(state);
     generateDwarfCaverns(state);
     generateDeepZones(state, volcanoSegments);

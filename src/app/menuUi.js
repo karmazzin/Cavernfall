@@ -1,6 +1,6 @@
 (() => {
   const Game = window.MC2D;
-  const release = { title: 'Тёмный мрачный коридор', version: '3.5.1.0' };
+  const release = { title: 'Тёмный мрачный коридор', version: '3.5.2.0' };
   const { biomeLabel, getSelectableSingleBiomes, getVillageBiomes } = Game.world;
 
   function escapeHtml(value) {
@@ -105,7 +105,7 @@
           </div>
         </div>
         ${horror || christmas ? '' : `<div class="menu-field">
-          <label title="Под землёй грунт темнеет с глубиной и скрывает пещеры"><input type="checkbox" data-menu-input="unknown" ${model.unknown ? 'checked' : ''}> Неизвестность</label>
+          <label title="Плавно затемняет участки за стенами вплоть до полной темноты"><input type="checkbox" data-menu-input="unknown" ${model.unknown ? 'checked' : ''}> Неизвестность</label>
           <label><input type="checkbox" data-menu-input="newGeneration" ${model.newGeneration !== false ? 'checked' : ''}> Новая генерация</label>
           <span>Тип мира</span>
           <div class="menu-mode-row">

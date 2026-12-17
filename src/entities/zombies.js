@@ -301,6 +301,9 @@
         }
       }
       if (zombie.horrorDigging) { zombie.vx = 0; zombie.vy = Math.max(0, zombie.vy); }
+      if (targetIsPlayer && targetDist < 360 && !zombie.inWater && !zombie.horrorDigging) {
+        Game.mobUtils.pursueAcrossLevels(state, zombie, walkSpeed, dt);
+      }
       moveEntity(state, zombie, dt);
       if (!zombie.ashGuardian) applyMobEnvironmentDamage(state, zombie, dt, wasOnGround, preMoveVy);
       else if (!wasOnGround && zombie.onGround && !zombie.inWater && preMoveVy > 760) {

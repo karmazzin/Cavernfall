@@ -41,31 +41,36 @@ function reachable(G,s,x,y) {
   return (i,j)=>seen.has(i+','+j);
 }
 
-test('two surface mazes, accessible mines and dwarf galleries across seeds',()=>{
+test('two surface mazes, classic mines and accessible dwarf galleries across seeds',()=>{
   const {G}=loadGame(),B=G.blocks.BLOCK,layouts=new Set();
   for(const seed of ['166','8','15','7','corridor']) {
     const s=generate(G,{id:seed,seed,worldType:'normal',newGeneration:seed!=='corridor',interworld:true,unknown:true},seed);
     const u=s.undergroundSites;
-    assert.equal(u.dungeons.length,2);
-    assert.equal(u.mines.length,2);
+    assert.equal(u.dungeons.length,2,seed);
+    assert.equal(u.mines,undefined);
+    assert.equal(G.unknown.mineDetails,undefined);
+    // A timbered mine gallery has a wooden floor and ceiling five tiles apart.
+    assert.ok(s.world.slice(36,64).some((row,i)=>row.some((id,x)=>
+      id===B.PLANK && s.world[41+i][x]===B.PLANK && s.world[38+i][x]===B.PILLAR)));
     for(const d of u.dungeons) {
       const open=reachable(G,s,d.x,s.surfaceAt[d.x]-1);
       for(const p of d.cells) assert.ok(open(p.x,p.y),seed+' maze '+JSON.stringify(p));
       layouts.add(d.cells.map(p=>p.links).join(''));
-      for(let y=d.top;y<=d.bottom;y++) assert.ok(!s.world[y].slice(d.left,d.right+1).includes(B.CHEST));
+      assert.equal(new Set(d.cells.map(p=>p.y)).size,4);
+      assert.ok(d.cells.length<4*(d.right-d.left)/11);
+      let count=0;
+      for(const p of d.cells) for(const x of [p.x-3,p.x+3]) {
+        if(s.world[p.y][x]!==B.CHEST) continue;
+        count++;
+        assert.ok(open(x,p.y));
+        assert.ok(p.distance>0);
+        const chest=G.chestSystem.getChestAt(s,x,p.y);
+        assert.ok(chest.slots.some(slot=>slot.count>0));
+        assert.equal(chest.ownerSettlementId,null);
+      }
+      assert.equal(count,3);
       assert.ok(Number.isFinite(G.tools.getBreakTime(B.WET_BRICK,G.items.ITEM.STONE_PICKAXE)));
       assert.ok(!G.ancient.locked(s,d.left,d.top,B.WET_BRICK));
-    }
-    for(const m of u.mines) {
-      const open=reachable(G,s,m.x,s.surfaceAt[m.x]-1);
-      for(const [k,l] of m.levels.entries()) {
-        for(let i=l.lo;i<=l.hi;i++) assert.ok(open(i,l.floor[i-l.lo]),seed+' mine '+i+' level '+k);
-        assert.ok(m.carts.some(c=>Math.abs(c.x-m.x)===3 && c.y===l.y));
-        if(k>0) assert.ok(l.exits.length>=2);
-      }
-      for(let y=s.surfaceAt[m.x];y<=m.levels.at(-1).y;y++) assert.equal(s.world[y][m.x],B.LADDER);
-      for(const cart of m.carts) assert.equal(s.world[cart.y+1][cart.x],B.PLANK);
-      assert.equal(m.bridges.length,2);
     }
     const c=s.dwarfColony;
     for(const a of c.settlements.filter(a=>a.entry)) {
@@ -77,14 +82,14 @@ test('two surface mazes, accessible mines and dwarf galleries across seeds',()=>
     }
     assert.ok(s.world.slice(102,124).flat().filter(b=>b===B.AIR).length>3000);
     assert.equal(G.world.getLocationInfo(s,10,126).biome,'deep');
-    assert.deepEqual(new Set(s.horrorMobs.map(m=>m.kind)),new Set(['bat','witch','skeleton']));
+    assert.deepEqual(new Set(s.horrorMobs.map(m=>m.kind)),new Set(['bat','skeleton']));
     G.horrorMobs.update(s,.016);
-    assert.equal(s.horrorMobs.length,10);
+    assert.equal(s.horrorMobs.length,8);
     if(seed==='8') {
       assert.equal(G.saveSystem.saveWorld(s),true);
       const restored=G.saveSystem.loadWorld(seed);
       assert.equal(restored.worldMeta.unknown,true);
-      assert.equal(restored.horrorMobs.length,10);
+      assert.equal(restored.horrorMobs.length,8);
       assert.equal(JSON.stringify(restored.undergroundSites),JSON.stringify(u));
     }
   }
@@ -102,31 +107,31 @@ test('unknown is opt in and covers the space beyond the exposed wall',()=>{
 test('assistant explains the corridor update',()=>{
   const {G}=loadGame();
   for(const [question,expected] of [
+    ['Монстры между этажами',/ищут лестницу/],
     ['Где найти Подземелье?',/два Подземелья/],
     ['Как найти ближайшее Подземелье?',/В путь/],
-    ['Как перейти между этажами шахты?',/главная лестница/],
-    ['Где вагонетки?',/с углём/],
+    ['Как перейти между этажами шахты?',/лестницы в ответвлениях/],
+    ['Где вагонетки?',/Вагонеток и подвесных мостов нет/],
     ['Чем ломать стены Подземелья?',/обычной киркой/],
     ['Где найти скелета?',/нет звуков/],
+    ['Есть ли ведьмы в Подземелье?',/Ведьмы здесь не появляются/],
+    ['Где искать сундуки в Подземелье?',/три сундука/],
     ['Как включить Неизвестность?',/выключена/],
-    ['Почему темнеет земля?',/темнеет с глубиной/],
-    ['Как устроены заброшенные шахты?',/подвесные мосты/],
+    ['Почему темнеет земля?',/настоящие блоки.*100 %/],
+    ['Как устроены заброшенные шахты?',/деревянные подпорки/],
     ['Как попасть к дворфам?',/ложных входов больше нет/],
     ['Где искать глубокие пещеры?',/разломы/],
     ['Почему меняется биом внутри блока?',/застрял/],
   ]) assert.match(G.gameAssistant.answerQuestion(question),expected,question);
 });
 
-test('unknown keeps distant village floors and soil but conceals underground discoveries',()=>{
-  const {G}=loadGame(),B=G.blocks.BLOCK,s=G.state.createGameState({});
-  const x=40;
-  s.surfaceAt[x]=25;
-  s.biomeAt[x]='plains';
-  for(const [depth,id,expected] of [[0,B.PATH,B.PATH],[0,B.PLANK,B.PLANK],[1,B.DIRT,B.DIRT],
-      [2,B.IRON_ORE,B.DIRT],[3,B.CHEST,B.DIRT],[5,B.AIR,B.STONE]]) {
-    s.world[25+depth][x]=id;
-    assert.equal(G.unknown.cover(s,x,25+depth,depth),expected);
-  }
+test('unknown only dims occluded terrain, even at maximum depth',()=>{
+  const {G}=loadGame(),surface=Array(50).fill(25);
+  assert.equal(G.unknown.dimming(surface,20,25,3),0);
+  assert.equal(G.unknown.dimming(surface,20,80,0),0);
+  assert.equal(G.unknown.dimming(surface,20,80,3),1);
+  assert.equal(G.unknown.dimming(surface,20,31,3),.5);
+  assert.equal(G.unknown.dimming(surface,20,36,3),1);
 });
 
 test('unknown leaves the street, roofs and interiors untouched',()=>{
@@ -136,7 +141,7 @@ test('unknown leaves the street, roofs and interiors untouched',()=>{
   s.player.x=3*16;s.player.y=23*16;
   for(let y=20;y<=25;y++)s.world[y][6]=G.blocks.BLOCK.PLANK;
   G.unknown.draw({},s,{x:0,y:0},{width:320,height:24*16});
-  assert.equal(G.unknown.visible(s,160,368),true);
+  assert.equal(G.unknown.dimming(s.surfaceAt,10,23,3),0);
   assert.match(G.gameAssistant.answerQuestion('Фасады домов'),/дома и улицы выглядят как обычно/);
 });
 
@@ -169,5 +174,53 @@ test('compass navigation and target buttons fit on compact screens',()=>{
     const prev=buttons.find(b=>b.id==='compass_prev_page');
     for(const b of buttons.filter(b=>b.id.startsWith('compass_track_')))assert.ok(b.y+b.h<prev.y);
     assert.ok(buttons.at(-1).y+buttons.at(-1).h<=height);
+  }
+});
+
+test('ranged mobs keep moving above and below the player and use open ladders',()=>{
+  const {G}=loadGame(),T=G.constants.TILE,B=G.blocks.BLOCK;
+  for(const kind of ['witch','skeleton']) for(const up of [true,false]) {
+    const s=G.state.createGameState({mode:'survival',worldType:'normal'});
+    s.undergroundSites={dungeons:[{}]};
+    for(let y=10;y<=26;y++) s.world[y].fill(y===20||y===26?B.STONE:B.AIR);
+    const m=G.horrorMobs.create(kind,20*T,(up?26:20)*T-24);
+    Object.assign(m,{homeLeft:0,homeRight:50*T});
+    s.horrorMobs=[m];
+    Object.assign(s.player,{x:m.x,y:(up?20:26)*T-s.player.h});
+    const tick=n=>{for(let i=0;i<n;i++) G.horrorMobs.update(s,1/60);};
+    tick(60);
+    assert.ok(Math.abs(m.x-20*T)>T);
+    assert.equal(m.attackCd,0);
+    for(let y=18;y<26;y++) s.world[y][24]=B.LADDER;
+    tick(220);
+    assert.ok(Math.abs(m.y+m.h-(up?20:26)*T)<2,JSON.stringify(m));
+  }
+});
+
+test('unknown fades continuously below steep cliffs',()=>{
+  const {G}=loadGame(),surface=Array.from({length:50},(_,i)=>i<25?20:30);
+  const depth=(x,y)=>G.unknown.surfaceDistance(surface,x,y);
+  assert.equal(depth(24,29),1);
+  assert.equal(depth(10,31),10);
+  for(let y=21;y<=43;y++) for(let x=1;x<50;x++) {
+    assert.ok(Math.abs(depth(x,y)-depth(x-1,y))<=1.00001);
+    assert.ok(depth(x,y)>=depth(x,y-1));
+  }
+});
+
+test('one tile of elevation does not stop a visible ranged attacker',()=>{
+  const {G}=loadGame(),T=G.constants.TILE,B=G.blocks.BLOCK;
+  for(const kind of ['witch','skeleton']) for(const offset of [-T,T]) {
+    const s=G.state.createGameState({mode:'survival',worldType:'normal'});
+    s.undergroundSites={dungeons:[{}]};
+    s.world[20].fill(B.STONE);
+    const m=G.horrorMobs.create(kind,20*T,20*T-24);
+    Object.assign(m,{homeLeft:0,homeRight:50*T});
+    s.horrorMobs=[m];
+    Object.assign(s.player,{x:m.x+6*T,y:20*T-s.player.h+offset});
+    if(offset>0) s.world[20].fill(B.AIR,24,30);
+    for(let i=0;i<30;i++) G.horrorMobs.update(s,1/60);
+    assert.ok(m.x>21*T);
+    assert.ok(m.attackCd>0);
   }
 });

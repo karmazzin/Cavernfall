@@ -955,7 +955,6 @@
       ctx.fillRect(px + 2, py + TILE - 4, (TILE - 4) * ratio, 2);
     }
 
-    Game.unknown?.mineDetails(ctx,state,renderCamera);
     for (const food of state.foods) {
       if (food.itemId != null) drawItem(ctx, food.itemId, food.x - renderCamera.x, food.y - renderCamera.y, 14);
       else {

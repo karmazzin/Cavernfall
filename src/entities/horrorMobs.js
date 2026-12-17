@@ -86,6 +86,7 @@
         m.vy+=GRAVITY*dt;
         if(!m.horrorDigging&&m.onGround&&m.jumpCd<=0&&solid(s,m.x+(m.dir>0?m.w+2:-2),m.y+m.h-5)) {m.vy=-260;m.jumpCd=.8;}
       }
+      if(target && !m.inWater && !m.horrorDigging) G.mobUtils.pursueAcrossLevels(s,m,42,dt);
       if(m.horrorDigging){m.vx=0;m.vy=Math.max(0,m.vy);}
       G.layers.withLayer(s,1,()=>G.physics.moveEntity(s,m,dt));
       if(dungeon) m.x=Math.max(m.homeLeft+T,Math.min(m.homeRight-m.w,m.x));

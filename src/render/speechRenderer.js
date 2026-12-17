@@ -56,7 +56,6 @@
       const speaker = resolveSpeaker(state, bubble.speakerRef);
       const worldX = speaker ? speaker.x + (speaker.w || 12) / 2 : bubble.x;
       const worldY = speaker ? speaker.y : bubble.y;
-      if (state.worldMeta.unknown && !Game.unknown.visible(state,worldX,worldY)) continue;
       const screenX = (worldX - camera.x) * VIEW_ZOOM;
       const screenY = (worldY - camera.y) * VIEW_ZOOM;
       if (screenX < -80 || screenX > canvas.width + 80 || screenY < -80 || screenY > canvas.height + 80) continue;

@@ -122,6 +122,76 @@
     return [];
   }
 
+  // Keep moving across the gallery when the target is on a different level.
+  // Compare feet so that short spiders don't mistake level ground for a step.
+  function pursueAcrossLevels(state, mob, speed, dt) {
+    if (dt <= 0) return;
+    const p = state.player;
+    const feet = mob.y + mob.h;
+    const dy = p.y + p.h - feet;
+    const center = mob.x + mob.w / 2;
+    const dx = p.x + p.w / 2 - center;
+    const x = Math.floor(center / TILE);
+    const y = Math.floor((feet - 1) / TILE);
+    const tile = (i,j) => getBlock(state, i, j, mob.layer || 1);
+    const ladder = (i,j) => tile(i,j) === BLOCK.LADDER;
+    const solid = (i,j) => Game.world.blockSolid(tile(i,j));
+    const toward = dx < 0 ? -1 : 1;
+
+    // Step off the ladder without falling straight back through the opening.
+    if (mob.ascending && (dy >= 0 || !ladder(x,y))) {
+      mob.ascending = false;
+      mob.exitDir = toward;
+    }
+    if (mob.exitDir && ladder(x,y+1) && dy >= 0 && dy < TILE) {
+      mob.vx = mob.exitDir * speed;
+      mob.vy = 0;
+      return;
+    }
+    mob.exitDir = 0;
+    if (Math.abs(dy) < TILE / 2 && !mob.ascending) {
+      mob.searchDir = 0;
+      return;
+    }
+    if (dy < 0 && ladder(x,y) && (mob.ascending || ladder(x,y-2))) {
+      const offset = (x + .5) * TILE - center;
+      mob.vx = Math.max(-speed, Math.min(speed, offset / dt));
+      mob.ascending = true;
+      mob.vy = Math.abs(offset) <= (TILE - mob.w) / 2 ? -75 : 0;
+      return;
+    }
+    // Look along the current corridor for a usable ladder, stopping at walls.
+    const blocked = i => solid(i,y) || (mob.h > TILE && solid(i,y-1));
+    if (mob.onGround && Math.abs(dy) >= 2 * TILE) {
+      let left = true, right = true;
+      for (let step = 1; step <= 16 && (left || right); step++) {
+        for (const dir of [toward, -toward]) {
+          if (!(dir < 0 ? left : right)) continue;
+          const i = x + dir * step;
+          if (blocked(i)) {
+            if (dir < 0) left = false;
+            else right = false;
+          } else if (ladder(i,y) && ladder(i,y + (dy < 0 ? -2 : 1))) {
+            mob.vx = dir * speed;
+            mob.vy = Game.constants.GRAVITY * dt;
+            return;
+          }
+        }
+      }
+    }
+    if (dy > 0 && ladder(x,y+1)) {
+      mob.vx = Math.max(-speed, Math.min(speed, ((x + .5) * TILE - center) / dt));
+      return;
+    }
+    // Hysteresis prevents flipping direction every frame directly under a player.
+    if (!mob.searchDir || Math.abs(dx) > 3 * TILE) mob.searchDir = toward;
+    const front = Math.floor((center + mob.searchDir * (mob.w / 2 + 2)) / TILE);
+    if (blocked(front) && solid(front,y-1)) {
+      mob.searchDir *= -1;
+    }
+    mob.vx = mob.searchDir * speed;
+  }
+
   // Pause the route, but keep environmental damage and death handling active.
   function pauseTrader(state, mob, dt) {
     mob.vx = 0;
@@ -130,6 +200,7 @@
   }
 
   Game.mobUtils = {
+    pursueAcrossLevels,
     pauseTrader,
     navigation,
     settlementPath,
