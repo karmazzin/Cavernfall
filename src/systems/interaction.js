@@ -534,6 +534,11 @@
     return true;
   }
 
+  function canPourBucket(state, tx, ty, layer, liquid, block) {
+    return block === BLOCK.AIR || (block === liquid && Game.layers.at(state, tx, ty) === layer &&
+      !!state.fluidFlows?.[`${tx},${ty}`]);
+  }
+
   function useBucket(state, tx, ty, layer, def) {
     const slot = state.player.hotbar[state.player.selectedSlot];
     // The world stores one block per cell, even when that block is on another layer.
@@ -551,7 +556,7 @@
       }
       nextBlock = BLOCK.AIR;
     } else {
-      if (block !== BLOCK.AIR) return;
+      if (!canPourBucket(state, tx, ty, layer, def.liquidBlock, block)) return;
       nextItem = ITEM.BUCKET;
       nextBlock = def.liquidBlock;
       if (isCreative(state)) {
@@ -638,7 +643,9 @@
     if (Game.layers.canMountTorch(state, tx, ty, id, layer)) left = 'Поставить факел';
     else if (def?.kind === 'bucket') {
       if (def.liquidBlock == null && empty && block !== BLOCK.AIR && !state.fluidFlows?.[`${tx},${ty}`] && Game.layers.at(state, tx, ty) === layer) left = 'Набрать жидкость';
-      if (def.liquidBlock != null && block === BLOCK.AIR) left = 'Вылить жидкость';
+      if (def.liquidBlock != null && canPourBucket(state, tx, ty, layer, def.liquidBlock, block)) {
+        left = block === BLOCK.AIR ? 'Вылить жидкость' : 'Создать источник';
+      }
     } else if (isPlantingItem(id)) {
       if (Game.farming.tryPlant(state, tx, ty, true)) left = 'Посадить';
     } else if (id === ITEM.FIREFLY_JAR && block === BLOCK.AIR) left = 'Выпустить светлячка';

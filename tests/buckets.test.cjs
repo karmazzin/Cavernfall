@@ -234,3 +234,41 @@ test('a disconnected waterfall cannot keep advancing while it dries', () => {
   G.fluids.updateFluids(s);
   assert.equal(s.world[15][10], B.AIR);
 });
+
+for (const liquid of ['WATER', 'LAVA']) {
+  for (const mode of ['survival', 'creative']) {
+    test(`${mode}: pouring into ${liquid} flow creates an independent source`, () => {
+      const { G, s, B } = setup();
+      s.worldMeta.mode = mode;
+      G.world.setBlock(s, 10, 10, B[liquid], 2);
+      const tick = () => G.layers.withLayer(s, 2, () => G.fluids.updateFluids(s));
+      tick();
+      const slot = s.player.hotbar[0];
+      slot.id = liquid === 'WATER' ? B.LAVA : B.WATER;
+      click(G, s, 10, 11, ['ShiftLeft']);
+      assert.ok(s.fluidFlows['10,11']);
+      assert.equal(slot.id, liquid === 'WATER' ? B.LAVA : B.WATER);
+      slot.id = B[liquid];
+      click(G, s, 10, 11);
+      assert.ok(s.fluidFlows['10,11']);
+      assert.equal(slot.id, B[liquid]);
+      click(G, s, 10, 11, ['ShiftLeft']);
+      assert.equal(slot.id, mode === 'creative' ? B[liquid] : 'bucket');
+      assert.equal(s.fluidFlows['10,11'], undefined);
+      G.world.setBlock(s, 10, 10, B.AIR, 2);
+      for (let i = 0; i < 12; i++) tick();
+      assert.equal(G.world.getBlock(s, 10, 11, 2), B[liquid]);
+      slot.id = 'bucket';
+      click(G, s, 10, 11, ['ShiftLeft']);
+      assert.equal(slot.id, B[liquid]);
+      assert.equal(s.world[11][10], B.AIR);
+    });
+  }
+}
+
+test('assistant explains how to turn both flows into sources', () => {
+  const { G } = setup();
+  for (const q of ['Как вылить ведро в течение?', 'Как создать источник лавы?', 'Как создать источник воды?']) {
+    assert.match(G.gameAssistant.answerQuestion(q), /ведро воды.*ведро лавы.*ЛКМ.*самостоятельным источником/);
+  }
+});
