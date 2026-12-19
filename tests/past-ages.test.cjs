@@ -211,6 +211,7 @@ test('new recipes, palm growth, coconut dough and baking work with the real inve
   craft([I.TIP, null, null, I.STICK, null, null, I.STICK], I.SPEAR);
   craft([B.PALM_LOG], B.PALM_PLANK);
   craft([B.COCONUT], I.COCONUT_FLOUR);
+  craft([I.COCONUT_HALF], I.COCONUT_FLOUR);
   s.world[50][25] = B.SAND;
   hold(s, B.PALM_SAPLING);
   assert.ok(G.farming.tryPlant(s, 25, 49));
@@ -347,3 +348,39 @@ for (const singleBiome of ['oasis', 'dry_oasis']) {
     assert.match(G.gameAssistant.answerQuestion(question), dry ? /сухие пальмы/ : /кокосами/);
   });
 }
+
+test('breaking a palm coconut gives two usable halves and milk leaves food', () => {
+  for (const mode of ['survival', 'creative']) {
+    const s = fixture();
+    s.worldMeta.mode = mode;
+    G.world.setBlock(s, 22, 48, B.COCONUT, 2);
+    for (let i=0; i<3 && s.world[48][22] === B.COCONUT; i++) click(s, 22*T+8, 48*T+8, 0, true, 3);
+    assert.equal(s.world[48][22], B.AIR, mode);
+    assert.equal(G.inventory.countItem(s, B.COCONUT), 0);
+    for (const id of [I.COCONUT_HALF, I.COCONUT_MILK]) assert.equal(G.inventory.countItem(s,id), 1);
+    s.player.selectedSlot = s.player.hotbar.findIndex(slot => slot.id === I.COCONUT_MILK);
+    s.player.health = 2;
+    s.player.satiety = 40;
+    assert.ok(G.inventory.eatFood(s));
+    assert.equal(s.player.health, G.combat.getMaxHealth(s));
+    assert.equal(s.player.satiety, 40);
+    assert.equal(G.inventory.countItem(s, I.COCONUT_HALF), 2);
+    assert.ok(G.inventory.eatFood(s));
+    assert.equal(s.player.satiety, 48);
+  }
+  assert.match(G.gameAssistant.answerQuestion('Как выпить кокосовое молоко'), /восстановит здоровье/);
+  assert.match(G.gameAssistant.answerQuestion('Что выпадает из кокоса'), /две половинки/);
+});
+
+test('milk is preserved at full health and the extra half is never lost with full bags', () => {
+  const s = fixture();
+  for (const slot of G.inventory.getStorageSlots(s)) Object.assign(slot, G.inventory.createItemStack(B.STONE, 1));
+  hold(s, I.COCONUT_MILK, 2);
+  s.player.health = G.combat.getMaxHealth(s);
+  assert.equal(G.inventory.eatFood(s), false);
+  assert.equal(s.player.hotbar[0].count, 2);
+  s.player.health--;
+  assert.ok(G.inventory.eatFood(s));
+  assert.equal(s.player.hotbar[0].count, 1);
+  assert.equal(s.foods.at(-1).itemId, I.COCONUT_HALF);
+});

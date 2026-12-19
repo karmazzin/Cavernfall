@@ -29,7 +29,7 @@
     const contents=id===B.CHEST?G.chestSystem.removeChestAt(s,tx,ty)?.slots
       :id===B.FURNACE?(()=>{const f=G.furnaceSystem.removeFurnaceAt(s,tx,ty);return f?[f.input,f.fuel,f.output]:[];})():[];
     for(const slot of contents||[])drop(slot?.id,slot?.count,slot?.durability);
-    const loot=G.interaction.getBlockDrop(id,s,tx,ty);drop(loot.id,loot.count);
+    for (const loot of G.interaction.getBlockDrops(id,s,tx,ty)) drop(loot.id,loot.count);
     if(id===B.DOOR)G.doorSystem.removeDoorAt(s,tx,ty);
     G.world.setBlock(s,tx,ty,B.AIR,1);
     G.audio.playHorrorDig?.();

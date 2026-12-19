@@ -42,6 +42,18 @@
   }
 
 
+  function getBlockDrops(blockId, state, tx, ty) {
+    if (blockId === BLOCK.COCONUT) return [{id: ITEM.COCONUT_HALF, count: 1}, {id: ITEM.COCONUT_MILK, count: 1}];
+    return [getBlockDrop(blockId, state, tx, ty)];
+  }
+
+  function collectDrops(state, block, tx, ty) {
+    for (const drop of getBlockDrops(block, state, tx, ty)) {
+      if (!addToInventory(state, drop.id, drop.count) && block === BLOCK.COCONUT)
+        spawnFood(state, tx*TILE, ty*TILE, drop.id, drop.count);
+    }
+  }
+
   function getBlockDrop(blockId, state, tx, ty) {
     if (blockId===BLOCK.PALM_LEAF && Math.random()<.30) return {id:BLOCK.PALM_SAPLING,count:1};
     if (blockId === BLOCK.AMPHORA && Game.items.getItemDefinition(selectedToolId(state))?.toolType !== 'pickaxe')
@@ -1119,10 +1131,7 @@
       if (Game.winter?.giftBlocks.has(block)) {
         if (!Game.winter.collect(state,tx,ty,false)) { state.breaking=null; input.mouse.justPressed=false; return; }
       } else if (block === BLOCK.GIFT) Game.christmas.openGift(state, tx*TILE, ty*TILE);
-      else {
-        const drop = getBlockDrop(block, state, tx, ty);
-        addToInventory(state, drop.id, drop.count);
-      }
+      else collectDrops(state, block, tx, ty);
       if (block === BLOCK.GOLDEN_FLOWER && state.activeDimension === 'water' && state.waterWorldMeta && state.waterWorldMeta.goldenGarden) {
         state.waterWorldMeta.goldenGarden.flowerTaken = true;
         notifyMedicineRecipe(state);
@@ -1185,10 +1194,7 @@
       if (Game.winter?.giftBlocks.has(block)) {
         if (!Game.winter.collect(state,tx,ty,false)) { state.breaking=null; input.mouse.justPressed=false; return; }
       } else if (block === BLOCK.GIFT) Game.christmas.openGift(state, tx*TILE, ty*TILE);
-      else {
-        const drop = getBlockDrop(block, state, tx, ty);
-        addToInventory(state, drop.id, drop.count);
-      }
+      else collectDrops(state, block, tx, ty);
       if (block === BLOCK.GOLDEN_FLOWER && state.activeDimension === 'water' && state.waterWorldMeta && state.waterWorldMeta.goldenGarden) {
         state.waterWorldMeta.goldenGarden.flowerTaken = true;
         notifyMedicineRecipe(state);
@@ -1220,7 +1226,7 @@
   }
 
   Game.interaction = {
-    getBlockDrop,
+    getBlockDrop, getBlockDrops,
     screenToTile,
     resolvePointerTarget,
     humanAtPointer,

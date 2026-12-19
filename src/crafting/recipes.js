@@ -28,6 +28,7 @@
 
   const RECIPES = [
     {name:'Пальмовые доски',pattern:[[BLOCK.PALM_LOG]],result:{id:BLOCK.PALM_PLANK,count:4}},
+    {name:'Кокосовая мука',pattern:[[ITEM.COCONUT_HALF]],result:{id:ITEM.COCONUT_FLOUR,count:1}},
     {name:'Кокосовая мука',pattern:[[BLOCK.COCONUT]],result:{id:ITEM.COCONUT_FLOUR,count:1}},
     {name:'Нить',pattern:[[BLOCK.COBWEB]],result:{id:ITEM.THREAD,count:1}},
     {name:'Стрела',pattern:[[ITEM.TIP],[ITEM.STICK]],result:{id:ITEM.ARROW,count:1}},

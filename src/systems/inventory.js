@@ -90,7 +90,7 @@
 
   function findConsumableSlot(state) {
     const selected = state.player.hotbar[state.player.selectedSlot];
-    if (!isSlotEmpty(selected) && getFoodRestore(selected.id) > 0) return selected;
+    if (!isSlotEmpty(selected) && (selected.id === Game.items.ITEM.COCONUT_MILK || getFoodRestore(selected.id) > 0)) return selected;
 
     for (const slot of state.player.hotbar) {
       if (!isSlotEmpty(slot) && getFoodRestore(slot.id) > 0) return slot;
@@ -104,6 +104,18 @@
   function eatFood(state) {
     const slot = findConsumableSlot(state);
     if (!slot) return false;
+    if (slot.id === Game.items.ITEM.COCONUT_MILK) {
+      const max = Game.combat.getMaxHealth(state);
+      if (state.player.health >= max) return false;
+      state.player.health = max;
+      const half = Game.items.ITEM.COCONUT_HALF;
+      if (slot.count === 1) slot.id = half;
+      else {
+        removeFromSlot(slot, 1);
+        if (!addItem(state, half)) Game.animalsEntity.spawnFood(state, state.player.x, state.player.y, half);
+      }
+      return true;
+    }
     const restore = getFoodRestore(slot.id);
     const peaceful = state.worldMeta?.mode === 'peaceful';
     if (peaceful && state.player.health >= Game.combat.getMaxHealth(state)) return false;
