@@ -1,24 +1,26 @@
 (() => {
   const G = window.MC2D;
 
+  function reserveValley(s) {
+    // Reserve enough room for both slopes, the settlement and its fields.
+    const totals = {};
+    for (const b of s.biomeAt) totals[b] = (totals[b] || 0) + 1;
+    let best = null;
+    for (let start = 24; start < G.constants.WORLD_W - 324; start += 4) {
+      const counts = {};
+      for (let x = start; x < start + 300; x++) counts[s.biomeAt[x]] = (counts[s.biomeAt[x]] || 0) + 1;
+      if (counts.volcano || Object.entries(counts).some(([b,n]) => b !== 'mountains' && totals[b] - n < Math.min(40, totals[b]))) continue;
+      const score = (counts.mountains || 0) + Math.random() * 8;
+      if (!best || score > best.score) best = { start, score };
+    }
+    // Before nature bands are added there is ample ordinary terrain available.
+    const start = best ? best.start : 40;
+    for (let x = start; x < start + 300; x++) s.biomeAt[x] = 'mountains';
+  }
+
   function shape(s, guarantee = false) {
     s.cavesMountains = { version: 1, valleys: [], structures: [], baseBiomes: [] };
-    // Reserve enough room for both slopes, the settlement and its fields.
-    if (guarantee) {
-      const totals = {};
-      for (const b of s.biomeAt) totals[b] = (totals[b] || 0) + 1;
-      let best = null;
-      for (let start = 24; start < G.constants.WORLD_W - 324; start += 4) {
-        const counts = {};
-        for (let x = start; x < start + 300; x++) counts[s.biomeAt[x]] = (counts[s.biomeAt[x]] || 0) + 1;
-        if (counts.volcano || Object.entries(counts).some(([b,n]) => b !== 'mountains' && totals[b] - n < Math.min(40, totals[b]))) continue;
-        const score = (counts.mountains || 0) + Math.random() * 8;
-        if (!best || score > best.score) best = { start, score };
-      }
-      // Before nature bands are added there is ample ordinary terrain available.
-      const start = best ? best.start : 40;
-      for (let x = start; x < start + 300; x++) s.biomeAt[x] = 'mountains';
-    }
+    if (guarantee) reserveValley(s);
     for (let start = 0; start < G.constants.WORLD_W;) {
       let end = start;
       const b = s.biomeAt[start];
@@ -46,5 +48,5 @@
     s.cavesMountains.baseBiomes = s.biomeAt.slice();
   }
   function valleys(s) { return s.cavesMountains?.valleys || []; }
-  G.mountains = { shape, valleys };
+  G.mountains = { shape, valleys, reserveValley };
 })();

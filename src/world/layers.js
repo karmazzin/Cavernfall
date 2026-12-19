@@ -86,7 +86,8 @@
           seam, seam + 2 + Math.round(Math.sin(x / 8)), vein]);
         continue;
       }
-      const drawSurface = surfaceDimension && state.worldMeta.landscape3d && biome !== 'void' && biome !== 'field'
+      const dryBed = biome === 'dry_oasis' && state.world[surface]?.[x] === B.SILT;
+      const drawSurface = !dryBed && surfaceDimension && state.worldMeta.landscape3d && biome !== 'void' && biome !== 'field'
         && !(state.worldMeta.worldType === 'single_biome' && state.worldMeta.singleBiome === 'field');
       const wave = (Math.sin(x / 19 + 2) + Math.sin(x / 43)) / 2;
       const rise = wave > 0.85 ? 4 : wave > 0.6 ? 3 : wave > 0 ? 2 : 1;

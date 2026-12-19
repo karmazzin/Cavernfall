@@ -42,6 +42,26 @@ for(const seed of ['gate4','gate6','gate10'])test('Clear approaches and separate
   const s=generate('overworld',seed);
   assert.ok(s.waterWell && s.firePyramid);
   assert.ok(s.humanSettlements.villages.length);
+  const base=s.cavesMountains.baseBiomes;
+  const deserts=[];
+  for(let x=0;x<base.length;){
+    let end=x+1;
+    while(end<base.length && base[end]===base[x]) end++;
+    if(base[x]==='desert'){
+      assert.ok(end-x>=50 && end-x<=145);
+      deserts.push(x);
+    }
+    x=end;
+  }
+  assert.ok(deserts.length<=2);
+  if(deserts.length===2) assert.ok(deserts[1]-deserts[0]>=600);
+  let bank=-Infinity;
+  for(let x=0;x<s.biomeAt.length;x++){
+    if(s.biomeAt[x]!=='lake') continue;
+    assert.ok(x-bank-1>=100);
+    while(s.biomeAt[x+1]==='lake')x++;
+    bank=x;
+  }
   const plots=[s.waterWell.bounds,s.firePyramid.bounds];
   for(const v of s.humanSettlements.villages){
     const y=v.towers[0].groundY;
@@ -106,12 +126,12 @@ test('Only the first player visit generates a dimension, including after reload'
   } finally {delete G.loading;}
 });
 
-test('Seed 8 has two contained surface lakes west of spawn',()=>{
-  const s=generate('overworld','8');
+test('Seed gate6 has two contained surface lakes west of spawn',()=>{
+  const s=generate('overworld','gate6');
   const spawn=(s.player.x+s.player.w/2)/G.constants.TILE;
-  const lakes=[[1607,1613,B.LAVA,2,31],[1577,1595,B.WATER,5,30]];
-  assert.equal(spawn-lakes[0][1],67);
-  assert.equal(lakes[0][0]-lakes[1][1]-1,11);
+  const lakes=[[1478,1490,B.LAVA,3,30],[1402,1412,B.WATER,4,31]];
+  assert.equal(spawn-lakes[0][1],190);
+  assert.equal(lakes[0][0]-lakes[1][1]-1,65);
   for(const [left,right,id,depth,y] of lakes){
     for(const bank of [left-1,right+1])assert.ok(s.surfaceAt[bank]<y);
     assert.equal(s.surfaceAt[(left+right)/2],y+depth);
@@ -127,9 +147,45 @@ test('Seed 8 has two contained surface lakes west of spawn',()=>{
       }
     }
   }
-  const section=()=>s.world.slice(25,37).map(row=>row.slice(1575,1616));
+  const section=()=>s.world.slice(25,37).map(row=>row.slice(1400,1493));
   const before=section();
   for(let i=0;i<24;i++) G.fluids.updateFluids(s);
   assert.deepEqual(section(),before);
-  assert.match(G.gameAssistant.answerQuestion('Где найти рядом озёра воды и лавы?'),/сидом 8.*влево.*67.*углублениях/);
+  assert.match(G.gameAssistant.answerQuestion('Где найти рядом озёра воды и лавы?'),/сидом gate6.*влево.*190.*углублениях/);
+});
+
+test('assistant explains the second phase, desert cap and lake spacing',()=>{
+  assert.match(G.gameAssistant.answerQuestion('Что означают фазы генерации'), /50 блоков/);
+  assert.match(G.gameAssistant.answerQuestion('Почему пустыня такая большая'), /145 блоков/);
+  assert.match(G.gameAssistant.answerQuestion('Как появляются озёра и пляжи'), /100 блоков/);
+});
+
+test('phase two gathers separated short runs without swallowing a 50-block biome',()=>{
+  let start=0;
+  const markers=[['desert',26],['forest',50],['desert',24],['plains',110],['desert',49],['forest',70]]
+    .map(([biome,width])=>({biome,start,end:(start+=width)-1}));
+  const bands=G.generation.consolidateBands(markers);
+  assert.deepEqual(Array.from(bands,b=>[b.biome,b.end-b.start+1]),
+    [['forest',50],['plains',110],['desert',99],['forest',70]]);
+  assert.equal(bands.at(-1).end,start-1);
+});
+
+test('lake planning separates lava and water and reserves dry shores over 100 seeds',()=>{
+  const state=G.state.createGameState(G.saveSystem.createWorldMeta({seed:'spacing'}));
+  const spawn=state.biomeAt.length/2;
+  for(let i=0;i<100;i++){
+    const blocked=new Set();
+    const sites=G.random.withSeed('spacing-'+i,()=>G.generation.planSurfaceBasins(state,blocked));
+    assert.ok(sites.some(b=>b.fluid===B.LAVA));
+    assert.ok(sites.some(b=>b.fluid===B.WATER));
+    for(const a of sites){
+      assert.ok(Math.abs(spawn-a.center)>=a.radius+(a.fluid===B.LAVA?60:14));
+      assert.ok(blocked.has(a.left-3)&&blocked.has(a.right+3));
+      for(const b of sites){
+        if(b.center<=a.center)continue;
+        const minimum=a.fluid!==b.fluid ? 65 : a.fluid===B.WATER ? 100 : 360;
+        assert.ok(b.left-a.right+1>=minimum);
+      }
+    }
+  }
 });

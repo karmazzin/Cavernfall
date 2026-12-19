@@ -55,16 +55,19 @@ test('oases, buried walls and village cats persist through a save', () => {
     const sites = s.biomeAt.flatMap((b, i) =>
       ['oasis', 'dry_oasis'].includes(b) && b !== s.biomeAt[i - 1] ? [i] : [],
     );
-    assert.ok([3, 4].includes(sites.length));
+    assert.ok([1, 2].includes(sites.length));
     for (const start of sites) {
-      const x = start + 25,
-        y = s.surfaceAt[x];
-      if (s.biomeAt[x] === 'dry_oasis') {
-        assert.equal(s.world[y][x], B.CRACKED_SOIL);
-        continue;
+      for (let d=1;d<=6;d++) {
+        assert.equal(s.biomeAt[start-d],'desert');
+        assert.equal(s.biomeAt[start+36+d],'desert');
       }
+      assert.ok(s.firePyramid && s.waterWell);
+      const protectedSites = [s.firePyramid, s.waterWell, ...s.humanSettlements.villages];
+      for (const {bounds} of protectedSites)
+        assert.ok(start + 39 < bounds.x0 || start - 3 > bounds.x1);
+      const x = start + 26, y = s.surfaceAt[x];
       assert.equal(s.world[y][x], B.SILT);
-      assert.equal(s.world[y - 1][x], B.WATER);
+      assert.equal(s.world[y - 1][x], s.biomeAt[x] === 'dry_oasis' ? B.DRY_PALM : B.WATER);
     }
     const ruins = [];
     s.world.forEach((row, y) =>
@@ -184,7 +187,7 @@ test('swamp witches require night and do not spawn in peaceful mode', () => {
 });
 test('assistant explains the new rules', () => {
   for (const [q, word] of [
-    ['Где найти оазис', '3–4'],
+    ['Где найти оазис', 'один или два'],
     ['Где искать древние руины', 'внутри оазисов'],
     ['Что выпадает из песка руин', '35 %'],
     ['Как волк ищет песок', 'лапой'],
@@ -301,7 +304,8 @@ test('distant witches can be hit by arrows and missed shots stick to the first s
 });
 test('assistant distinguishes sand origins and explains trading, achievements, silt and eggs', () => {
   for (const [question, expected] of [
-    ['Где найти ил', 'дне'],
+    ['Где найти ил', 'сухой котловины'],
+    ['Могут ли оазисы заменить пирамиду или колодец', '86'],
     ['Как торговать с жителем', 'ПКМ'],
     ['Что выпадает из подозрительного песка руин', '35 %'],
     ['Что выпадает из подозрительного песка пляжа', '55 %'],
@@ -344,9 +348,16 @@ for (const singleBiome of ['oasis', 'dry_oasis']) {
     assert.ok(s.biomeAt.every(b => b === singleBiome));
     assert.equal(s.world[y][mid], dry ? B.CRACKED_SOIL : B.GRASS);
     assert.equal(s.world[y-1][mid], B.AIR);
+    const profile = [1,2,2,3,4,4,5,5,5,4,4,3,2,2,1];
+    profile.forEach((depth,i) => {
+      const x = mid+1+i;
+      assert.equal(s.surfaceAt[x], y+depth);
+      assert.equal(s.world[y+depth][x], B.SILT);
+      if (dry) assert.equal(s.backdrop.columns[x][2],y+depth+1);
+    });
     if (dry) {
-      for (let x=mid+4; x<mid+10; x++) assert.equal(s.world[y-1][x], B.DRY_PALM);
-      assert.equal(s.world[y-1][mid+10], B.DRY_PALM_LEAF);
+      for (let x=mid+4; x<mid+10; x++) assert.equal(s.world[s.surfaceAt[x]-1][x], B.DRY_PALM);
+      assert.equal(s.world[s.surfaceAt[mid+10]-1][mid+10], B.DRY_PALM_LEAF);
       assert.ok(!s.world.slice(y-1,y+6).some(row=>row.slice(mid-18,mid+19).includes(B.WATER)));
     } else {
       assert.equal(s.world[y-1][mid-6], B.PALM_LOG);

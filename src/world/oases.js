@@ -3,7 +3,7 @@
     B = G.blocks.BLOCK,
     T = G.constants.TILE;
   function palm(s, x, y, dry = false, layer = 2) {
-    const put = (dx, dy, id) => G.world.setBlock(s, x + dx, y + dy, id, layer);
+    const put = (dx, dy, id) => G.world.setBlock(s, x + dx, (dry && s.worldMeta.newGeneration ? s.surfaceAt[x + dx] : y) + dy, id, layer);
     if (dry) {
       for (let i = 0; i < 6; i++) put(i, -1, B.DRY_PALM);
       for (const i of [5, 6, 7]) put(i, -2, B.DRY_PALM_LEAF);
@@ -63,18 +63,18 @@
 
   function build(s, c, dry, buried) {
     const y = s.surfaceAt[c],
-      radius = dry ? 0 : 8;
+      radius = dry && !s.worldMeta.newGeneration ? 0 : 8;
     for (let i = -18; i <= 18; i++) {
       const x = c + i,
         dist = Math.abs(i - 8),
-        water = dist < radius;
-      const floor = water ? y + Math.ceil((radius - dist) * 0.625) : y;
+        basin = dist < radius;
+      const floor = basin ? y + Math.ceil((radius - dist) * 0.625) : y;
       const ground = dry ? B.CRACKED_SOIL : B.GRASS;
-      const surface = water ? B.SILT : Math.abs(i) > 15 || (i < 0 && buried) ? B.SAND : ground;
+      const surface = basin ? B.SILT : Math.abs(i) > 15 || (i < 0 && buried) ? B.SAND : ground;
       const old = s.surfaceAt[x];
       for (let j = Math.min(y, old) - 12; j <= Math.max(y, old) + 9; j++) {
         G.world.setBlock(s, x, j, B.AIR);
-        if (j >= y)
+        if (j >= (dry ? floor : y))
           G.world.setBlock(
             s,
             x,
@@ -84,8 +84,15 @@
           );
       }
       s.surfaceAt[x] = floor;
+      // Layers were initialized before the basin was carved.
+      const column = s.backdrop?.columns[x];
+      if (column && s.worldMeta.newGeneration) {
+        column[0] = s.worldMeta.landscape3d && !basin ? floor-1 : G.constants.WORLD_H;
+        column[1] = floor + 5;
+        column[2] = floor + 1;
+      }
       s.biomeAt[x] = dry ? 'dry_oasis' : 'oasis';
-      if (!water && surface === ground && i !== 0 && (dry ? (i > 12 || i < -12) : ![-15, -6, 16].includes(i)) && Math.random() < 0.32)
+      if (!basin && surface === ground && i !== 0 && (dry ? (i > 12 || i < -12) : ![-15, -6, 16].includes(i)) && Math.random() < 0.32)
         G.world.setBlock(s, x, y - 1, dry ? B.DRY_BUSH : B.CORNFLOWER, 1);
     }
     if (dry) palm(s, c + 4, y, true);
@@ -192,31 +199,30 @@
     if (s.worldMeta.worldType !== 'normal') return;
     const w = s.biomeAt.length,
       sites = [];
+    const modern = s.worldMeta.newGeneration;
     const protectedAreas = [
       ...s.humanSettlements.villages.map((v) => v.bounds),
       s.firePyramid?.bounds,
       s.waterWell?.bounds,
-      ...(s.cavesMountains?.structures || []).filter((r) => r.y0 < 40),
+      ...(s.cavesMountains?.structures || []).filter(r=>modern || r.y0<40),
       ...(s.undergroundSites?.dungeons || []).map((d) => ({ x0: d.x - 5, x1: d.x + 5 })),
     ].filter(Boolean);
-    const count = Math.random() < 0.5 ? 3 : 4;
-    // Prefer intact desert. If the seed has too little space, reserve a sandy
-    // stretch around the site before carving the pool.
+    const count = (modern ? 1 : 3) + (Math.random()<0.5 ? 0 : 1);
+    const reserved = s._oasisCenter;
+    delete s._oasisCenter;
     const candidates = [];
-    for (let x = 25; x < w - 25; x++) {
-      if (Math.abs(x - w / 2) < 34 || protectedAreas.some((r) => x >= r.x0 - 25 && x <= r.x1 + 25)) continue;
-      const band = s.biomeAt.slice(x - 21, x + 22);
-      if (band.some((b) => ['lake', 'volcano', 'field'].includes(b))) continue;
-      if (
-        s.surfaceAt
-          .slice(x - 21, x + 22)
-          .some((y, i) => Math.abs(y - s.surfaceAt[x]) > 5 || s.world[y - 1][x - 21 + i] === B.LAVA)
-      )
-        continue;
-      candidates.push({ x, score: band.filter((b) => b === 'desert').length + Math.random() });
+    const margin = modern ? 24 : 21;
+    for (let x = margin+4; x < w-margin-4; x++) {
+      const band = s.biomeAt.slice(x-margin,x+margin+1);
+      if (modern ? band.some(b=>b!=='desert') : band.some(b=>['lake','volcano','field'].includes(b))) continue;
+      if (x !== reserved) {
+        if (Math.abs(x-w/2)<34 || protectedAreas.some(r=>x>=r.x0-25 && x<=r.x1+25)) continue;
+        if (s.surfaceAt.slice(x-21,x+22).some((y,i)=>Math.abs(y-s.surfaceAt[x])>5 || s.world[y-1][x-21+i]===B.LAVA)) continue;
+      }
+      candidates.push({x,score:x===reserved ? Infinity : band.filter(b=>b==='desert').length+Math.random()});
     }
-    for (const { x } of candidates.sort((a, b) => b.score - a.score)) {
-      if (sites.some((a) => Math.abs(a.x - x) < 45)) continue;
+    for (const {x} of candidates.sort((a,b)=>b.score-a.score)) {
+      if (sites.some(site=>Math.abs(site.x-x)<(modern ? 55 : 45))) continue;
       const dry = Math.random() < 0.5;
       sites.push({ x, dry, ruins: Math.random() < (dry ? 0.7 : 0.2) });
       if (sites.length === count) break;
@@ -226,7 +232,7 @@
       for (const dir of [-1, 1])
         for (let i = 19; i <= 21; i++) {
           const x = site.x + dir * i;
-          s.biomeAt[x] = 'desert';
+          if (!modern) s.biomeAt[x] = 'desert';
           G.world.setBlock(s, x, s.surfaceAt[x], B.SAND);
         }
       build(s, site.x, site.dry, site.ruins);

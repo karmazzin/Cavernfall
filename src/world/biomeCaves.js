@@ -50,6 +50,7 @@
   function stampRoom(s,cx,kind) {
     const style=kind==='shrine'?'wet_caves':'desert_caves';
     for(const w of [16,13,10]){
+      if (s._oasisCenter != null && Math.abs(cx-s._oasisCenter)<=w+19 && s.surfaceAt[s._oasisCenter]+9>=39) continue;
       if(!safeRect(s,cx-w-2,39,cx+w+2,49))continue;
       if(Array.from({length:2*w+5},(_,i)=>cx-w-2+i).every(x=>at(s,x,44)===style))
         return G.ancientSites.cave(s,cx,w,kind);

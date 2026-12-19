@@ -366,6 +366,101 @@
     return bands;
   }
 
+  // Combine whole runs, not individual 26-column markers. Preserve the width
+  // of intervening biomes by moving fragments instead of painting over them.
+  function consolidateBands(markers) {
+    const bands = [];
+    for (const mark of markers) {
+      const last = bands.at(-1);
+      const width = mark.end - mark.start + 1;
+      if (last?.biome === mark.biome) last.width += width;
+      else bands.push({biome:mark.biome, climate:mark.climate, width});
+    }
+    const largest = new Map();
+    for (const band of bands) {
+      if (band.width > (largest.get(band.biome)?.width || 0)) largest.set(band.biome, band);
+    }
+    for (const band of bands) {
+      const target = largest.get(band.biome);
+      if (band.width < 50 && target !== band) {
+        target.width += band.width;
+        band.width = 0;
+      }
+    }
+    // Keep rare biomes even if all their fragments together were too short.
+    for (const band of largest.values()) {
+      if (band.width >= 50) continue;
+      const donor = bands.reduce((a,b)=>a.width>b.width?a:b);
+      const extra = Math.min(50-band.width, Math.max(0,donor.width-50));
+      donor.width -= extra;
+      band.width += extra;
+    }
+    let start = 0;
+    const result = [];
+    for (const {biome,climate,width} of bands) {
+      if (!width) continue;
+      if (result.at(-1)?.biome === biome) result.at(-1).end += width;
+      else result.push({start,end:start+width-1,biome,climate});
+      start += width;
+    }
+    return result;
+  }
+
+  function balanceSurfaceBands(state) {
+    // Reservations for valleys and forests can split an already merged band.
+    const markers = state.biomeAt.map((biome,x)=>({start:x,end:x,biome,climate:climateForBiome(biome)}));
+    const bands = consolidateBands(markers);
+    const heights = new Map();
+    for (const [x,biome] of state.biomeAt.entries()) {
+      if (!heights.has(biome)) heights.set(biome,[]);
+      heights.get(biome).push(state.surfaceAt[x]);
+    }
+    for (const profile of heights.values()) profile.reverse();
+    const deserts = bands.filter(b=>b.biome==='desert')
+      .sort((a,b)=>(b.end-b.start)-(a.end-a.start));
+    // Reserve room for a full oasis, a desert margin and the fire pyramid.
+    const main = deserts[0];
+    if (main && main.end-main.start+1 < 120) {
+      let missing = 120-(main.end-main.start+1);
+      for (const donor of bands) {
+        if (!missing) break;
+        if (['desert','volcano','mountains'].includes(donor.biome)) continue;
+        const take = Math.min(missing,donor.end-donor.start+1-50);
+        donor.end -= take;
+        main.end += take;
+        missing -= take;
+      }
+      let pos=0;
+      for (const band of bands) {
+        const length=band.end-band.start+1;
+        band.start=pos;
+        pos+=length;
+        band.end=pos-1;
+      }
+    }
+    // Keep at most two separate deserts with several other biomes between them.
+    const first = deserts[0];
+    const second = deserts.find(b=>Math.abs(b.start-first.start)>=600);
+    const alternatives = ['plains','autumn_forest','forest','cherry_forest'];
+    let next = 0;
+    for (const band of bands) {
+      const {start,end,biome,climate} = band;
+      state.biomeAt.fill(biome,start,end+1);
+      state.climateAt.fill(climate,start,end+1);
+      const source = heights.get(biome);
+      for (let x=start;x<=end;x++) state.surfaceAt[x]=source.pop() ?? state.surfaceAt[x-1] ?? SURFACE_BASE;
+      if (biome !== 'desert') continue;
+      const length = end-start+1;
+      const keep = band !== first && band !== second ? 0 : length <= 145 ? length : Math.min(145,length-50);
+      for (let x=start+keep;x<=end;) {
+        const size = end-x+1 > 190 ? 140 : end-x+1;
+        state.biomeAt.fill(alternatives[next++ % alternatives.length],x,x+size);
+        state.climateAt.fill(CLIMATE.TEMPERATE,x,x+size);
+        x += size;
+      }
+    }
+  }
+
   function generateBiomeBands(state, start = 0) {
     let regions = biomeRegions(state,start);
     if (state.worldMeta?.newGeneration && start === 0) {
@@ -378,7 +473,7 @@
         }
       }
       phase(2);
-      regions = mergeMarkers(markers).map(r=>({...r,segLen:r.end-r.start+1}));
+      regions = consolidateBands(markers).map(r=>({...r,segLen:r.end-r.start+1}));
       phase(3);
     }
     for (const {start:segmentStart,end:segmentEnd,biome,climate,segLen} of regions) {
@@ -531,6 +626,24 @@
         if (tx < segment.start || tx > segment.end) continue;
         const depth = craterHalf - Math.abs(tx - segment.center) + 3;
         state.surfaceAt[tx] = clamp(state.surfaceAt[tx] + depth, 6, 24);
+      }
+    }
+  }
+
+  // Ease steep joins on the high side so plains, desert and valley floors
+  // stay at their intended elevation. Keep the centre of each crater intact.
+  function gradeBiomeEdges(state) {
+    const heights = state.surfaceAt;
+    for (const dir of [-1,1]) {
+      for (let x=dir>0 ? 1 : heights.length-2; x>=0 && x<heights.length; x+=dir) {
+        const previous = x-dir;
+        if (state.biomeAt[x]===state.biomeAt[previous]) continue;
+        if (heights[previous]-heights[x]<=2) continue;
+        for (let i=x; i>=0 && i<heights.length && Math.abs(i-x)<16; i+=dir) {
+          const limit = heights[i-dir]-2;
+          if (heights[i]>=limit) break;
+          heights[i]=limit;
+        }
       }
     }
   }
@@ -1659,8 +1772,9 @@
     }
     const basins = [];
     if (!centers.length) return basins;
-    const waterCount = Math.floor(rand(10,16));
-    const lavaCount = Math.floor(rand(3,6));
+    const modern = state.worldMeta.newGeneration;
+    const waterCount = Math.floor(modern ? rand(8,12) : rand(10,16));
+    const lavaCount = Math.floor(modern ? rand(2,4) : rand(3,6));
     // Alternate types so even a short stretch of suitable ground can host both.
     for (let i=0; i<waterCount; i++) {
       for (const fluid of i<lavaCount ? [BLOCK.WATER,BLOCK.LAVA] : [BLOCK.WATER]) {
@@ -1672,13 +1786,23 @@
           if (left<=WORLD_W/2+2 && right>=WORLD_W/2-3) continue;
           if (state.biomeAt.slice(left,right+1).some((b,k)=>
             !['plains','forest'].includes(b) || blocked.has(left+k))) continue;
+          if (modern) {
+            // Reserve room for the shore, and keep hazards away from spawn.
+            if (Math.abs(center-WORLD_W/2) < radius+(water ? 14 : 60)) continue;
+            if (state.biomeAt.slice(left-3,right+4).some(b=>b!=='plains' && b!=='forest')) continue;
+            if (basins.some(b => {
+              const gap = Math.max(left-b.right,b.left-right)+1;
+              return gap < (b.fluid!==fluid ? 65 : water ? 100 : 360);
+            })) continue;
+          }
           const ground = state.surfaceAt.slice(left,right+1);
           if (Math.max(...ground)-Math.min(...ground)>3) continue;
           // Y increases downwards. Both banks must rise above the liquid.
           const top = Math.max(ground[0],ground[ground.length-1])+1;
           const depth = Math.floor(water ? rand(3,6) : rand(2,5));
           basins.push({left,right,center,radius,top,depth,fluid});
-          for (let x=left-1;x<=right+1;x++) blocked.add(x);
+          const buffer = modern ? (water ? 3 : 5) : 1;
+          for (let x=left-buffer;x<=right+buffer;x++) blocked.add(x);
           break;
         }
       }
@@ -1703,6 +1827,21 @@
         }
       }
       if (!clear) continue;
+      if (state.worldMeta.newGeneration && fluid===BLOCK.WATER) {
+        // Form a walkable shore before vegetation and beach wildlife are added.
+        for (const dir of [-1,1]) {
+          const edge = dir<0 ? left : right;
+          for (let i=0;i<3;i++) {
+            const x=edge+i*dir, old=state.surfaceAt[x];
+            const level = i===2 && old<top-1 ? top-2 : top-1;
+            if (!natural.has(getBlock(state,x,old))) continue;
+            for (let y=old;y<level;y++) setBlock(state,x,y,BLOCK.AIR);
+            for (let y=level+1;y<=old;y++) setBlock(state,x,y,BLOCK.DIRT);
+            setBlock(state,x,level,BLOCK.GRASS);
+            state.surfaceAt[x]=level;
+          }
+        }
+      }
       const bed = fluid===BLOCK.WATER ? BLOCK.DIRT : BLOCK.STONE;
       for (let x=left;x<=right;x++) {
         const bank = x===left || x===right;
@@ -3309,6 +3448,9 @@
     const width = Game.constants.WORLD_W;
     const plots = [];
     const paths = [];
+    if (state._oasisCenter != null) {
+      plots.push({a:state._oasisCenter-25,b:state._oasisCenter+25,build() {}});
+    }
     const plan = {
       villages: [],
       approach(edge,dir,y,length) {
@@ -3843,8 +3985,15 @@
     ensureDesertSegment(state);
     ensureVolcanoSegment(state);
     ensureSequoiaSegment(state);
-    Game.mountains.shape(state, true);
-    Game.natureBiomes?.ensureBands(state);
+    if (state.worldMeta.newGeneration) {
+      Game.mountains.reserveValley(state);
+      Game.natureBiomes?.ensureBands(state);
+      balanceSurfaceBands(state);
+      Game.mountains.shape(state);
+    } else {
+      Game.mountains.shape(state, true);
+      Game.natureBiomes?.ensureBands(state);
+    }
     state.cavesMountains.baseBiomes = state.biomeAt.slice();
     smoothSurface(state, 1);
     flattenPlains(state);
@@ -3864,7 +4013,17 @@
       volcanoSegments.push({ start, end, center: Math.floor((start + end) / 2) });
     }
     shapeVolcanoes(state, volcanoSegments);
+    if (state.worldMeta.newGeneration) gradeBiomeEdges(state);
 
+    if (state.worldMeta.newGeneration && worldType === 'normal') {
+      const desert = findBiomeSegments(state,'desert').sort((a,b)=>(b.end-b.start)-(a.end-a.start))[0];
+      if (desert && desert.end-desert.start>=49) {
+        const margin = Math.min(29, Math.floor((desert.end-desert.start)/2));
+        const center = desert.center < WORLD_W/2 ? desert.start+margin : desert.end-margin;
+        state._oasisCenter = center;
+        for (let x=center-23; x<=center+23; x++) surfaceFluidColumns.add(x);
+      }
+    }
     const basins = planSurfaceBasins(state,surfaceFluidColumns);
 
     fillTerrain(state);
@@ -6299,7 +6458,7 @@
   }
 
   Game.generation = {
-    generateBiomeBands,
+    generateBiomeBands, consolidateBands, planSurfaceBasins,
     generateWorld(state) {
       state._newLayerWorld = true;
       if (Game.christmas?.isWorld(state)) { Game.christmasWorld.generate(state); return; }
@@ -6313,6 +6472,7 @@
         // Reserve fallback ground before fields and structures are finished.
         const reserve = start => {
           for (let x=start;x<Game.constants.WORLD_W-24;x+=23) {
+            if (state._oasisCenter != null && Math.abs(x-state._oasisCenter)<40) continue;
             if (state.surfaceAt[x]<13 || state.surfaceAt[x]>WORLD_H-14) continue;
             if (state.humanSettlements.villages.some(v=>x>=v.bounds.x0-16&&x<=v.bounds.x1+16)) continue;
             if ([state.firePyramid,state.waterWell].some(v=>v&&Math.abs(v.centerX-x)<36)) continue;
