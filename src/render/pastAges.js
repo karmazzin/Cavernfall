@@ -254,33 +254,105 @@
     for (const a of s.arrows || []) {
       arrow(c, a.x - cam.x, a.y - cam.y, Math.atan2(a.vy, a.vx));
     }
-    if (s.aim) {
-      const a = s.aim,
-        p = s.player;
-      c.save();
-      c.translate(p.x + p.w / 2 - cam.x, p.y + p.h / 2 - cam.y);
-      c.rotate(Math.atan2(a.dy, a.dx));
-      if (a.id === I.BOW) {
-        c.strokeStyle = '#754228';
-        c.lineWidth = 2;
-        c.beginPath();
-        c.arc(4, 0, 12, -1.3, 1.3);
-        c.stroke();
-        c.strokeStyle = '#ffedcd';
-        c.lineWidth = 1;
-        c.beginPath();
-        c.moveTo(7, -12);
-        c.lineTo(7 - 10 * a.power, 0);
-        c.lineTo(7, 12);
-        c.stroke();
-      } else {
-        c.fillStyle = '#b78458';
-        c.fillRect(0, -1, 46, 3);
-        c.fillStyle = '#cad6df';
-        c.fillRect(46, -2, 6, 5);
+  }
+  // Pose data belongs to the renderer. It must not outlive the selected
+  // weapon, enter a save, or change the trajectory used for collision tests.
+  const poses = new WeakMap();
+  function weaponPose(s, id, time) {
+    const p = s.player;
+    if (id !== I.BOW && id !== I.SPEAR) {
+      poses.delete(p);
+      return null;
+    }
+    const spear = id === I.SPEAR;
+    const aim = s.aim?.id === id ? s.aim : null;
+    const hit = spear && s.thrustCd > 0 && s.spearStrike;
+    const target = aim || hit;
+    const dir = target?.dx ? Math.sign(target.dx) : (p.facing === -1 ? -1 : 1);
+    const rest = spear ? -1.02 : 0.18;
+    const angle = target ? Math.atan2(target.dy,Math.abs(target.dx)) : rest;
+    let pose = poses.get(p);
+    if (!pose || pose.id !== id || pose.dimension !== s.activeDimension || time-pose.time > .3) {
+      pose = {id, dimension:s.activeDimension, time, angle:target && (aim?.power>.15 || hit) ? angle : rest, raised:target && (aim?.power>.15 || hit) ? 1 : 0};
+      poses.set(p,pose);
+    }
+    const dt = Math.max(0,time-pose.time);
+    const alpha = 1-Math.exp(-dt*(target ? 30 : 17));
+    pose.time = time;
+    pose.dir = dir;
+    pose.angle += (angle-pose.angle)*alpha;
+    pose.raised += ((target ? 1 : 0)-pose.raised)*alpha;
+    pose.pull = aim?.power || 0;
+    pose.nocked = !spear && aim && (G.creativeInventory.isCreativeMode(s) || G.inventory.countItem(s,I.ARROW)>0);
+    pose.jab = hit ? Math.sin(Math.PI*Math.min(1,(.38-s.thrustCd)/.23)) : 0;
+    return pose;
+  }
+
+  // Draw on the world pixel grid even when the weapon points diagonally.
+  function weapon(c, pose, x, y, skin, shirt) {
+    const {dir,angle,raised,pull,nocked,jab} = pose;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const ox = x+6+dir*(pose.id===I.BOW ? 6 : 4)*(1-raised), oy = y+14-2*raised;
+    const point = (u,v) => [Math.round(ox+dir*(u*cos-v*sin)),Math.round(oy+u*sin+v*cos)];
+    function line(color,a,b,size=1) {
+      c.fillStyle=color;
+      const dx=b[0]-a[0], dy=b[1]-a[1], n=Math.max(1,Math.abs(dx),Math.abs(dy));
+      for(let i=0;i<=n;i++) c.fillRect(Math.round(a[0]+i*dx/n)-(size>>1),Math.round(a[1]+i*dy/n)-(size>>1),size,size);
+    }
+    const stroke=(color,a,b,d,e,size)=>line(color,point(a,b),point(d,e),size);
+    const shoulder=[Math.round(x+6+dir*3),Math.round(y+11)];
+    const arm=(u,v)=>{
+      const hand=point(u,v);
+      line(shirt,shoulder,hand,4);
+      line(skin,hand,hand,3);
+    };
+    const wood='#804526', light='#e1a95e', dark='#492b21', wrap='#e6c477';
+    if (pose.id===I.SPEAR) {
+      const grip=2+7*raised+4*jab;
+      const tip=grip+27+5*raised;
+      stroke(dark,grip-11,0,tip-6,0,3);
+      stroke(light,grip-10,-1,tip-6,-1);
+      stroke(wood,grip-10,0,tip-6,0);
+      for (const u of [grip-10,grip-9,grip-3,grip,grip+3,tip-9,tip-7])
+        stroke(wrap,u,-1,u,1);
+      // Triangular, chipped metal head with a light bevel and darker underside.
+      stroke('#8697a1',tip-7,0,tip-1,0,3);
+      for(let i=0;i<8;i++){
+        const w=Math.floor((7-i)*.42), u=tip-7+i;
+        stroke('#435162',u,-w,u,w,w>1?2:1);
+        stroke('#b4c6ce',u,-w,u,0);
+        stroke('#fff1cd',u,-w,u,-w);
       }
-      c.restore();
+      arm(grip,0);
+    } else {
+      const grip=3+8*raised;
+      const bend=nocked ? pull : 0;
+      const end=grip-4-2*bend, notch=end-6*bend;
+      const height=10-Math.round(2*bend);
+      for(const side of [-1,1]){
+        stroke('#fff0cb',end,side*height,notch,0);
+        const mid=grip-1-bend;
+        stroke(dark,grip,0,mid,side*6,3);
+        stroke(dark,mid,side*6,end,side*height,2);
+        stroke(light,grip,-side,mid,side*6);
+        stroke(light,mid,side*6,end,side*height);
+        stroke(wrap,end,side*height,end+1,side*(height-1),2);
+      }
+      stroke(wood,grip,-2,grip,2,3);
+      arm(grip,2);
+      if (nocked) {
+        stroke(dark,notch,0,notch+17,0,2);
+        stroke(light,notch,0,notch+17,0);
+        for(const side of [-1,1]){
+          stroke('#fff1cd',notch,side*2,notch+3,0);
+          stroke('#8299ac',notch+15,side*2,notch+18,0,2);
+        }
+        stroke('#e7eef1',notch+15,0,notch+19,0);
+        const hand=point(notch,0);
+        line(shirt,[Math.round(x+6-dir*3), Math.round(y+11)],point(notch,2),3);
+        line(skin,hand,hand,3);
+      }
     }
   }
-  G.pastArt = { tile, animal, effects, arrow };
+  G.pastArt = { tile, animal, effects, arrow, weaponPose, weapon };
 })();

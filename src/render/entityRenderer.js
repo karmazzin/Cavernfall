@@ -142,7 +142,9 @@
       ctx.fillRect(x + 5, y + 6, player.w - 10, 2);
       return;
     }
-    const dir = player.facing === -1 ? -1 : 1;
+    const held = selectedToolId(state) || selectedItemId(state);
+    const pose = Game.pastArt?.weaponPose(state, held, time);
+    const dir = pose?.dir ?? (player.facing === -1 ? -1 : 1);
     const walkAmount = Math.min(1, Math.abs(player.vx) / 90);
     const walkPhase = Math.sin(time * 12) * 2.4 * walkAmount;
     const bodyBob = Math.abs(Math.sin(time * 12)) * 0.9 * walkAmount;
@@ -157,8 +159,8 @@
     ctx.fillRect(x + 1, y + 17 + Math.max(0, walkPhase), 4, 7 - Math.min(3, Math.max(0, walkPhase)));
     ctx.fillRect(x + 7, y + 17 + Math.max(0, -walkPhase), 4, 7 - Math.min(3, Math.max(0, -walkPhase)));
     ctx.fillStyle = skin;
-    ctx.fillRect(x, y + 10 + Math.max(0, -walkPhase * 0.6), 2, 7);
-    ctx.fillRect(x + 10, y + 10 + Math.max(0, walkPhase * 0.6), 2, 7);
+    if (!pose || (!pose.nocked && dir > 0)) ctx.fillRect(x, y + 10 + Math.max(0, -walkPhase * 0.6), 2, 7);
+    if (!pose || (!pose.nocked && dir < 0)) ctx.fillRect(x + 10, y + 10 + Math.max(0, walkPhase * 0.6), 2, 7);
     ctx.fillStyle = '#1d2638';
     ctx.fillRect(x + (dir > 0 ? 7 : 3), y + 4 + bodyBob * 0.3, 2, blink(player,time));
     if (infection >= 3) {
@@ -167,7 +169,8 @@
       ctx.fillRect(x + 4, y + 7 + bodyBob * 0.3, infection - 1, 1);
     }
     if (Game.graphics?.enabled) tunic(ctx,x,y+Math.round(bodyBob),dir);
-    drawHeldTool(ctx, selectedToolId(state) || selectedItemId(state), x, y + (Game.graphics?.enabled ? bodyBob : 0), dir, swing);
+    if (pose) Game.pastArt.weapon(ctx, pose, x, y + bodyBob, skin, shirt);
+    else drawHeldTool(ctx, held, x, y + (Game.graphics?.enabled ? bodyBob : 0), dir, swing);
     if (state.breaking) drawMiningChips(ctx, x, y, dir, time, 2);
   }
 

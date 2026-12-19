@@ -236,6 +236,7 @@
       if (hit && hurt(s, hit, power)) {
         wear(s);
         G.audio.playHit();
+        s.spearStrike = { dx: aim.dx, dy: aim.dy };
         s.thrustCd = 0.38;
         return true;
       }
