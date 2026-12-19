@@ -12,30 +12,32 @@
       food.t += dt;
       food.pickupDelay = Math.max(0, (food.pickupDelay || 0) - dt);
 
-      if (Game.firePyramidSystem && Game.firePyramidSystem.tryActivateFirePyramid(state, food)) {
-        state.foods.splice(i, 1);
-        continue;
-      }
+      if (!food.deathDrop) {
+        if (Game.firePyramidSystem && Game.firePyramidSystem.tryActivateFirePyramid(state, food)) {
+          state.foods.splice(i, 1);
+          continue;
+        }
 
-      if (Game.waterWellSystem && Game.waterWellSystem.tryActivateWaterWell(state, food)) {
-        state.foods.splice(i, 1);
-        continue;
-      }
+        if (Game.waterWellSystem && Game.waterWellSystem.tryActivateWaterWell(state, food)) {
+          state.foods.splice(i, 1);
+          continue;
+        }
 
-      if (Game.steamQuestSystem && Game.steamQuestSystem.tryActivateMainWell(state, food)) {
-        state.foods.splice(i, 1);
-        continue;
-      }
+        if (Game.steamQuestSystem && Game.steamQuestSystem.tryActivateMainWell(state, food)) {
+          state.foods.splice(i, 1);
+          continue;
+        }
 
-      if (Game.caveFeatures?.falling(state, food, dt)) continue;
-      if (Game.caveFeatures?.wash(state, food)) continue;
+        if (Game.caveFeatures?.falling(state, food, dt)) continue;
+        if (Game.caveFeatures?.wash(state, food)) continue;
 
-      const centerX = Math.floor((food.x + food.w * 0.5) / Game.constants.TILE);
-      const centerY = Math.floor((food.y + food.h * 0.5) / Game.constants.TILE);
-      if ([ITEM.FLOUR,ITEM.COCONUT_FLOUR].includes(food.itemId) && getBlock(state, centerX, centerY) === BLOCK.WATER) {
-        food.itemId = food.itemId === ITEM.FLOUR ? ITEM.DOUGH : ITEM.COCONUT_DOUGH;
-        food.t = 0;
-        continue;
+        const centerX = Math.floor((food.x + food.w * 0.5) / Game.constants.TILE);
+        const centerY = Math.floor((food.y + food.h * 0.5) / Game.constants.TILE);
+        if ([ITEM.FLOUR,ITEM.COCONUT_FLOUR].includes(food.itemId) && getBlock(state, centerX, centerY) === BLOCK.WATER) {
+          food.itemId = food.itemId === ITEM.FLOUR ? ITEM.DOUGH : ITEM.COCONUT_DOUGH;
+          food.t = 0;
+          continue;
+        }
       }
 
       if ((food.pickupDelay || 0) <= 0 && aabb(food.x, food.y, food.w, food.h, state.player.x, state.player.y, state.player.w, state.player.h)) {
@@ -46,7 +48,7 @@
           if (Game.achievementsSystem) Game.achievementsSystem.updateAchievements(state, 999);
           state.foods.splice(i, 1);
         }
-      } else if (food.t > 30 && !food.christmasReward && food.itemId !== ITEM.FINAL_AMULET) {
+      } else if (food.t > 30 && !food.deathDrop && !food.christmasReward && food.itemId !== ITEM.FINAL_AMULET) {
         state.foods.splice(i, 1);
       }
     }

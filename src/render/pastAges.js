@@ -64,7 +64,7 @@
   };
   function tile(c, id, x, y, size) {
     const icon = icons.get(id);
-    if (!icon && !(id >= B.SILT && id <= B.DUNE_FLOWER)) return false;
+    if (!icon && !(id >= B.SILT && id <= B.DRY_PALM_PLANK)) return false;
     c.save();
     c.translate(x, y);
     c.scale(size / 16, size / 16);
@@ -79,6 +79,14 @@
           if (ch !== ' ') r(palette[ch], offset + i, offset + j, 1, 1);
         }),
       );
+    } else if (id === B.DRY_PALM_LEAF) {
+      for (let i = 0; i < 8; i++) {
+        const h = 3 + Math.floor(i*i/8);
+        r('#745136', i*2, h, 2, 2);
+        r('#d4aa60', i*2, h-1, 2, 1);
+        if (i%2 === 0) r('#ac793e', i*2, h+2, 2, 6-i/2);
+        else r('#c9964e', i*2, h-4, 2, 3);
+      }
     } else if (id === B.COCONUT) {
       r('#573326', 3, 4, 10, 9);
       r('#73391f', 5, 2, 6, 12);
@@ -106,7 +114,7 @@
         r(i % 2 ? '#49211738' : '#fff8c83d', (i * 7 + 3) % 15, (i * i + 3 * i) % 15, 2, 1);
         if (log) r('#58301a88', i, (Math.floor(Math.abs(8 - i) / 3) + 1) % 4, 1, 1);
       }
-      if (log || id === B.PALM_PLANK) {
+      if (log || id === B.PALM_PLANK || id === B.DRY_PALM_PLANK) {
         for (let j = 0; j < 16; j += 5) {
           r('#64381799', 0, j, 16, 1);
           r('#ffc87a77', 0, j + 1, 12, 1);

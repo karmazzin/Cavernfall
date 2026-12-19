@@ -5,7 +5,7 @@
   const TIER_ORDER = { wood: 0, stone: 1, iron: 2, diamond: 3, friendship: 4, steam: 5 };
 
   function preferredToolForBlock(blockId) {
-    if ([BLOCK.PALM_LOG,BLOCK.DRY_PALM,BLOCK.PALM_PLANK,BLOCK.CHAR_LOG,BLOCK.CHAR_BOARD,BLOCK.LIVE_ROOT,BLOCK.GREAT_ROOT].includes(blockId)) return 'axe';
+    if ([BLOCK.PALM_LOG,BLOCK.DRY_PALM,BLOCK.DRY_PALM_PLANK,BLOCK.PALM_PLANK,BLOCK.CHAR_LOG,BLOCK.CHAR_BOARD,BLOCK.LIVE_ROOT,BLOCK.GREAT_ROOT].includes(blockId)) return 'axe';
     if ([BLOCK.RUIN_SAND,BLOCK.BEACH_SAND,BLOCK.SILT,BLOCK.CRACKED_SOIL].includes(blockId))return 'shovel';
     if (blockId>=BLOCK.DARK_BRICK && blockId<=BLOCK.AMPHORA) return 'pickaxe';
     if ([BLOCK.PACKED_ICE, BLOCK.MOSSY_STONE, BLOCK.SILTY_STONE, BLOCK.LIMESTONE].includes(blockId)) return 'pickaxe';

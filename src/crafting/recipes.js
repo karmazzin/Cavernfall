@@ -27,6 +27,7 @@
   }
 
   const RECIPES = [
+    {name:'Доски из сухой пальмы',pattern:[[BLOCK.DRY_PALM]],result:{id:BLOCK.DRY_PALM_PLANK,count:4}},
     {name:'Пальмовые доски',pattern:[[BLOCK.PALM_LOG]],result:{id:BLOCK.PALM_PLANK,count:4}},
     {name:'Кокосовая мука',pattern:[[ITEM.COCONUT_HALF]],result:{id:ITEM.COCONUT_FLOUR,count:1}},
     {name:'Кокосовая мука',pattern:[[BLOCK.COCONUT]],result:{id:ITEM.COCONUT_FLOUR,count:1}},

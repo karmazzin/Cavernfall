@@ -4,12 +4,13 @@
     T = G.constants.TILE;
   function palm(s, x, y, dry = false, layer = 2) {
     const put = (dx, dy, id) => G.world.setBlock(s, x + dx, y + dy, id, layer);
-    for (let i = 1; i <= 6; i++) put(0, -i, dry ? B.DRY_PALM : B.PALM_LOG);
     if (dry) {
-      for (const d of [-1, 1]) put(d, -6, B.DRY_BUSH);
-      put(0, -7, B.DRY_BUSH);
+      for (let i = 0; i < 6; i++) put(i, -1, B.DRY_PALM);
+      for (const i of [5, 6, 7]) put(i, -2, B.DRY_PALM_LEAF);
+      for (const i of [6, 7, 8]) put(i, -1, B.DRY_PALM_LEAF);
       return;
     }
+    for (let i = 1; i <= 6; i++) put(0, -i, B.PALM_LOG);
     for (const dir of [-1, 1]) {
       for (let i = 1; i <= 3; i++) put(dir * i, i === 3 ? -6 : -7, B.PALM_LEAF);
       put(dir, -8, B.PALM_LEAF);
@@ -18,47 +19,60 @@
     put(0, -7, B.PALM_LEAF);
   }
 
-  function ruins(s, x, y) {
-    // Six exposed courses and six buried courses share the same foundation.
-    const put = (dx, dy, id, layer = 1) => {
-      G.world.setBlock(s, x + dx, y + dy, B.AIR);
-      G.world.setBlock(s, x + dx, y + dy, id, layer);
-    };
-    for (let i = -6; i <= 6; i++) {
-      put(i, 5, B.DUNE_BRICK);
-      for (let j = 0; j < 5; j++) put(i, j, Math.random() < 0.22 ? B.RUIN_SAND : B.SAND);
-      if (Math.abs(i) < 5) put(i, 3, B.AIR);
+  // Each pair describes an above-ground chamber and the vault directly below.
+  // Heights run from left to right. Lower-case roofs have a collapsed centre.
+  const layouts = [
+    ['Разбитые ворота', [[0, 5, 6, 'arch'], [8, 13, 4, 'broken']]],
+    ['Ступенчатое святилище', [[0, 14, 7, 'steps']]],
+    ['Сторожевая башня', [[0, 4, 8, 'tower'], [5, 11, 3, 'broken']]],
+    ['Колоннада', [[0, 4, 5, 'flat'], [4, 8, 5, 'flat'], [8, 12, 5, 'broken']]],
+    ['Двойная арка', [[0, 7, 6, 'arch'], [7, 14, 6, 'arch']]],
+    ['Погребённый двор', [[0, 4, 4, 'broken'], [9, 14, 5, 'flat']]],
+    ['Купольная гробница', [[1, 13, 6, 'arch']]],
+    ['Обвалившаяся галерея', [[0, 4, 6, 'flat'], [4, 9, 4, 'broken'], [9, 14, 2, 'flat']]],
+    ['Крепость', [[0, 4, 7, 'tower'], [4, 10, 4, 'arch'], [10, 14, 7, 'tower']]],
+    ['Храмовый комплекс', [[0, 4, 4, 'arch'], [4, 10, 7, 'steps'], [10, 14, 3, 'broken']]],
+  ];
+
+  function ruins(s, left, y, variant = Math.floor(Math.random() * layouts.length)) {
+    const put = (x, h, id) => G.world.setBlock(s, left + x, y - h, id, 1);
+    for (const [a, b, height, shape] of layouts[variant][1]) {
+      const depth = Math.max(5, height);
+      const middle = Math.floor((a + b) / 2);
+      for (let x = a; x <= b; x++) {
+        const edge = Math.min(x - a, b - x);
+        const rise = shape === 'steps' ? Math.min(4, Math.floor((b-a)/2)) : shape === 'arch' ? 2 : 0;
+        const roof = height - Math.max(0, rise - edge);
+        const broken = shape === 'broken' && Math.abs(x - middle) <= 1;
+        for (let h = -depth; h <= roof; h++) {
+          let id = B.AIR;
+          if (!edge || h === -depth || h === -1) id = B.DUNE_BRICK;
+          else if (h <= 0) id = h < -2 && Math.random() < 0.3 ? B.RUIN_SAND : B.SAND;
+          if (h === roof && !broken) id = x === middle ? B.DUNE_GOLD : B.DUNE_CARVED;
+          if (h === roof-1 && !edge) id = B.DUNE_CARVED;
+          if (h === -depth+1 && edge) id = x === middle ? B.AMPHORA : B.RUIN_SAND;
+          if (h === -depth+2 && x === middle) id = B.RUIN_SAND;
+          if (shape === 'tower' && h === 4) id = B.DUNE_CARVED;
+          if (id !== B.AIR) put(x, h, id);
+        }
+        if (shape === 'tower' && (x-a)%2 === 0) put(x, roof+1, B.DUNE_BRICK);
+        if (edge < rise) put(x, roof+1, B.DUNE_BRICK);
+      }
     }
-    for (const [i, h] of [
-      [-6, 2],
-      [-3, 5],
-      [2, 5],
-      [5, 3],
-      [6, 1],
-    ]) {
-      for (let j = -h; j < 5; j++) put(i, j, j === -h || j === -1 ? B.DUNE_CARVED : B.DUNE_BRICK, 2);
-      put(i, -h - 1, B.DUNE_GOLD, 2);
-    }
-    for (let i = -2; i < 2; i++) put(i, -6, i === -1 ? B.DUNE_GOLD : B.DUNE_BRICK, 2);
-    for (const i of [-4, 3]) put(i, -6, B.DUNE_CARVED, 2);
-    for (const i of [-6, -5, 3, 4, 5]) put(i, -1, B.DUNE_BRICK, 2);
-    for (const i of [-2, 1]) put(i, -5, B.DUNE_CARVED, 2);
-    for (const i of [-5, 0, 4]) put(i, 1, B.RUIN_SAND);
-    put(-1, 4, B.AMPHORA);
   }
 
   function build(s, c, dry, buried) {
     const y = s.surfaceAt[c],
-      radius = dry ? 3 : 6;
+      radius = dry ? 0 : 8;
     for (let i = -18; i <= 18; i++) {
       const x = c + i,
-        dist = Math.abs(i - 7),
+        dist = Math.abs(i - 8),
         water = dist < radius;
-      const floor = water ? y + Math.ceil((radius - dist) / 2) : y;
+      const floor = water ? y + Math.ceil((radius - dist) * 0.625) : y;
       const ground = dry ? B.CRACKED_SOIL : B.GRASS;
       const surface = water ? B.SILT : Math.abs(i) > 15 || (i < 0 && buried) ? B.SAND : ground;
       const old = s.surfaceAt[x];
-      for (let j = Math.min(y, old) - 12; j <= Math.max(y, old) + 6; j++) {
+      for (let j = Math.min(y, old) - 12; j <= Math.max(y, old) + 9; j++) {
         G.world.setBlock(s, x, j, B.AIR);
         if (j >= y)
           G.world.setBlock(
@@ -71,12 +85,14 @@
       }
       s.surfaceAt[x] = floor;
       s.biomeAt[x] = dry ? 'dry_oasis' : 'oasis';
-      if (!water && surface === ground && ![-15, -6, 0, 14].includes(i) && Math.random() < 0.32)
+      if (!water && surface === ground && i !== 0 && (dry ? (i > 12 || i < -12) : ![-15, -6, 16].includes(i)) && Math.random() < 0.32)
         G.world.setBlock(s, x, y - 1, dry ? B.DRY_BUSH : B.CORNFLOWER, 1);
     }
-    for (const i of [-15, 14]) palm(s, c + i, y, dry);
-    if (buried) ruins(s, c - 7, y);
-    else palm(s, c - 6, y, dry);
+    if (dry) palm(s, c + 4, y, true);
+    else palm(s, c + 16, y);
+    if (buried) ruins(s, c - 17, y);
+    else if (dry) palm(s, c - 12, y, true);
+    else for (const i of [-15, -6]) palm(s, c + i, y);
   }
 
   // Reserve the pools before mine and cave entrances choose their columns.
@@ -238,5 +254,5 @@
       }
     }
   }
-  G.oases = { generate, palm, planBeach, fillBeach, planOases, sandSurface };
+  G.oases = { layouts, ruins, generate, palm, planBeach, fillBeach, planOases, sandSurface };
 })();

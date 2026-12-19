@@ -80,6 +80,22 @@
     return [...state.player.hotbar, ...state.player.inventory];
   }
 
+  function dropOnDeath(state) {
+    if (state.worldMeta.mode !== 'survival' || Game.horror.isWorld(state)) return;
+    const p = state.player;
+    const slots = [...getStorageSlots(state), ...Object.values(p.armor), ...state.crafting.grid, state.crafting.cursor];
+    for (const slot of slots) {
+      if (isSlotEmpty(slot)) continue;
+      state.foods.push({
+        x: p.x + p.w / 2 - 5, y: p.y + p.h - 10, w: 10, h: 10, t: 0,
+        itemId: slot.id, amount: slot.count, durability: slot.durability,
+        deathDrop: true, pickupDelay: 1.5,
+      });
+      removeFromSlot(slot, slot.count);
+    }
+    state.crafting.result = null;
+  }
+
   function countItem(state, itemId) {
     let total = 0;
     for (const slot of getStorageSlots(state)) {
@@ -250,7 +266,7 @@
     isSlotEmpty,
     normalizeSlot,
     getItemStackLimit,
-    getStorageSlots,
+    getStorageSlots, dropOnDeath,
     countItem,
     addItemStackToSlots,
     addItemToSlots,

@@ -779,6 +779,7 @@
       if (horror) saveCurrentWorld(false, true);
       return;
     }
+    Game.inventory.dropOnDeath(state);
     respawnPlayer();
     if (horror) {
       state.ui.noticeText = `Смерть ${Game.horror.deathCount(state)}/5. Ты превращаешься в зомби…`;

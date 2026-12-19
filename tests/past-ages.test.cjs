@@ -59,6 +59,10 @@ test('oases, buried walls and village cats persist through a save', () => {
     for (const start of sites) {
       const x = start + 25,
         y = s.surfaceAt[x];
+      if (s.biomeAt[x] === 'dry_oasis') {
+        assert.equal(s.world[y][x], B.CRACKED_SOIL);
+        continue;
+      }
       assert.equal(s.world[y][x], B.SILT);
       assert.equal(s.world[y - 1][x], B.WATER);
     }
@@ -209,6 +213,7 @@ test('new recipes, palm growth, coconut dough and baking work with the real inve
   craft([null, I.STICK, I.THREAD, I.STICK, null, I.THREAD, null, I.STICK, I.THREAD], I.BOW);
   craft([I.TIP, null, null, I.STICK], I.ARROW);
   craft([I.TIP, null, null, I.STICK, null, null, I.STICK], I.SPEAR);
+  craft([B.DRY_PALM], B.DRY_PALM_PLANK);
   craft([B.PALM_LOG], B.PALM_PLANK);
   craft([B.COCONUT], I.COCONUT_FLOUR);
   craft([I.COCONUT_HALF], I.COCONUT_FLOUR);
@@ -335,14 +340,16 @@ for (const singleBiome of ['oasis', 'dry_oasis']) {
     assert.ok(s.biomeAt.every(b => b === singleBiome));
     assert.equal(s.world[y][mid], dry ? B.CRACKED_SOIL : B.GRASS);
     assert.equal(s.world[y-1][mid], B.AIR);
-    assert.equal(s.world[y-3][mid+14], dry ? B.DRY_PALM : B.PALM_LOG);
-    if (!dry) assert.equal(s.world[y-1][mid-6], B.PALM_LOG);
-    if (!dry) assert.equal(s.world[y-6][mid+13], B.COCONUT);
-    const floor = s.surfaceAt[mid+7];
-    assert.equal(floor-y, dry ? 2 : 3);
-    assert.equal(s.world[floor-1][mid+7], B.WATER);
-    assert.equal(s.world[floor][mid+7], B.SILT);
-    assert.ok(s.surfaceAt.some((h,x) => Math.abs(x-mid)>30 && s.world[h][x]===B.SILT));
+    if (dry) {
+      for (let x=mid+4; x<mid+10; x++) assert.equal(s.world[y-1][x], B.DRY_PALM);
+      assert.equal(s.world[y-1][mid+10], B.DRY_PALM_LEAF);
+      assert.ok(!s.world.slice(y-1,y+6).some(row=>row.slice(mid-18,mid+19).includes(B.WATER)));
+    } else {
+      assert.equal(s.world[y-1][mid-6], B.PALM_LOG);
+      assert.equal(s.world[y-6][mid+15], B.COCONUT);
+      assert.ok(s.world[y].slice(mid+1,mid+16).every(id=>id===B.WATER));
+      assert.equal(s.world[y+5][mid+8], B.SILT);
+    }
     assert.ok(s.world.some(row => row.includes(B.RUIN_SAND)));
     const question = 'Как выглядит один биом ' + (dry ? 'Засохший оазис' : 'Оазис');
     assert.match(G.gameAssistant.answerQuestion(question), dry ? /сухие пальмы/ : /кокосами/);
@@ -383,4 +390,70 @@ test('milk is preserved at full health and the extra half is never lost with ful
   assert.ok(G.inventory.eatFood(s));
   assert.equal(s.player.hotbar[0].count, 1);
   assert.equal(s.foods.at(-1).itemId, I.COCONUT_HALF);
+});
+
+test('ten different solid first-layer ruins guard buried finds', () => {
+  const s = fixture(), profiles = new Set();
+  for (let i=0; i<G.oases.layouts.length; i++) {
+    for(let y=40;y<=59;y++) s.world[y].fill(y<50 ? B.AIR : B.SAND,20,35);
+    G.oases.ruins(s,20,50,i);
+    profiles.add(JSON.stringify(s.world.slice(40,50).map(row=>row.slice(20,35))));
+    for(let x=20;x<35;x++) for(let y=40;y<=59;y++) {
+      assert.equal(G.layers.at(s,x,y),1);
+      if(s.world[y][x]===B.RUIN_SAND) {
+        assert.ok(y>=53);
+        assert.equal(s.world[51][x],B.DUNE_BRICK);
+      }
+    }
+    assert.ok(s.world.slice(54,59).some(row=>row.includes(B.AMPHORA)));
+  }
+  assert.equal(profiles.size,10);
+  assert.match(G.gameAssistant.answerQuestion('Где искать древние руины'), /10 типов/);
+  assert.match(G.gameAssistant.answerQuestion('Что сделать из сухой пальмы'), /четыре доски/);
+});
+
+test('survival drops retain stacks and durability until collected', () => {
+  const s=fixture();
+  hold(s,I.SPEAR,1);
+  s.player.hotbar[0].durability=4;
+  s.player.armor.head=G.inventory.createItemStack(I.IRON_HELMET);
+  s.crafting.grid[0]=G.inventory.createItemStack(B.SAND,13);
+  s.crafting.cursor=G.inventory.createItemStack(I.COIN,7);
+  G.inventory.dropOnDeath(s);
+  assert.equal(s.foods.length,4);
+  assert.ok(G.inventory.isSlotEmpty(s.player.armor.head));
+  const x=s.player.x;
+  s.player.x+=100;
+  G.foodEntity.updateFood(s,35);
+  assert.equal(s.foods.length,4);
+  s.player.x=x;
+  G.foodEntity.updateFood(s,0.1);
+  assert.equal(s.foods.length,0);
+  assert.equal(G.inventory.countItem(s,B.SAND),13);
+  assert.equal(G.inventory.countItem(s,I.COIN),7);
+  assert.equal(s.player.hotbar.find(slot=>slot.id===I.SPEAR).durability,4);
+  s.worldMeta.mode='peaceful';
+  G.inventory.dropOnDeath(s);
+  assert.equal(s.foods.length,0);
+  assert.match(G.gameAssistant.answerQuestion('Где мои вещи после смерти'), /месте гибели/);
+});
+
+test('death loot stays in its own dimension across a save and reload', () => {
+  const s=fixture();
+  G.state.ensureDimensions(s);
+  s.dimensions.fire=G.state.captureDimensionState(fixture());
+  assert.ok(G.state.switchDimension(s,'fire'));
+  hold(s,I.COIN,9);
+  G.inventory.dropOnDeath(s);
+  const {x,y}=s.foods[0];
+  assert.ok(G.state.switchDimension(s,'overworld'));
+  assert.equal(s.foods.length,0);
+  assert.ok(G.saveSystem.saveWorld(s));
+  const loaded=G.saveSystem.loadWorld(s.worldMeta.id);
+  assert.ok(G.state.switchDimension(loaded,'fire'));
+  const [drop]=loaded.foods;
+  assert.ok(drop.deathDrop);
+  assert.equal(drop.amount,9);
+  assert.equal(drop.x,x);
+  assert.equal(drop.y,y);
 });
