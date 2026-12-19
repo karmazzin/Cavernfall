@@ -6447,6 +6447,78 @@
     player.vy = 0;
   }
 
+  function buildWitchHuts(state) {
+    if (!['normal', 'single_biome', 'seasons'].includes(state.worldMeta.worldType)) return;
+    const B = BLOCK;
+    const replaceable = new Set([B.AIR, B.REED, B.LILY, B.SMALL_WHITE_MUSHROOM, B.WATER,
+      B.WILLOW_WOOD, B.WILLOW_LEAF, B.MANGROVE_WOOD, B.MANGROVE_LEAF]);
+    const width = state.biomeAt.length;
+    const huts = [];
+    for (let x = 10; x < width - 10; x++) {
+      if (state.biomeAt[x] !== 'swamp' || Math.abs(x - width / 2) < 18) continue;
+      if (state.biomeAt.slice(x - 6, x + 7).some(b => b !== 'swamp')) continue;
+      const ground = state.surfaceAt.slice(x - 6, x + 7);
+      const floor = Math.min(...ground) - 1;
+      if (floor < 10 || Math.max(...ground) > floor + 5) continue;
+      // Leave existing buildings intact and keep the doorway above water.
+      let clear = true;
+      for (let i = x - 6; i <= x + 6 && clear; i++) {
+        for (let y = floor - 9; y < state.surfaceAt[i]; y++) {
+          const id = state.world[y][i];
+          if (!replaceable.has(id) || (id === B.WATER && y <= floor)) { clear = false; break; }
+        }
+      }
+      if (!clear) continue;
+      const put = (dx, dy, id, layer = 1) => setBlock(state, x + dx, floor + dy, id, layer);
+      for (let dx = -6; dx <= 6; dx++) {
+        for (let y = floor - 9; y <= floor; y++) setBlock(state, x + dx, y, B.AIR);
+        if (Math.abs(dx) < 6) put(dx, 0, B.PLANK);
+        if (Math.abs(dx) === 5) {
+          for (let y = floor + 1; y < state.surfaceAt[x + dx]; y++) setBlock(state, x + dx, y, B.MANGROVE_WOOD);
+        }
+        const rise = Math.floor((6 - Math.abs(dx)) / 2);
+        const corner = rise > 0 && Math.abs(dx) % 2 === 0;
+        for (let h = 1; h < 5 + rise - Number(corner); h++) {
+          if (dx === 3 && h === 1) continue; // Chest occupies this cell.
+          if (Math.abs(dx) === 5) put(dx, -h, B.WILLOW_WOOD);
+          else if (Math.abs(dx) < 5 && !(h === 3 && Math.abs(dx) === 2)) put(dx, -h, B.PLANK, 2);
+        }
+        put(dx, -5 - rise, B.MOSSY_STONE);
+        if (corner) put(dx, -4 - rise, B.MOSSY_STONE);
+      }
+      for (const side of [-1, 1]) {
+        placeDoor(state, x + side * 5, floor - 1);
+        for (let y = floor; y < state.surfaceAt[x + side * 6]; y++) {
+          setBlock(state, x + side * 6, y, B.LADDER);
+        }
+      }
+      put(3, -1, B.CHEST);
+      put(-3, -2, B.TORCH);
+      const chest = ensureChestAt(state, x + 3, floor - 1);
+      chest.slots[0] = createItemStack(ITEM.NIGHT_VISION, 1);
+      chest.slots[1] = createItemStack(ITEM.FIREFLY_JAR, 1);
+      chest.slots[2] = rand(0, 1) < 0.25 ? createItemStack(ITEM.SMALL_DIAMOND, 1) : createItemStack(ITEM.GOLD_INGOT, 2);
+      // Natural spirits were placed before the hut. Start them outside its walls.
+      for (const spirit of state.wildlife || []) {
+        if (spirit.kind !== 'spirit' || Math.abs(spirit.x / TILE - x) > 8) continue;
+        spirit.homeX = spirit.x = (x + (spirit.x < x * TILE ? -9 : 9)) * TILE;
+      }
+      huts.push({ x, floor });
+      if (state.worldMeta.mode !== 'peaceful') {
+        const witch = Game.horrorMobs.create('witch', x * TILE, floor * TILE - 24);
+        witch.hutFloor = floor * TILE;
+        witch.homeLeft = (x - 5) * TILE;
+        witch.homeRight = (x + 5) * TILE;
+        state.horrorMobs.push(witch);
+      }
+      x += 159;
+    }
+    if (huts.length) {
+      state.undergroundSites ||= { dungeons: [] };
+      state.undergroundSites.witchHuts = huts;
+    }
+  }
+
   Game.generation = {
     generateBiomeBands, consolidateBands, planSurfaceBasins,
     generateWorld(state) {
@@ -6506,6 +6578,7 @@
         clearMobSpawns(state);
       }
       Game.oases?.generate(state);
+      buildWitchHuts(state);
       placePlayerAtWorldCenter(state);
     },
     generateFireDimensionBundle,

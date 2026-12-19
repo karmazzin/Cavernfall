@@ -496,3 +496,98 @@ test('one sand stack uses the washing biome and old sand IDs migrate on load', (
   assert.equal(G.inventory.countItem(saved,B.SUSPICIOUS_SAND),3);
   assert.match(G.gameAssistant.answerQuestion('От чего зависит добыча из песка'),/биома промывки/);
 });
+
+test('swamp hut, resident, chest, spirit exclusion and night vision survive a save', () => {
+  const seed = 'hut';
+  const s = G.state.createGameState(G.saveSystem.createWorldMeta({ seed }));
+  G.random.withSeed(seed, () => G.generation.generateWorld(s));
+  const [{ x, floor }] = s.undergroundSites.witchHuts;
+  assert.equal(s.biomeAt[x], 'swamp');
+  const witch = s.horrorMobs.find(m => m.hutFloor && m.anchorX === x * T);
+  assert.equal(witch.kind, 'witch');
+  assert.equal(s.world[floor - 1][x + 3], B.CHEST);
+  const chest = G.chestSystem.getChestAt(s, x + 3, floor - 1);
+  assert.equal(chest.slots[0].id, I.NIGHT_VISION);
+  assert.equal(chest.slots[1].id, I.FIREFLY_JAR);
+  assert.ok([I.SMALL_DIAMOND, I.GOLD_INGOT].includes(chest.slots[2].id));
+  s.player.x = (x + 16) * T;
+  s.player.y = witch.y;
+  witch.x = (x + 8) * T;
+  G.horrorMobs.update(s, 0.05);
+  assert.ok(witch.x + witch.w <= (x + 5) * T);
+  s.cycleTime = G.constants.DAY + G.constants.SUNSET + 1;
+  const spirit = G.wildlife.create('spirit', (x - 8) * T, (floor - 2) * T);
+  s.wildlife = [spirit, G.wildlife.create('firefly', x * T, spirit.y)];
+  for (let i = 0; i < 80; i++) G.wildlife.update(s, .05);
+  assert.ok(spirit.x + spirit.w < (x - 6) * T);
+  hold(s, I.NIGHT_VISION, 2);
+  s.player.selectedSlot = 1;
+  G.inventory.eatFood(s);
+  assert.equal(s.player.nightVisionTimer, 0);
+  s.player.selectedSlot = 0;
+  const hints = G.interaction.controlHints(s, {mouse:{x:0,y:0}, keys:new Set()}, {x:0,y:0});
+  assert.ok(hints.some(([key, text]) => key === 'E' && text === 'Выпить зелье'));
+  assert.ok(G.inventory.eatFood(s));
+  assert.equal(s.player.hotbar[0].count, 1);
+  assert.equal(s.player.nightVisionTimer, 300);
+  G.dayCycle.updateNightVision(s.player, 42);
+  assert.ok(G.saveSystem.saveWorld(s));
+  const loaded = G.saveSystem.loadWorld(s.worldMeta.id);
+  assert.equal(loaded.horrorMobs.find(m => m.hutFloor).homeLeft, (x - 5) * T);
+  assert.equal(loaded.undergroundSites.witchHuts[0].x, x);
+  assert.equal(loaded.player.nightVisionTimer, 258);
+  const phase = G.dayCycle.phaseInfo(loaded);
+  assert.equal(phase.phase, 'night');
+  assert.equal(G.dayCycle.darknessForPlayer(loaded.player, phase, .72), 0);
+  G.dayCycle.updateNightVision(loaded.player, 258);
+  assert.equal(G.dayCycle.darknessForPlayer(loaded.player, phase, .72), .72);
+  assert.equal(G.dayCycle.darknessForPlayer(loaded.player, phase, 0), phase.darkness);
+});
+
+test('peaceful swamp huts have loot without a witch', () => {
+  const seed = 'hut';
+  const s = G.state.createGameState(G.saveSystem.createWorldMeta({seed, mode:'peaceful', worldType:'single_biome', singleBiome:'swamp'}));
+  G.random.withSeed(seed, () => G.generation.generateWorld(s));
+  const [{x, floor}] = s.undergroundSites.witchHuts;
+  assert.equal(G.chestSystem.getChestAt(s,x+3,floor-1).slots[0].id, I.NIGHT_VISION);
+  assert.ok(!s.horrorMobs.some(m => m.kind === 'witch'));
+});
+
+test('assistant explains the hut, its guardian, spirits and potion', () => {
+  for (const [q, re] of [
+    ['Где найти домик ведьмы?', /на болоте/],
+    ['Где найти ведьму?', /привязана/],
+    ['Почему болотные духи облетают домик?', /светлячком/],
+    ['Где найти зелье?', /сундука/],
+    ['Почему духи боятся ведьмы?', /светлячком/],
+    ['Как выпить зелье ночного зрения?', /нажми E/],
+    ['Сколько действует зелье ночного зрения?', /5 минут/],
+  ]) assert.match(G.gameAssistant.answerQuestion(q), re);
+});
+
+test('witches and skeletons turn only toward a valid target', () => {
+  for (const kind of ['witch', 'skeleton']) {
+    const s = fixture();
+    const m = G.horrorMobs.create(kind, 25 * T, 50 * T - 24);
+    s.horrorMobs = [m];
+    m.dir = 1;
+    for (const mode of ['creative', 'spectator', 'hardcore_spectator']) {
+      s.worldMeta.mode = mode;
+      for (const x of [20, 30, 20]) {
+        s.player.x = x * T;
+        G.horrorMobs.update(s, .016);
+        assert.equal(m.dir, 1, kind + ' ' + mode);
+        assert.equal(m.vx, 0);
+        assert.equal(s.horrorShots.length, 0);
+      }
+    }
+    s.worldMeta.mode = 'survival';
+    G.horrorMobs.update(s, .016);
+    assert.equal(m.dir, -1);
+    assert.equal(s.horrorShots.length, 1);
+    s.player.x = 30 * T;
+    G.horrorMobs.update(s, .016);
+    assert.equal(m.dir, 1);
+  }
+  assert.match(G.gameAssistant.answerQuestion('Следят ли ведьмы за игроком в креативе?'), /не поворачиваются/);
+});

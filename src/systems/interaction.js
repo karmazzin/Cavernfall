@@ -695,7 +695,8 @@
     const id = selectedItemId(state);
     const def = Game.items.getItemDefinition(id);
     const hints = mouseHints(state, input, camera, id, def);
-    if (!(state.player.portalCooldown > 0) && Game.portalSystem.findUsablePortal(state, input, camera)) hints.push(['E', 'Войти в портал']);
+    if (id === ITEM.NIGHT_VISION) hints.push(['E', 'Выпить зелье']);
+    else if (!(state.player.portalCooldown > 0) && Game.portalSystem.findUsablePortal(state, input, camera)) hints.push(['E', 'Войти в портал']);
     else if (Game.waterDimensionSystem.getDomeActionTarget(state)) hints.push(['E', 'Снять купол']);
     else if (findUsableWaterCrystal(state, input, camera) || findUsableAirCrystal(state, input, camera)) hints.push(['E', 'Взять кристалл']);
     else if (findUsableAirEntrance(state) || findUsableAirThiefPortal(state)) hints.push(['E', 'Активировать вход']);

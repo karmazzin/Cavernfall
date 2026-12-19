@@ -676,6 +676,7 @@
         return;
       }
       if (state.pause.open || state.gameOver || state.crafting.open || state.carving?.open) return;
+      if (Game.inventory.selectedItemId(state) === ITEM.NIGHT_VISION) return eatFood(state);
       if (Game.ancient.use(state)) return;
       if (!useNearbyPortal(state, input, camera) && !useNearbyWaterDome(state) && !useNearbyWaterCrystal(state, input, camera) && !useNearbyAirCrystal(state, input, camera) && !useNearbyAirEntrance(state) && !useNearbyAirThiefPortal(state) && !(useNearbyEchoShard && useNearbyEchoShard(state)) && !(useNearbyEchoTemple && useNearbyEchoTemple(state)) && !(useNearbyRootShrine && useNearbyRootShrine(state)) && !useNearbyDungeonSeal(state, input, camera) && !useNearbyPillow(state, input, camera) && !useNearbyDoor(state, input, camera) && !(useEchoCrystal && useEchoCrystal(state)) && !(useRootHeart && useRootHeart(state)) && !(useInvisibilityAmulet && useInvisibilityAmulet(state)) && !useSteamCloud(state)) eatFood(state);
     },
@@ -859,6 +860,7 @@
 
     clampPlayerHealthToMax(state);
 
+    Game.dayCycle.updateNightVision(state.player, dt);
     const dashing = state.relics?.dash;
     dt = Game.layers.withLayer(state, 1, () => Game.relics.update(state, input.keys, dt));
     if (!state.crafting.open) state.cycleTime += dt;

@@ -106,7 +106,7 @@
 
   function findConsumableSlot(state) {
     const selected = state.player.hotbar[state.player.selectedSlot];
-    if (!isSlotEmpty(selected) && (selected.id === Game.items.ITEM.COCONUT_MILK || getFoodRestore(selected.id) > 0)) return selected;
+    if (!isSlotEmpty(selected) && (selected.id === Game.items.ITEM.NIGHT_VISION || selected.id === Game.items.ITEM.COCONUT_MILK || getFoodRestore(selected.id) > 0)) return selected;
 
     for (const slot of state.player.hotbar) {
       if (!isSlotEmpty(slot) && getFoodRestore(slot.id) > 0) return slot;
@@ -120,6 +120,11 @@
   function eatFood(state) {
     const slot = findConsumableSlot(state);
     if (!slot) return false;
+    if (slot.id === Game.items.ITEM.NIGHT_VISION) {
+      removeFromSlot(slot, 1);
+      state.player.nightVisionTimer = 300;
+      return true;
+    }
     if (slot.id === Game.items.ITEM.COCONUT_MILK) {
       const max = Game.combat.getMaxHealth(state);
       if (state.player.health >= max) return false;

@@ -793,7 +793,7 @@
     const location = getLocationInfo(state, playerTileX, playerTileY);
     const inFireDimension = state.activeDimension === 'fire';
     const caveDarkness = inFireDimension ? 0.42 : location.inCave ? 0.72 : 0;
-    const darkness = Math.max(phase.darkness, caveDarkness);
+    const darkness = Game.dayCycle.darknessForPlayer(state.player, phase, caveDarkness);
     const skyTop = inFireDimension
       ? '#070304'
       : phase.phase === 'night'

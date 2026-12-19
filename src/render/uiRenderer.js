@@ -306,6 +306,10 @@
       rows.push({ text: `Жизни: ${Math.ceil(state.player.health)}/${maxHealth}`, color: '#ffb3ac' });
       if (!peaceful) rows.push({ text: `Сытость: ${Math.ceil(state.player.satiety)}/100`, color: '#ffda80' });
     }
+    if (state.player.nightVisionTimer > 0) {
+      const seconds = Math.ceil(state.player.nightVisionTimer);
+      rows.push({ text: `Ночное зрение ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`, color: '#91ffe0' });
+    }
     if (state.player.emberCooldown > 0) rows.push({ text: `Рывок: ${Math.ceil(state.player.emberCooldown)} с`, color: '#ffc083' });
     if (state.player.elementsCooldown > 0) rows.push({ text: `Стихии: ${Math.ceil(state.player.elementsCooldown)} с`, color: '#8eeaff' });
     if (state.worldMeta.worldType !== 'seasons') rows.push({ text: `Биом: ${biome}` });

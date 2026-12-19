@@ -82,14 +82,20 @@ test('two surface mazes, classic mines and accessible dwarf galleries across see
     }
     assert.ok(s.world.slice(102,124).flat().filter(b=>b===B.AIR).length>3000);
     assert.equal(G.world.getLocationInfo(s,10,126).biome,'deep');
-    assert.deepEqual(new Set(s.horrorMobs.map(m=>m.kind)),new Set(['bat','skeleton']));
+    const huts = u.witchHuts || [];
+    const residents = s.horrorMobs.filter(m => Number.isFinite(m.hutFloor));
+    assert.equal(residents.length, huts.length);
+    assert.ok(residents.every(m => m.kind === 'witch' && huts.some(h =>
+      h.x * G.constants.TILE === m.anchorX && h.floor * G.constants.TILE === m.hutFloor)));
+    const dungeonMobs = s.horrorMobs.filter(m => !Number.isFinite(m.hutFloor));
+    assert.deepEqual(new Set(dungeonMobs.map(m=>m.kind)),new Set(['bat','skeleton']));
     G.horrorMobs.update(s,.016);
-    assert.equal(s.horrorMobs.length,8);
+    assert.equal(s.horrorMobs.length,8 + huts.length);
     if(seed==='8') {
       assert.equal(G.saveSystem.saveWorld(s),true);
       const restored=G.saveSystem.loadWorld(seed);
       assert.equal(restored.worldMeta.unknown,true);
-      assert.equal(restored.horrorMobs.length,8);
+      assert.equal(restored.horrorMobs.length,8 + huts.length);
       assert.equal(JSON.stringify(restored.undergroundSites),JSON.stringify(u));
     }
   }

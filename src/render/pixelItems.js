@@ -18,6 +18,15 @@
     const stamp=(x,y,p,rows)=>rows.forEach((row,j)=>{
       for(let i=0;i<row.length;i++) if(row[i]!=='.')r(p[row[i]],x+i,y+j);
     });
+    if (id === 'night_vision') {
+      stamp(2,0,{x:ink,c:oak,g:gold,w:white,b:'#85c9ed',v:'#6747bc',m:'#50ffd0'},[
+        '....xxxx....','....xggx....','...xccccx...','...xwwbbx...',
+        '....xwbx....','...xwwbbx...','..xwwbbbbx..','.xwbmmmmmbx.',
+        'xwbvvvvvvvbx','xwmvmmvvvvbx','xbvmmvvvvvbx','xbvmmvvvmvbx',
+        '.xbvmmmmvbx.','.xbbvvvvbbx.','..xwbbbbbx..','...xxxxxx...'
+      ]);
+      return true;
+    }
     if(def.kind==='bucket') {
       r('#6c8594',3,3,10,7);r('#badce0',5,1,6,2);r('#283e56',2,5,12,4);
       r('#527395',3,8,10,5);r('#97b9c9',4,8,8,6);r(white,5,9,2,3);

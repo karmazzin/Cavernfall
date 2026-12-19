@@ -141,6 +141,28 @@
       break;
     }
   }
+  function skirtHut(state, spirit, light, dt) {
+    for (const hut of state.undergroundSites?.witchHuts || []) {
+      const center = (hut.x + 0.5) * TILE;
+      const roof = (hut.floor - 10) * TILE;
+      const dx = spirit.x + spirit.w / 2 - center;
+      if (Math.abs(dx) > 9 * TILE || spirit.y > (hut.floor + 6) * TILE) continue;
+      const side = Math.sign(dx) || 1;
+      const target = (light?.x ?? spirit.homeX) - center;
+      const margin = 8 * TILE;
+      if (Math.abs(dx) >= margin && target * side >= margin) continue;
+      // Follow a light on the far side via the roof. Never descend into the hut.
+      const crossing = Math.abs(target) >= margin && spirit.y <= roof;
+      const edge = center + side * (margin + 5 * Math.sin(spirit.age)) - spirit.w / 2;
+      const goalX = crossing ? center + Math.sign(target) * 9 * TILE : edge;
+      const step = 24 * dt;
+      spirit.x += Math.max(-step, Math.min(step, goalX - spirit.x));
+      if (!crossing && target * side <= -margin) spirit.y = Math.max(roof, spirit.y - step);
+      return true;
+    }
+    return false;
+  }
+
   function update(state, dt) {
     initialize(state);
     Game.ambientNature?.prepare(state, dt);
@@ -165,6 +187,7 @@
       if (e.kind === 'firefly' || e.kind === 'spirit') {
         if (e.kind === 'spirit' && !isNight(state)) continue;
         const light = e.kind === 'spirit' && nearbyFireflies.find(f => distance(f,e) < 160);
+        if (e.kind === 'spirit' && skirtHut(state, e, light, dt)) continue;
         if (light) {
           e.x += Math.sign(light.x - e.x) * Math.min(Math.abs(light.x - e.x), 12 * dt);
           e.y += Math.sign(light.y - e.y) * Math.min(Math.abs(light.y - e.y), 8 * dt);

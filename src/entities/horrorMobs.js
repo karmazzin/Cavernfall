@@ -83,7 +83,8 @@
       }
       const p=s.player,dx=p.x-m.x,dy=p.y-m.y,dist=Math.hypot(dx,dy),target=G.layers.same(p,m)&&vulnerable(s)&&h.grace<=0&&dist<360;
       const visible=target&&clearLine(s,m.x+m.w/2,m.y+8,p.x+p.w/2,p.y+p.h/2);
-      m.dir=dx<0?-1:1;
+      if (target) m.dir = dx < 0 ? -1 : 1;
+      else m.dir ??= 1;
       m.vx=target && (!visible||dist>150)?m.dir*42:0;
       const was=m.onGround,oldVy=m.vy;
       G.mobUtils.updateMobMediumState(s,m);
@@ -96,6 +97,11 @@
       if(m.horrorDigging){m.vx=0;m.vy=Math.max(0,m.vy);}
       G.layers.withLayer(s,m.layer||1,()=>G.physics.moveEntity(s,m,dt));
       if(dungeon && Number.isFinite(m.homeLeft) && Number.isFinite(m.homeRight)) m.x=Math.max(m.homeLeft+T,Math.min(m.homeRight-m.w,m.x));
+      if (Number.isFinite(m.hutFloor) && m.y > m.hutFloor + T * 2) {
+        m.x = m.anchorX;
+        m.y = m.anchorY;
+        m.vx = m.vy = 0;
+      }
       G.mobUtils.applyMobEnvironmentDamage(s,m,dt,was,oldVy);
       if(visible&&m.attackCd<=0&&m.hp>0)shoot(s,m);
     }

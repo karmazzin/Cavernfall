@@ -110,6 +110,7 @@
       steamCloudCooldown: 0,
       steamForm: false,
       invisibilityTimer: 0,
+      nightVisionTimer: 0,
       rootHeartTimer: 0,
       rootHeartCooldown: 0,
       rootHeartRegenTick: 0,
