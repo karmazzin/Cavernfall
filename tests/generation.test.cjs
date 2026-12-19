@@ -48,13 +48,13 @@ for(const seed of ['gate4','gate6','gate10'])test('Clear approaches and separate
     let end=x+1;
     while(end<base.length && base[end]===base[x]) end++;
     if(base[x]==='desert'){
-      assert.ok(end-x>=50 && end-x<=145);
+      assert.ok(end-x>=50);
       deserts.push(x);
     }
     x=end;
   }
-  assert.ok(deserts.length<=2);
-  if(deserts.length===2) assert.ok(deserts[1]-deserts[0]>=600);
+  assert.ok(deserts.length>=1);
+  if(seed==='gate4') assert.ok(deserts.length>2, 'deserts are not capped at two');
   let bank=-Infinity;
   for(let x=0;x<s.biomeAt.length;x++){
     if(s.biomeAt[x]!=='lake') continue;
@@ -126,12 +126,12 @@ test('Only the first player visit generates a dimension, including after reload'
   } finally {delete G.loading;}
 });
 
-test('Seed gate6 has two contained surface lakes west of spawn',()=>{
-  const s=generate('overworld','gate6');
+test('Seed oasis2 has two contained surface lakes east of spawn',()=>{
+  const s=generate('overworld','oasis2');
   const spawn=(s.player.x+s.player.w/2)/G.constants.TILE;
-  const lakes=[[1478,1490,B.LAVA,3,30],[1402,1412,B.WATER,4,31]];
-  assert.equal(spawn-lakes[0][1],190);
-  assert.equal(lakes[0][0]-lakes[1][1]-1,65);
+  const lakes=[[1833,1843,B.LAVA,4,30],[1989,2005,B.WATER,5,29]];
+  assert.equal(lakes[0][0]-spawn,153);
+  assert.equal(lakes[1][0]-lakes[0][1]-1,145);
   for(const [left,right,id,depth,y] of lakes){
     for(const bank of [left-1,right+1])assert.ok(s.surfaceAt[bank]<y);
     assert.equal(s.surfaceAt[(left+right)/2],y+depth);
@@ -147,16 +147,16 @@ test('Seed gate6 has two contained surface lakes west of spawn',()=>{
       }
     }
   }
-  const section=()=>s.world.slice(25,37).map(row=>row.slice(1400,1493));
+  const section=()=>s.world.slice(25,37).map(row=>row.slice(1831,2008));
   const before=section();
   for(let i=0;i<24;i++) G.fluids.updateFluids(s);
   assert.deepEqual(section(),before);
-  assert.match(G.gameAssistant.answerQuestion('Где найти рядом озёра воды и лавы?'),/сидом gate6.*влево.*190.*углублениях/);
+  assert.match(G.gameAssistant.answerQuestion('Где найти рядом озёра воды и лавы?'),/сидом oasis2.*вправо.*153.*углублениях/);
 });
 
-test('assistant explains the second phase, desert cap and lake spacing',()=>{
+test('assistant explains the second phase, desert distribution and lake spacing',()=>{
   assert.match(G.gameAssistant.answerQuestion('Что означают фазы генерации'), /50 блоков/);
-  assert.match(G.gameAssistant.answerQuestion('Почему пустыня такая большая'), /145 блоков/);
+  assert.match(G.gameAssistant.answerQuestion('Почему пустыня такая большая'), /Лимита на число пустынь нет/);
   assert.match(G.gameAssistant.answerQuestion('Как появляются озёра и пляжи'), /100 блоков/);
 });
 

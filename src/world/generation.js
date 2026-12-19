@@ -333,6 +333,10 @@
     let lastClimate = state.climateAt[start - 1] || CLIMATE.TEMPERATE;
     while (x < WORLD_W) {
       let climate = chooseClimate(lastClimate);
+      // Warm regions have only one base biome. A repeated warm roll would
+      // concatenate entire deserts before the normal band merge.
+      if (state.worldMeta?.newGeneration && climate === CLIMATE.WARM && lastClimate === CLIMATE.WARM)
+        climate = CLIMATE.TEMPERATE;
       let biome = chooseBiomeForClimate(climate, lastBiome);
       if (start > 0 && biome === lastBiome) {
         biome = climate === CLIMATE.COLD ? 'conifer_forest' : lastBiome === 'forest' ? 'plains' : 'forest';
@@ -344,7 +348,7 @@
       if (biome === 'snow_plains') segLen = Math.floor(rand(96, 156));
       if (biome === 'forest') segLen = Math.floor(rand(72, 136));
       if (biome === 'sequoia_forest') segLen = Math.floor(rand(70, 118));
-      if (biome === 'desert') segLen = Math.floor(rand(112, 176));
+      if (biome === 'desert' && !state.worldMeta?.newGeneration) segLen = Math.floor(rand(112, 176));
 
       const segmentStart = x;
       const segmentEnd = Math.min(WORLD_W - 1, x + segLen - 1);
@@ -438,26 +442,12 @@
         band.end=pos-1;
       }
     }
-    // Keep at most two separate deserts with several other biomes between them.
-    const first = deserts[0];
-    const second = deserts.find(b=>Math.abs(b.start-first.start)>=600);
-    const alternatives = ['plains','autumn_forest','forest','cherry_forest'];
-    let next = 0;
     for (const band of bands) {
       const {start,end,biome,climate} = band;
       state.biomeAt.fill(biome,start,end+1);
       state.climateAt.fill(climate,start,end+1);
       const source = heights.get(biome);
       for (let x=start;x<=end;x++) state.surfaceAt[x]=source.pop() ?? state.surfaceAt[x-1] ?? SURFACE_BASE;
-      if (biome !== 'desert') continue;
-      const length = end-start+1;
-      const keep = band !== first && band !== second ? 0 : length <= 145 ? length : Math.min(145,length-50);
-      for (let x=start+keep;x<=end;) {
-        const size = end-x+1 > 190 ? 140 : end-x+1;
-        state.biomeAt.fill(alternatives[next++ % alternatives.length],x,x+size);
-        state.climateAt.fill(CLIMATE.TEMPERATE,x,x+size);
-        x += size;
-      }
     }
   }
 
