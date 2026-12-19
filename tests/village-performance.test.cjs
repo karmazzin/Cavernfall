@@ -38,7 +38,7 @@ test('resident updates validate each home only once per tick', () => {
   }
 });
 
-test('second-layer walls, cacti and winter trees reuse bounded sprites without per-frame filters', () => {
+test('second-layer walls, cacti, palms and winter trees reuse bounded sprites without per-frame filters', () => {
   const {G,context}=loadGame();
   let canvases=0,images=0,filterWrites=0;
   const noop=()=>{};
@@ -46,7 +46,8 @@ test('second-layer walls, cacti and winter trees reuse bounded sprites without p
   context.document.createElement=()=>{canvases++;return {getContext:()=>spriteContext};};
   const screen={drawImage(){images++;}};
   const B = G.blocks.BLOCK;
-  const materials = [B.PLANK, B.SANDSTONE, B.CACTUS, B.SPRUCE_LEAF, B.FESTIVE_LEAF, B.TREE_STAR];
+  const materials = [B.PLANK, B.SANDSTONE, B.CACTUS, B.SPRUCE_LEAF, B.FESTIVE_LEAF, B.TREE_STAR,
+    B.PALM_LOG, B.PALM_LEAF, B.PALM_PLANK, B.COCONUT, B.DRY_PALM, B.DRY_BUSH];
   for (let i = 0; i < 1000; i++) {
     for (const id of materials) {
       assert.equal(G.worldRenderer.drawSecondLayerBlock(screen,id,i,0),true);

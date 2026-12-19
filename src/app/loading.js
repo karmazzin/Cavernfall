@@ -50,5 +50,14 @@
       panel.close();
     }
   }
-  G.loading = {run, get busy(){return panel.open;}};
+  // The confirmation is independent of generation and never holds the game loop.
+  function showReady() {
+    const message = document.createElement('div');
+    message.className = 'world-ready';
+    message.textContent = 'Мир загружен';
+    message.setAttribute('role', 'status');
+    document.body.append(message);
+    setTimeout(() => message.remove(), 450);
+  }
+  G.loading = {run, showReady, get busy(){return panel.open;}};
 })();

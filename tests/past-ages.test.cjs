@@ -321,3 +321,29 @@ test('single beach starts on sand beside shallow water, with shore wildlife and 
   }
   assert.match(G.gameAssistant.answerQuestion('Как выглядит один биом Пляж'), /мелководье/);
 });
+
+for (const singleBiome of ['oasis', 'dry_oasis']) {
+  test('single biome starts on the bank of a real ' + singleBiome, () => {
+    const dry = singleBiome === 'dry_oasis';
+    const seed = 'oasis-fix';
+    const meta = G.saveSystem.createWorldMeta({ seed, worldType: 'single_biome', singleBiome });
+    const s = G.state.createGameState(meta);
+    G.random.withSeed(seed, () => G.generation.generateWorld(s));
+    const mid = Math.floor((s.player.x + s.player.w / 2) / T);
+    const y = s.surfaceAt[mid];
+    assert.ok(s.biomeAt.every(b => b === singleBiome));
+    assert.equal(s.world[y][mid], dry ? B.CRACKED_SOIL : B.GRASS);
+    assert.equal(s.world[y-1][mid], B.AIR);
+    assert.equal(s.world[y-3][mid+14], dry ? B.DRY_PALM : B.PALM_LOG);
+    if (!dry) assert.equal(s.world[y-1][mid-6], B.PALM_LOG);
+    if (!dry) assert.equal(s.world[y-6][mid+13], B.COCONUT);
+    const floor = s.surfaceAt[mid+7];
+    assert.equal(floor-y, dry ? 2 : 3);
+    assert.equal(s.world[floor-1][mid+7], B.WATER);
+    assert.equal(s.world[floor][mid+7], B.SILT);
+    assert.ok(s.surfaceAt.some((h,x) => Math.abs(x-mid)>30 && s.world[h][x]===B.SILT));
+    assert.ok(s.world.some(row => row.includes(B.RUIN_SAND)));
+    const question = 'Как выглядит один биом ' + (dry ? 'Засохший оазис' : 'Оазис');
+    assert.match(G.gameAssistant.answerQuestion(question), dry ? /сухие пальмы/ : /кокосами/);
+  });
+}

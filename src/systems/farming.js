@@ -181,6 +181,9 @@
     if(!runtime) {
       runtime={cells:new Set()}; soilRuntime.set(state.world,runtime);
       for(let y=0;y<WORLD_H;y++) for(let x=0;x<Game.constants.WORLD_W;x++) {
+        // Only soil and plants need layer and wall-torch checks on the first frame.
+        const raw = state.world[y][x];
+        if (!isSoil(raw) && !isPlant(raw)) continue;
         normalizeFieldGround(state,x,y);
         const id=getBlock(state,x,y);
         if(isGrass(id) || (id===B.DIRT && getBlock(state,x,y-1)===B.AIR)) runtime.cells.add(key(x,y));

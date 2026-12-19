@@ -731,7 +731,7 @@
 
   // Keep static masonry in bounded 16x16 chunks. Compare actual cells so
   // mining, layer changes and world loads are visible on the very next frame.
-  const masonry = new Set([BLOCK.STONE, BLOCK.DEEPSTONE, BLOCK.BLACKSTONE, BLOCK.DIRT,
+  const masonry = new Set([BLOCK.SILT, BLOCK.CRACKED_SOIL, BLOCK.STONE, BLOCK.DEEPSTONE, BLOCK.BLACKSTONE, BLOCK.DIRT,
     BLOCK.PLANK, BLOCK.SANDSTONE, BLOCK.SAND, BLOCK.PATH, BLOCK.BEDROCK, BLOCK.BASALT, BLOCK.ASH_STONE, BLOCK.RED_EARTH]);
   const masonryChunks = new Map();
   function drawMasonry(ctx,state,camera,startX,startY,endX,endY) {
@@ -851,7 +851,10 @@
     Game.backgroundRenderer.draw(ctx, state.backdrop, renderCamera, startX, startY, endX, endY);
 
     Game.unknown?.masonry(ctx,state,renderCamera,startX,startY,endX,endY);
-    const cachedTerrain = (state.worldMeta.worldType === 'infinite_village' && state.activeDimension === 'overworld') || (Game.graphics?.enabled && !Game.christmas?.isWorld(state) && !Game.horror?.isWorld(state));
+    const sandyWorld = state.worldMeta.worldType === 'single_biome' &&
+      ['beach', 'oasis', 'dry_oasis'].includes(state.worldMeta.singleBiome);
+    const cachedTerrain = ((state.worldMeta.worldType === 'infinite_village' || sandyWorld) && state.activeDimension === 'overworld') ||
+      (Game.graphics?.enabled && !Game.christmas?.isWorld(state) && !Game.horror?.isWorld(state));
     if (cachedTerrain) drawMasonry(ctx,state,renderCamera,startX,startY,endX,endY);
     const details = Game.graphics?.enabled;
     const christmasTerrain = Game.christmas?.isWorld(state);

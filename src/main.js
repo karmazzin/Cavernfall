@@ -47,7 +47,6 @@
   const { draw, getHardcoreDeathLayout } = Game.renderer;
   const { updateAchievements } = Game.achievementsSystem;
   const { updateSpeech } = Game.speechSystem;
-  const { drawMenuBackground } = Game.menuRenderer;
   const { createMenuUi } = Game.menuUi;
   const { getPauseLayout } = Game.pauseRenderer;
 
@@ -308,6 +307,7 @@
             app.screen = 'playing';
             app.pendingInitialSave = !result.definition;
             if (result.definition) refreshWorldList();
+            Game.loading?.showReady?.();
           };
           if (result.definition) return Promise.resolve(saveWorld(state)).then(saved => {
             if (!saved) throw new Error(state.saveError || 'Не удалось сохранить мир. Промокод не использован.');
@@ -339,8 +339,12 @@
   }
 
   function loadExistingWorld(worldId) {
-    const loadedState = loadWorld(worldId);
-    if (loadedState && typeof loadedState.then === 'function') return loadedState.then(() => loadExistingWorld(worldId));
+    const loaded = loadWorld(worldId);
+    if (loaded && typeof loaded.then === 'function') return loaded.then(state => enterSavedWorld(worldId, state));
+    return enterSavedWorld(worldId, loaded);
+  }
+
+  function enterSavedWorld(worldId, loadedState) {
     if (!loadedState) return false;
     replaceState(loadedState);
     retrofitWorldFeatures(state);
@@ -350,6 +354,7 @@
     app.currentWorldId = worldId;
     app.screen = 'playing';
     app.pendingInitialSave = false;
+    Game.loading?.showReady?.();
     menu.render(app);
     syncBodyUiState();
     return true;
@@ -1104,7 +1109,6 @@
 
     if (app.screen !== 'playing') {
       update(dt);
-      drawMenuBackground(ctx, canvas, state);
       requestAnimationFrame(loop);
       return;
     }

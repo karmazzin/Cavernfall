@@ -71,7 +71,7 @@
       }
       s.surfaceAt[x] = floor;
       s.biomeAt[x] = dry ? 'dry_oasis' : 'oasis';
-      if (!water && surface === ground && ![-15, 0, 14].includes(i) && Math.random() < 0.32)
+      if (!water && surface === ground && ![-15, -6, 0, 14].includes(i) && Math.random() < 0.32)
         G.world.setBlock(s, x, y - 1, dry ? B.DRY_BUSH : B.CORNFLOWER, 1);
     }
     for (const i of [-15, 14]) palm(s, c + i, y, dry);
@@ -104,15 +104,36 @@
     return pools;
   }
 
-  function fillBeach(s, pools) {
-    const put = (x, y, id) => G.world.setBlock(s, x, y, id);
+  function planOases(s, blocked) {
+    const width = s.biomeAt.length;
+    const middle = Math.floor(width / 2);
+    const sites = [middle];
+    for (const dir of [-1, 1]) {
+      let x = middle;
+      while (true) {
+        x += dir * (49 + Math.floor(Math.random() * 18));
+        if (x < 19 || x >= width - 19) break;
+        sites.push(x);
+      }
+    }
+    for (const c of sites) {
+      for (let x = c - 19; x <= c + 19; x++) blocked.add(x);
+    }
+    return sites;
+  }
+
+  function sandSurface(s) {
     for (let x = 0; x < s.surfaceAt.length; x++) {
       const y = s.surfaceAt[x];
       for (let i = 0; i < 6; i++) {
         const id = s.world[y+i][x];
-        if (id === B.GRASS || id === B.DIRT) put(x, y+i, i < 3 ? B.SAND : B.SANDSTONE);
+        if (id === B.GRASS || id === B.DIRT) G.world.setBlock(s, x, y+i, i < 3 ? B.SAND : B.SANDSTONE);
       }
     }
+  }
+
+  function fillBeach(s, pools) {
+    const put = (x, y, id) => G.world.setBlock(s, x, y, id);
     for (const { left, right, top, depth } of pools) {
       for (let x = left - 1; x <= right + 1; x++) {
         const distance = Math.min(x - left, right - x);
@@ -141,6 +162,16 @@
   }
 
   function generate(s) {
+    if (s._oasisSites) {
+      const dry = s.worldMeta.singleBiome === 'dry_oasis';
+      // Build after layer initialization so palms and pillars go on the back layer.
+      for (const [i, c] of s._oasisSites.entries()) {
+        const buried = i === 0 ? dry : (!dry && i === 1) || Math.random() < (dry ? 0.7 : 0.2);
+        build(s, c, dry, buried);
+      }
+      delete s._oasisSites;
+      return;
+    }
     if (s.worldMeta.worldType === 'single_biome' && s.worldMeta.singleBiome === 'beach') return populateBeach(s);
     if (s.worldMeta.worldType !== 'normal') return;
     const w = s.biomeAt.length,
@@ -207,5 +238,5 @@
       }
     }
   }
-  G.oases = { generate, palm, planBeach, fillBeach };
+  G.oases = { generate, palm, planBeach, fillBeach, planOases, sandSurface };
 })();

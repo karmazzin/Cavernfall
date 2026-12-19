@@ -3420,6 +3420,9 @@
     const volcanoSegments = biome === 'volcano' ? collectSingleBiomeVolcanoSegments(state) : [];
     if (biome === 'volcano') shapeVolcanoes(state, volcanoSegments);
 
+    if (biome === 'oasis' || biome === 'dry_oasis') {
+      state._oasisSites = Game.oases.planOases(state, surfaceFluidColumns);
+    }
     const beachPools = biome === 'beach' ? Game.oases.planBeach(state, surfaceFluidColumns) : null;
     const basins = biome==='plains' || biome==='forest'
       ? planSurfaceBasins(state,surfaceFluidColumns) : [];
@@ -3459,6 +3462,7 @@
 
     for (let tx = 0; tx < WORLD_W; tx += 1) setBlock(state, tx, WORLD_H - 1, BLOCK.BEDROCK);
 
+    if (beachPools || state._oasisSites) Game.oases.sandSurface(state);
     if (beachPools) Game.oases.fillBeach(state, beachPools);
     fillSurfaceBasins(state,basins);
     const spawnX = chooseSpawnColumn(state, surfaceFluidColumns);
