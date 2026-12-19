@@ -71,7 +71,7 @@
           const d = Math.hypot(i - x, j - y);
           if (
             d < best &&
-            [B.RUIN_SAND, B.BEACH_SAND, B.SUSPICIOUS_SAND].includes(G.world.getBlock(s, i, j, e.layer || 1))
+            G.world.getBlock(s, i, j, e.layer || 1) === B.SUSPICIOUS_SAND
           ) {
             best = d;
             e.find = { x: i * T, y: j * T };

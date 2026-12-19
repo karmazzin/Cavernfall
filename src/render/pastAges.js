@@ -123,12 +123,6 @@
       }
       if (id === B.CRACKED_SOIL)
         for (let j = 0; j < 16; j++) r('#80442790', 6 + Math.floor(Math.sin(j * 0.6) * 2), j, 2, 1);
-      if (id === B.RUIN_SAND || id === B.BEACH_SAND) {
-        r('#ad7240', 4, 5, 5, 2);
-        r('#fff2c7', 6, 5, 2, 1);
-        r('#94512b', 10, 10, 3, 2);
-        r('#bd7d49', 3, 12, 2, 1);
-      }
     }
     c.restore();
     return true;

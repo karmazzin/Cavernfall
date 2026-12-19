@@ -33,6 +33,9 @@
     return !!(state.worldMeta && state.worldMeta.mode === 'creative');
   }
 
+  const BUILD_REACH = 110;
+  const CLAW_REACH = BUILD_REACH * 2;
+
   function hasCreativePlacement(state) {
     return !!(state.worldMeta && (state.worldMeta.mode === 'creative' || state.worldMeta.mode === 'infinite_inventory'));
   }
@@ -632,7 +635,7 @@
     if (id === ITEM.SNOWBALL) return [['ЛКМ', 'Бросить снежок']];
     if (Game.shows?.parse(id)) return [['ЛКМ', 'Запустить салют']];
     const { tx, ty, wx, wy } = pointer;
-    const reach=def?.placeable && countItem(state,ITEM.CLAW)>0 && getBlock(state,tx,ty)===BLOCK.AIR?110+TILE*2:110;
+    const reach=Game.items.isPlaceableItem(id) && countItem(state,ITEM.CLAW)>0 && getBlock(state,tx,ty)===BLOCK.AIR ? CLAW_REACH : BUILD_REACH;
     if (Math.hypot(wx - p.x - p.w / 2, wy - p.y - p.h / 2) > reach) return [];
     const over = m => m && wx >= m.x && wx <= m.x + m.w && wy >= m.y && wy <= m.y + m.h;
     const dwarf = state.dwarves.find(over);
@@ -1011,7 +1014,7 @@
 
     const extended = !rightClick && Game.items.isPlaceableItem(selectedItemId(state)) &&
       getBlock(state,tx,ty)===BLOCK.AIR && Game.inventory.countItem(state,ITEM.CLAW)>0;
-    if (dist > (extended ? 110+2*TILE : 110)) {
+    if (dist > (extended ? CLAW_REACH : BUILD_REACH)) {
       state.breaking = null;
       input.mouse.justPressed = false;
       return;
@@ -1113,7 +1116,7 @@
           const used = hasCreativePlacement(state) && id !== BLOCK.GIFT && id !== BLOCK.WRAPPED ? id : consumeSelectedPlaceable(state);
           if (used) {
             const placed=Game.layers.place(state, tx, ty, used, placementLayer);
-            if(extended&&dist>110&&placed)Game.achievementsSystem.unlockAchievement(state,'past_claw');
+            if(extended&&dist>BUILD_REACH&&placed)Game.achievementsSystem.unlockAchievement(state,'past_claw');
             if(Game.carving?.parseItemId(heldId)) (state.carvedPumpkins ||= {})[`${tx},${ty}`]=heldId;
             Game.winter?.placed(state,tx,ty,used,heldId,placementLayer);
             Game.layers.notify(state, placementLayer);

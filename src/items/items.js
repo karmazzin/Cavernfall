@@ -879,6 +879,8 @@
 
   const retiredIds = new Map([
     [41, BLOCK.WATER_FRAME],
+    [191, BLOCK.SUSPICIOUS_SAND],
+    [192, BLOCK.SUSPICIOUS_SAND],
     [158, BLOCK.SNOWMAN_HEAD],
     ['pumpkin_fruit', BLOCK.PUMPKIN],
   ]);

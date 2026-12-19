@@ -47,11 +47,11 @@
         for (let h = -depth; h <= roof; h++) {
           let id = B.AIR;
           if (!edge || h === -depth || h === -1) id = B.DUNE_BRICK;
-          else if (h <= 0) id = h < -2 && Math.random() < 0.3 ? B.RUIN_SAND : B.SAND;
+          else if (h <= 0) id = h < -2 && Math.random() < 0.3 ? B.SUSPICIOUS_SAND : B.SAND;
           if (h === roof && !broken) id = x === middle ? B.DUNE_GOLD : B.DUNE_CARVED;
           if (h === roof-1 && !edge) id = B.DUNE_CARVED;
-          if (h === -depth+1 && edge) id = x === middle ? B.AMPHORA : B.RUIN_SAND;
-          if (h === -depth+2 && x === middle) id = B.RUIN_SAND;
+          if (h === -depth+1 && edge) id = x === middle ? B.AMPHORA : B.SUSPICIOUS_SAND;
+          if (h === -depth+2 && x === middle) id = B.SUSPICIOUS_SAND;
           if (shape === 'tower' && h === 4) id = B.DUNE_CARVED;
           if (id !== B.AIR) put(x, h, id);
         }
@@ -160,14 +160,14 @@
         }
         s.surfaceAt[x] = floor;
       }
-      for (const x of [left - 2, right + 2]) put(x, s.surfaceAt[x], B.BEACH_SAND);
+      for (const x of [left - 2, right + 2]) put(x, s.surfaceAt[x], B.SUSPICIOUS_SAND);
     }
   }
 
   function populateBeach(s) {
     for (let x = 2; x < s.biomeAt.length - 2; x++) {
       const y = s.surfaceAt[x];
-      if (s.world[y][x] !== B.BEACH_SAND) continue;
+      if (s.world[y][x] !== B.SUSPICIOUS_SAND) continue;
       // Keep the starting shore populated without simulating a pair on every bank.
       if (Math.abs(x - s.biomeAt.length / 2) > 10 && Math.random() > 0.25) continue;
       const dir = s.world[s.surfaceAt[x+2]-1][x+2] === B.WATER ? 1 : -1;
@@ -244,7 +244,7 @@
             y = s.surfaceAt[bx];
           if (!['plains', 'forest'].includes(s.biomeAt[bx]) || s.world[y][bx] !== B.GRASS) break;
           s.biomeAt[bx] = 'beach';
-          G.world.setBlock(s, bx, y, i === 2 ? B.BEACH_SAND : B.SAND);
+          G.world.setBlock(s, bx, y, i === 2 ? B.SUSPICIOUS_SAND : B.SAND);
           if (G.blocks.FLOWERS.has(s.world[y - 1][bx])) G.world.setBlock(s, bx, y - 1, B.AIR);
           if (s.world[y - 1][bx] === B.AIR) {
             const kind = i === 1 ? 'crab' : 'gull';

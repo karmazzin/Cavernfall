@@ -69,7 +69,7 @@ test('oases, buried walls and village cats persist through a save', () => {
     const ruins = [];
     s.world.forEach((row, y) =>
       row.forEach((id, x) => {
-        if (id === B.RUIN_SAND) {
+        if (id === B.SUSPICIOUS_SAND && ['oasis','dry_oasis'].includes(s.biomeAt[x])) {
           assert.match(s.biomeAt[x], /^(dry_)?oasis$/);
           assert.ok(y >= s.surfaceAt[x]);
           ruins.push(x);
@@ -90,7 +90,7 @@ test('oases, buried walls and village cats persist through a save', () => {
       const cat = loaded.wildlife.find((e) => e.kind === 'cat');
       assert.ok(loaded.humans.some((h) => h.id === cat.ownerId));
       assert.equal(loaded.biomeAt[sites[0]], s.biomeAt[sites[0]]);
-      assert.ok(loaded.world.some((row) => row.includes(B.RUIN_SAND)));
+      assert.ok(loaded.world.some((row) => row.includes(B.SUSPICIOUS_SAND)));
     }
   }
 });
@@ -115,18 +115,18 @@ test('all registered items and blocks have a creative entry apart from explicit 
       assert.equal(next.player.hotbar[0].count, 0);
     }
 });
-test('wolf detects excavations and the three sands keep distinct wash tables', () => {
+test('wolf detects excavations and the one sand uses biome wash tables', () => {
   const s = fixture(),
     e = G.wildlife.create('wolf', 20 * T, 49 * T);
-  s.world[51][23] = B.RUIN_SAND;
+  s.world[51][23] = B.SUSPICIOUS_SAND;
   assert.equal(G.past.sniff(s, e, 0.05).x, 23 * T);
-  assert.equal(G.caveFeatures.rollLoot(() => 0, B.RUIN_SAND).id, I.TIP);
-  assert.equal(G.caveFeatures.rollLoot(() => 0.99, B.SUSPICIOUS_SAND).id, I.COIN);
-  assert.equal(G.caveFeatures.rollLoot(() => 0.99, B.BEACH_SAND).id, I.IRON_INGOT);
+  assert.equal(G.caveFeatures.rollLoot(() => 0, 'oasis').id, I.TIP);
+  assert.equal(G.caveFeatures.rollLoot(() => 0.99, 'desert').id, I.COIN);
+  assert.equal(G.caveFeatures.rollLoot(() => 0.99, 'beach').id, I.IRON_INGOT);
   s.world[48][20] = B.WATER;
-  const sand = { itemId: B.RUIN_SAND, x: 20 * T, y: 48 * T, w: 6, h: 6, amount: 6 };
+  const sand = { itemId: B.SUSPICIOUS_SAND, x: 20 * T, y: 48 * T, w: 6, h: 6, amount: 6 };
   assert.ok(G.caveFeatures.wash(s, sand));
-  assert.notEqual(sand.itemId, B.RUIN_SAND);
+  assert.notEqual(sand.itemId, B.SUSPICIOUS_SAND);
 });
 test('bow charges, consumes one arrow on release and hits a mob, spear thrust works', () => {
   const s = fixture();
@@ -162,6 +162,10 @@ test('claw only extends construction and a defeated crab drops it', () => {
   G.inventory.addItem(s, I.CLAW, 1);
   place();
   assert.equal(s.world[49][28], B.STONE);
+  click(s, 33*T+8, 49*T+8);
+  assert.equal(s.world[49][33], B.STONE);
+  click(s, 34*T+8, 49*T+8);
+  assert.equal(s.world[49][34], B.AIR);
 });
 test('swamp witches require night and do not spawn in peaceful mode', () => {
   const s = fixture();
@@ -191,7 +195,7 @@ test('assistant explains the new rules', () => {
     ['Как вырастить пальму', 'саженец'],
     ['Как испечь кокосовую булочку', 'печи'],
     ['Где найти пляж', 'чайки'],
-    ['Зачем крабья клешня', 'два блока'],
+    ['Зачем крабья клешня', 'вдвое'],
     ['Где найти кошку', 'хозяином'],
     ['Где найти ведьму', 'Ночью'],
     ['Как призвать мумию', 'Дедушка Мороз'],
@@ -320,7 +324,7 @@ test('single beach starts on sand beside shallow water, with shore wildlife and 
     }
     const shore = s.surfaceAt.slice(mid - 10, mid + 11);
     assert.ok(shore.some((y, i) => s.world[y - 1][mid - 10 + i] === B.WATER));
-    assert.ok(s.world.some(row => row.slice(mid - 10, mid + 11).includes(B.BEACH_SAND)));
+    assert.ok(s.world.some(row => row.slice(mid - 10, mid + 11).includes(B.SUSPICIOUS_SAND)));
     for (const kind of ['crab', 'gull']) {
       assert.ok(s.wildlife.some(e => e.kind === kind && Math.abs(e.x - s.player.x) < T * 12));
     }
@@ -350,7 +354,7 @@ for (const singleBiome of ['oasis', 'dry_oasis']) {
       assert.ok(s.world[y].slice(mid+1,mid+16).every(id=>id===B.WATER));
       assert.equal(s.world[y+5][mid+8], B.SILT);
     }
-    assert.ok(s.world.some(row => row.includes(B.RUIN_SAND)));
+    assert.ok(s.world.some(row => row.includes(B.SUSPICIOUS_SAND)));
     const question = 'Как выглядит один биом ' + (dry ? 'Засохший оазис' : 'Оазис');
     assert.match(G.gameAssistant.answerQuestion(question), dry ? /сухие пальмы/ : /кокосами/);
   });
@@ -400,7 +404,7 @@ test('ten different solid first-layer ruins guard buried finds', () => {
     profiles.add(JSON.stringify(s.world.slice(40,50).map(row=>row.slice(20,35))));
     for(let x=20;x<35;x++) for(let y=40;y<=59;y++) {
       assert.equal(G.layers.at(s,x,y),1);
-      if(s.world[y][x]===B.RUIN_SAND) {
+      if(s.world[y][x]===B.SUSPICIOUS_SAND) {
         assert.ok(y>=53);
         assert.equal(s.world[51][x],B.DUNE_BRICK);
       }
@@ -456,4 +460,28 @@ test('death loot stays in its own dimension across a save and reload', () => {
   assert.equal(drop.amount,9);
   assert.equal(drop.x,x);
   assert.equal(drop.y,y);
+});
+
+test('one sand stack uses the washing biome and old sand IDs migrate on load', () => {
+  const s = fixture();
+  for (const [biome,expected] of [['beach',I.CARROT],['oasis',I.SMALL_DIAMOND],['dry_oasis',I.SMALL_DIAMOND],['desert',I.IRON_INGOT],['lake',I.CARROT]]) {
+    s.biomeAt[20]=biome;
+    if (biome==='lake') {
+      s.player.x=19*T;
+      s.biomeAt[19]='beach';
+    }
+    s.world[48][20]=B.WATER;
+    const food={itemId:B.SUSPICIOUS_SAND,x:20*T,y:48*T,w:6,h:6,amount:1};
+    // The same 90.85% roll yields different items in all three tables.
+    G.random.withSeed('3',()=>G.caveFeatures.wash(s,food));
+    assert.equal(food.itemId,expected,biome);
+  }
+  s.world[50][20]=191;
+  s.world[50][21]=192;
+  s.player.hotbar[0]={id:192,count:3,durability:null};
+  assert.ok(G.saveSystem.saveWorld(s));
+  const saved=G.saveSystem.loadWorld(s.worldMeta.id);
+  for (const x of [20,21]) assert.equal(saved.world[50][x],B.SUSPICIOUS_SAND);
+  assert.equal(G.inventory.countItem(saved,B.SUSPICIOUS_SAND),3);
+  assert.match(G.gameAssistant.answerQuestion('От чего зависит добыча из песка'),/биома промывки/);
 });

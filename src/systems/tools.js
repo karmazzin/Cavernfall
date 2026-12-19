@@ -6,7 +6,7 @@
 
   function preferredToolForBlock(blockId) {
     if ([BLOCK.PALM_LOG,BLOCK.DRY_PALM,BLOCK.DRY_PALM_PLANK,BLOCK.PALM_PLANK,BLOCK.CHAR_LOG,BLOCK.CHAR_BOARD,BLOCK.LIVE_ROOT,BLOCK.GREAT_ROOT].includes(blockId)) return 'axe';
-    if ([BLOCK.RUIN_SAND,BLOCK.BEACH_SAND,BLOCK.SILT,BLOCK.CRACKED_SOIL].includes(blockId))return 'shovel';
+    if ([BLOCK.SUSPICIOUS_SAND,BLOCK.SILT,BLOCK.CRACKED_SOIL].includes(blockId))return 'shovel';
     if (blockId>=BLOCK.DARK_BRICK && blockId<=BLOCK.AMPHORA) return 'pickaxe';
     if ([BLOCK.PACKED_ICE, BLOCK.MOSSY_STONE, BLOCK.SILTY_STONE, BLOCK.LIMESTONE].includes(blockId)) return 'pickaxe';
     if (blockId === BLOCK.STONE || blockId === BLOCK.COAL_ORE || blockId === BLOCK.IRON_ORE || blockId === BLOCK.GOLD_ORE || blockId === BLOCK.DIAMOND_ORE || blockId === BLOCK.BLACKSTONE || blockId === BLOCK.DEEPSTONE || blockId === BLOCK.DEEP_ORE || blockId === BLOCK.FURNACE || blockId === BLOCK.SANDSTONE || blockId === BLOCK.BASALT || blockId === BLOCK.FIRE_SEAL || blockId === BLOCK.FRIENDSHIP_ORE || blockId === BLOCK.WATER_FRAME || blockId === BLOCK.STEAM_ORE || blockId === BLOCK.MAIN_WELL_FRAME) return 'pickaxe';
