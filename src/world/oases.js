@@ -79,7 +79,69 @@
     else palm(s, c - 6, y, dry);
   }
 
+  // Reserve the pools before mine and cave entrances choose their columns.
+  // Leave the two central columns dry even when the player straddles them.
+  function planBeach(s, blocked) {
+    const width = s.biomeAt.length;
+    const middle = Math.floor(width / 2);
+    const pools = [];
+    for (const dir of [-1, 1]) {
+      let start = dir < 0 ? 10 : 6;
+      while (start < middle - 24) {
+        const length = 16 + Math.floor(Math.random() * 18);
+        const first = middle + dir * start;
+        const last = first + dir * (length - 1);
+        const left = Math.min(first, last), right = Math.max(first, last);
+        if (left < 3 || right >= width - 3) break;
+        const top = Math.max(s.surfaceAt[left - 1], s.surfaceAt[right + 1]);
+        const depth = 3 + Math.floor(Math.random() * 4);
+        pools.push({ left, right, top, depth });
+        for (let x = left - 3; x <= right + 3; x++) blocked.add(x);
+        start += length + 15 + Math.floor(Math.random() * 22);
+      }
+    }
+    for (let x = middle - 4; x <= middle + 4; x++) blocked.add(x);
+    return pools;
+  }
+
+  function fillBeach(s, pools) {
+    const put = (x, y, id) => G.world.setBlock(s, x, y, id);
+    for (let x = 0; x < s.surfaceAt.length; x++) {
+      const y = s.surfaceAt[x];
+      for (let i = 0; i < 6; i++) {
+        const id = s.world[y+i][x];
+        if (id === B.GRASS || id === B.DIRT) put(x, y+i, i < 3 ? B.SAND : B.SANDSTONE);
+      }
+    }
+    for (const { left, right, top, depth } of pools) {
+      for (let x = left - 1; x <= right + 1; x++) {
+        const distance = Math.min(x - left, right - x);
+        const floor = distance < 0 ? s.surfaceAt[x] : top + Math.min(depth, 1 + Math.floor(distance / 2));
+        for (let y = Math.min(top, s.surfaceAt[x]); y <= top + depth + 2; y++) {
+          const bed = y < floor + 2 ? B.SAND : B.SANDSTONE;
+          put(x, y, y >= floor ? bed : y >= top ? B.WATER : B.AIR);
+        }
+        s.surfaceAt[x] = floor;
+      }
+      for (const x of [left - 2, right + 2]) put(x, s.surfaceAt[x], B.BEACH_SAND);
+    }
+  }
+
+  function populateBeach(s) {
+    for (let x = 2; x < s.biomeAt.length - 2; x++) {
+      const y = s.surfaceAt[x];
+      if (s.world[y][x] !== B.BEACH_SAND) continue;
+      // Keep the starting shore populated without simulating a pair on every bank.
+      if (Math.abs(x - s.biomeAt.length / 2) > 10 && Math.random() > 0.25) continue;
+      const dir = s.world[s.surfaceAt[x+2]-1][x+2] === B.WATER ? 1 : -1;
+      const bank = x + dir;
+      s.wildlife.push(G.past.create('crab', bank*T, s.surfaceAt[bank]*T));
+      s.wildlife.push(G.past.create('gull', (x-dir)*T, s.surfaceAt[x-dir]*T));
+    }
+  }
+
   function generate(s) {
+    if (s.worldMeta.worldType === 'single_biome' && s.worldMeta.singleBiome === 'beach') return populateBeach(s);
     if (s.worldMeta.worldType !== 'normal') return;
     const w = s.biomeAt.length,
       sites = [];
@@ -145,5 +207,5 @@
       }
     }
   }
-  G.oases = { generate, palm };
+  G.oases = { generate, palm, planBeach, fillBeach };
 })();

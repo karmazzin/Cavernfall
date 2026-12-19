@@ -300,3 +300,24 @@ test('assistant distinguishes sand origins and explains trading, achievements, s
   ])
     assert.ok(G.gameAssistant.answerQuestion(question).includes(expected), question);
 });
+
+test('single beach starts on sand beside shallow water, with shore wildlife and buried finds', () => {
+  for (const seed of ['beach-1', 'beach-2']) {
+    const meta = G.saveSystem.createWorldMeta({ seed, worldType: 'single_biome', singleBiome: 'beach' });
+    const s = G.state.createGameState(meta);
+    G.random.withSeed(seed, () => G.generation.generateWorld(s));
+    const mid = Math.floor((s.player.x + s.player.w / 2) / T);
+    assert.ok(s.biomeAt.every(b => b === 'beach'));
+    for (const x of [mid - 1, mid]) {
+      assert.equal(s.world[s.surfaceAt[x]][x], B.SAND);
+      assert.equal(s.world[s.surfaceAt[x]-1][x], B.AIR);
+    }
+    const shore = s.surfaceAt.slice(mid - 10, mid + 11);
+    assert.ok(shore.some((y, i) => s.world[y - 1][mid - 10 + i] === B.WATER));
+    assert.ok(s.world.some(row => row.slice(mid - 10, mid + 11).includes(B.BEACH_SAND)));
+    for (const kind of ['crab', 'gull']) {
+      assert.ok(s.wildlife.some(e => e.kind === kind && Math.abs(e.x - s.player.x) < T * 12));
+    }
+  }
+  assert.match(G.gameAssistant.answerQuestion('Как выглядит один биом Пляж'), /мелководье/);
+});
